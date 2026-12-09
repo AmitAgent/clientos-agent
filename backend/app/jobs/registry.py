@@ -1,0 +1,61 @@
+"""Registry of background job handlers.
+
+Add a handler with:
+
+    @job("my_job_type")
+    async def my_job(ctx: JobContext, payload: dict) -> dict | None: ...
+
+and import its module in _load_builtin_handlers() below.
+"""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.job import Job
+
+
+@dataclass
+class JobContext:
+    job: Job
+    session: AsyncSession
+
+    async def set_progress(self, percent: int) -> None:
+        self.job.progress = max(0, min(100, percent))
+        await self.session.commit()
+
+
+JobHandler = Callable[[JobContext, dict[str, Any]], Awaitable[dict[str, Any] | None]]
+
+_HANDLERS: dict[str, JobHandler] = {}
+_loaded = False
+
+
+def job(name: str) -> Callable[[JobHandler], JobHandler]:
+    def decorator(fn: JobHandler) -> JobHandler:
+        if name in _HANDLERS:
+            raise ValueError(f"job type '{name}' is already registered")
+        _HANDLERS[name] = fn
+        return fn
+
+    return decorator
+
+
+def _load_builtin_handlers() -> None:
+    global _loaded
+    if not _loaded:
+        import app.jobs.samples  # noqa: F401
+
+        _loaded = True
+
+
+def get_handler(name: str) -> JobHandler | None:
+    _load_builtin_handlers()
+    return _HANDLERS.get(name)
+
+
+def registered_job_types() -> list[str]:
+    _load_builtin_handlers()
+    return sorted(_HANDLERS)

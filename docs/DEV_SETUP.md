@@ -100,3 +100,11 @@ make backend-test
 - `POST /auth/login` (JSON `email`, `password`) returns a bearer token; `GET /auth/me` returns the current user.
 - Set `JWT_SECRET` in `backend/.env` (`openssl rand -hex 32`). It is required when `APP_ENV=production`.
 - Wrong password, unknown email and inactive user all return the same generic 401.
+
+## Background jobs (1J)
+
+- Start the worker with `make worker` (needs Redis from `make infra-up`). Watch a sample job with `make job-demo`, or `make job-demo t=always_fail` to see retries.
+- Add a job type with `@job("name")` in `backend/app/jobs/` and import its module in `registry._load_builtin_handlers()`.
+- Queue work with `enqueue_job(session, workspace_id, "name", payload)`. Check status with `GET /jobs/{id}` (scoped to your workspace).
+- A failing job is retried up to `JOB_MAX_TRIES` times with a growing delay, then stored as `failed` with its error.
+- Handlers should be safe to run twice, because a retry repeats the whole handler.

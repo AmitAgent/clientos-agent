@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 480
 
+    # Background jobs (1J)
+    job_max_tries: int = 3
+    job_retry_delay_seconds: int = 2
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str

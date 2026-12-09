@@ -1,0 +1,60 @@
+"""Run one job attempt and record the outcome. No Redis in here, so it is easy to test."""
+
+import logging
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.jobs.registry import JobContext, get_handler
+from app.models.job import Job, JobStatus
+
+logger = logging.getLogger(__name__)
+
+_FINISHED = {JobStatus.SUCCEEDED.value, JobStatus.FAILED.value}
+
+
+class PermanentJobError(Exception):
+    """A failure that retrying cannot fix."""
+
+
+async def process_job(session: AsyncSession, job_id: uuid.UUID, attempt: int) -> str:
+    """Run one attempt. Returns "succeeded", "retry", "failed" or "missing"."""
+    job = await session.get(Job, job_id)
+    if job is None:
+        logger.warning("job %s not found", job_id)
+        return "missing"
+    if job.status in _FINISHED:
+        return job.status  # already done: running it again must not repeat its work
+
+    job.status = JobStatus.RUNNING.value
+    job.attempts = attempt
+    job.started_at = job.started_at or datetime.now(UTC)
+    await session.commit()
+
+    handler = get_handler(job.type)
+    try:
+        if handler is None:
+            raise PermanentJobError(f"No handler registered for job type '{job.type}'.")
+        result = await handler(JobContext(job, session), job.payload)
+        job.status = JobStatus.SUCCEEDED.value
+        job.progress = 100
+        job.result = result or {}
+        job.error = None
+        job.finished_at = datetime.now(UTC)
+        await session.commit()
+        return "succeeded"
+    except Exception as exc:
+        await session.rollback()
+        await session.refresh(job)
+        job.error = f"{type(exc).__name__}: {exc}"[:2000]
+        if isinstance(exc, PermanentJobError) or attempt >= job.max_tries:
+            job.status = JobStatus.FAILED.value
+            job.finished_at = datetime.now(UTC)
+            outcome = "failed"
+        else:
+            job.status = JobStatus.QUEUED.value
+            outcome = "retry"
+        await session.commit()
+        logger.warning("job %s (%s) attempt %s: %s -> %s", job.id, job.type, attempt, exc, outcome)
+        return outcome
