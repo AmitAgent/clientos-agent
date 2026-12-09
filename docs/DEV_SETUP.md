@@ -86,3 +86,10 @@ curl http://127.0.0.1:8000/health    # {"status":"ok"}
 curl http://127.0.0.1:8000/version
 make backend-test
 ```
+
+## Database and migrations (1D)
+
+- `make db-migrate` applies migrations; `make db-downgrade` rolls everything back.
+- `make db-revision m="add organizations"` autogenerates a migration. Always review it.
+- Tests use a separate database named `<your database>_test` on the same server. It is created automatically.
+- New model modules must be imported in `backend/app/models/__init__.py`.

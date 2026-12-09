@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test
+.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision
 
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
@@ -55,3 +55,13 @@ backend-dev: backend/.env ## Run the API with auto-reload on http://127.0.0.1:80
 
 backend-test: ## Run backend tests
 	@cd backend && uv run pytest
+
+# --- Database (1D) ---
+db-migrate: ## Apply all migrations
+	@cd backend && uv run alembic upgrade head
+
+db-downgrade: ## Roll back all migrations
+	@cd backend && uv run alembic downgrade base
+
+db-revision: ## Create a migration: make db-revision m="message"
+	@cd backend && uv run alembic revision --autogenerate -m "$(m)"
