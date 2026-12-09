@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify
+.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test
 
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
@@ -16,7 +16,7 @@ check-repo: ## Layout present, no secrets or build artifacts tracked
 	@for d in backend frontend infra docs knowledge; do \
 		test -d $$d || { echo "missing directory: $$d"; exit 1; }; \
 	done
-	@for f in docs/IMPLEMENTATION_ROADMAP.md docs/IMPLEMENTATION_TRACKER.md docs/REPO_AUDIT.md docs/ARCHITECTURE.md docs/DEV_SETUP.md infra/docker-compose.yml infra/.env.example; do \
+	@for f in docs/IMPLEMENTATION_ROADMAP.md docs/IMPLEMENTATION_TRACKER.md docs/REPO_AUDIT.md docs/ARCHITECTURE.md docs/DEV_SETUP.md infra/docker-compose.yml infra/.env.example backend/pyproject.toml backend/.env.example; do \
 		test -f $$f || { echo "missing file: $$f"; exit 1; }; \
 	done
 	@bad=$$(git ls-files | grep -E '(^|/)(\.env(\..*)?|node_modules/|\.next/|__pycache__/|\.venv/|venv/)' | grep -v '\.env\.example$$' || true); \
@@ -41,3 +41,17 @@ infra-verify: ## Check Postgres, Redis and Mailpit respond
 	@test "$$(docker exec clientos-postgres psql -U clientos -d clientos -tAc 'SELECT 1')" = "1" && echo "postgres: ok"
 	@test "$$(docker exec clientos-redis redis-cli ping)" = "PONG" && echo "redis: ok"
 	@test "$$(curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:8025)" = "200" && echo "mailpit: ok"
+
+# --- Backend (1C) ----------------------------------------------------------
+backend-install: ## Install backend dependencies (needs uv)
+	@cd backend && uv sync
+
+backend/.env:
+	@cp backend/.env.example backend/.env
+	@echo "created backend/.env from backend/.env.example (check DATABASE_URL port)"
+
+backend-dev: backend/.env ## Run the API with auto-reload on http://127.0.0.1:8000
+	@cd backend && uv run uvicorn app.main:create_app --factory --reload
+
+backend-test: ## Run backend tests
+	@cd backend && uv run pytest

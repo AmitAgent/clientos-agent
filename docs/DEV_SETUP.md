@@ -67,3 +67,22 @@ curl -fsS -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8025
 - **Port already in use:** change the matching `*_PORT` in `infra/.env` and rerun `make infra-up`.
 - **Containers killed (exit 137):** Docker is out of memory; raise the Docker cap slightly or close other apps.
 - **Start clean:** `make infra-reset && make infra-up`.
+
+## Backend (FastAPI)
+
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer.
+
+```bash
+make backend-install
+make backend-dev
+```
+
+`make backend-dev` creates `backend/.env` from `backend/.env.example` on first run. **If you changed `POSTGRES_PORT` in `infra/.env`** (for example because 5432 is taken by another project), set the same port in `DATABASE_URL` inside `backend/.env`.
+
+Check it works:
+
+```bash
+curl http://127.0.0.1:8000/health    # {"status":"ok"}
+curl http://127.0.0.1:8000/version
+make backend-test
+```
