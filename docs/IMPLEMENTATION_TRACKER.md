@@ -4,15 +4,15 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Statuses:** `Pending`, `In Progress`, `Blocked`, `Partial`, `Done`, `Deferred`. Update the Status column only after the subphase completion criteria are all met. Splitting a subphase adds rows `<ID>.1`, `<ID>.2` and keeps the original row as the parent.
 
-**Progress:** 0 of 136 subphases done (104 MVP, 32 post-MVP).
+**Progress:** 1 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 1A
+**Next subphase:** 1B (1C and 1E are also unblocked)
 
 ## Master checklist
 
 | ID | Phase | Subphase | Objective | Dependencies | Complexity | Status |
 |---|---|---|---|---|---|---|
-| 1A | 1 Foundation | Repository audit and structure | Establish a verified baseline of what exists in the repo and fix the monorepo layout. | None | Small | Pending |
+| 1A | 1 Foundation | Repository audit and structure | Establish a verified baseline of what exists in the repo and fix the monorepo layout. | None | Small | Done |
 | 1B | 1 Foundation | Local infrastructure (Docker Compose) | One-command local Postgres, Redis and a fake SMTP inbox, sized for 8GB RAM. | 1A | Small | Pending |
 | 1C | 1 Foundation | Backend skeleton (FastAPI) | A runnable, configurable FastAPI service with health endpoints. | 1A | Small | Pending |
 | 1D | 1 Foundation | Database layer and migrations | Async SQLAlchemy plus Alembic wired to Postgres with a reusable base model. | 1B, 1C | Small | Pending |
@@ -153,7 +153,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 | Milestone | Focus | Subphases | Status |
 |---|---|---|---|
-| M1 | Foundation | 1A, 1B, 1C, 1D, 1E, 1F, 1G, 1H, 1I, 1J, 1K | Pending |
+| M1 | Foundation | 1A, 1B, 1C, 1D, 1E, 1F, 1G, 1H, 1I, 1J, 1K | In Progress |
 | M2 | Organizations (manual path) | 2A, 2B, 2C, 2D, 2E, 2F, 2G | Pending |
 | M3 | AI platform core | 3A, 3B, 3C, 3D, 3E, 3F | Pending |
 | M4 | Organization intelligence | 4A, 4B, 4C, 4D, 4E, 4F, 4G | Pending |
@@ -175,4 +175,4 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 | Date | ID | Change |
 |---|---|---|
-| | | |
+| 2026-12-10 | 1A | Audit written (docs/REPO_AUDIT.md): no application code existed. Created backend/, frontend/, infra/, knowledge/; moved roadmap and tracker to docs/; added docs/ARCHITECTURE.md, .editorconfig, extended .gitignore, Makefile with placeholder `make check` (repo hygiene until 1K). Note: the full product README referenced by the roadmap is not in the repo. |

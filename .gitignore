@@ -1,15 +1,54 @@
+# --- Secrets and local environment -------------------------------------
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+secrets/
 
+# --- Node / Next.js (frontend) -----------------------------------------
 node_modules/
 .next/
+out/
 dist/
 build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.vercel/
 
+# --- Python (backend) ---------------------------------------------------
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
 .venv/
 venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
 
+# --- Local data volumes and runtime output ------------------------------
+infra/data/
+/data/
+*.sqlite3
+*.db
+*.log
+tmp/
+
+# --- Test recordings that may contain real provider responses ----------
+# (record-and-replay fixtures are committed deliberately under backend/tests/fixtures)
+
+# --- Editors and OS -----------------------------------------------------
 .DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
