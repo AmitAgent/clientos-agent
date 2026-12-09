@@ -6,7 +6,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Progress:** 3 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 1G (1E is also unblocked)
+**Next subphase:** 1E (1I is also unblocked)
 
 ## Master checklist
 
@@ -18,7 +18,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 1D | 1 Foundation | Database layer and migrations | Async SQLAlchemy plus Alembic wired to Postgres with a reusable base model. | 1B, 1C | Small | Done |
 | 1E | 1 Foundation | Frontend skeleton and app shell | Next.js dashboard shell containing all 13 navigation sections as placeholders. | 1A | Medium | Pending |
 | 1F | 1 Foundation | Frontend-backend connectivity | Frontend talks to the backend through one typed API client. | 1C, 1E | Small | Pending |
-| 1G | 1 Foundation | Authentication backend | Secure single-owner login with JWT sessions. | 1D | Medium | Pending |
+| 1G | 1 Foundation | Authentication backend | Secure single-owner login with JWT sessions. | 1D | Medium | Done |
 | 1H | 1 Foundation | Authentication frontend | Login flow and protected dashboard routes. | 1F, 1G | Small | Pending |
 | 1I | 1 Foundation | Workspace tenancy foundation | Every business table is workspace-scoped from day one so multi-tenant isolation is not a retrofit. | 1G | Medium | Pending |
 | 1J | 1 Foundation | Background job runner | Reliable asynchronous jobs with visible status, used by research, imports, sends and agents. | 1B, 1D, 1I | Medium | Pending |
@@ -180,3 +180,4 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2026-12-10 | 1B | Verified on the owner's Mac: `make infra-up` healthy and `make infra-verify` prints postgres, redis and mailpit ok. Marked Done. Local note: ports 5432 and 5433 were taken by other projects, so the owner's git-ignored infra/.env uses POSTGRES_PORT=5434. |
 | 2026-12-10 | 1C | Added backend/ FastAPI skeleton: app factory, pydantic-settings config with fail-fast required vars, JSON/text logging, error envelope handlers, in-process event dispatcher (core/events.py), GET /health and /version, 13 pytest tests, backend/.env.example, Makefile targets backend-install/dev/test. Verified in a Linux sandbox: tests green, server starts, /health returns 200, missing env exits with a readable message. |
 | 2026-12-10 | 1D | Added async SQLAlchemy engine and session dependency (app/db/session.py), Base and Model with UUID id and created_at/updated_at (app/db/base.py), Alembic async setup with an empty baseline migration, GET /health/db (503 error envelope when Postgres is down), Makefile targets db-migrate/db-downgrade/db-revision, and a separate auto-created `<db>_test` database with per-test rollback fixtures. Verified on the owner's Mac: upgrade, downgrade and upgrade again succeed, 18 tests pass, ruff clean, /health/db returns ok and returns 503 with Postgres stopped. Marked Done. |
+| 2026-12-10 | 1G | Added users table and migration, argon2 password hashing, JWT access tokens (PyJWT), POST /auth/login, GET /auth/me, get_current_user dependency (api/deps.py), `make create-user` CLI, JWT settings (dev default rejected in production). No sign-up route. Verified on the owner's Mac: all tests pass including wrong password, unknown email, inactive user, expired token, forged token and no-hash-in-response; manual login and /auth/me checked with curl. Marked Done. |

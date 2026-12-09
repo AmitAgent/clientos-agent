@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision
+.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user
 
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
@@ -65,3 +65,6 @@ db-downgrade: ## Roll back all migrations
 
 db-revision: ## Create a migration: make db-revision m="message"
 	@cd backend && uv run alembic revision --autogenerate -m "$(m)"
+
+create-user: ## Create the owner account (prompts for email and password)
+	@cd backend && uv run python -m scripts.create_user

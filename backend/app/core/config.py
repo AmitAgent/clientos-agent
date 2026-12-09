@@ -7,10 +7,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import ValidationError
+from pydantic import ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+_DEV_JWT_SECRET = "dev-only-insecure-secret-change-me-before-deploying"
 
 
 class Settings(BaseSettings):
@@ -27,9 +29,20 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     git_sha: str = "unknown"
 
+    # Authentication (1G)
+    jwt_secret: str = _DEV_JWT_SECRET
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 480
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str
+
+    @model_validator(mode="after")
+    def _require_real_secret_in_production(self) -> Settings:
+        if self.app_env == "production" and self.jwt_secret == _DEV_JWT_SECRET:
+            raise ValueError("JWT_SECRET must be set to a random value in production")
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:

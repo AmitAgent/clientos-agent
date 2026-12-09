@@ -93,3 +93,10 @@ make backend-test
 - `make db-revision m="add organizations"` autogenerates a migration. Always review it.
 - Tests use a separate database named `<your database>_test` on the same server. It is created automatically.
 - New model modules must be imported in `backend/app/models/__init__.py`.
+
+## Authentication (1G)
+
+- Create the owner account with `make create-user`. There is no public sign-up.
+- `POST /auth/login` (JSON `email`, `password`) returns a bearer token; `GET /auth/me` returns the current user.
+- Set `JWT_SECRET` in `backend/.env` (`openssl rand -hex 32`). It is required when `APP_ENV=production`.
+- Wrong password, unknown email and inactive user all return the same generic 401.
