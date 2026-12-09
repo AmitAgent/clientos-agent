@@ -1,6 +1,7 @@
 """GET /health/db: confirms the API can reach Postgres."""
 
 import logging
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
@@ -14,7 +15,7 @@ router = APIRouter()
 
 
 @router.get("/health/db")
-async def health_db(session: AsyncSession = Depends(get_session)):
+async def health_db(session: Annotated[AsyncSession, Depends(get_session)]):
     try:
         await session.execute(text("SELECT 1"))
     except Exception:
