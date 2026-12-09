@@ -1,0 +1,178 @@
+# ClientOS AI — Implementation Tracker
+
+Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_ROADMAP.md`.
+
+**Statuses:** `Pending`, `In Progress`, `Blocked`, `Partial`, `Done`, `Deferred`. Update the Status column only after the subphase completion criteria are all met. Splitting a subphase adds rows `<ID>.1`, `<ID>.2` and keeps the original row as the parent.
+
+**Progress:** 0 of 136 subphases done (104 MVP, 32 post-MVP).
+
+**Next subphase:** 1A
+
+## Master checklist
+
+| ID | Phase | Subphase | Objective | Dependencies | Complexity | Status |
+|---|---|---|---|---|---|---|
+| 1A | 1 Foundation | Repository audit and structure | Establish a verified baseline of what exists in the repo and fix the monorepo layout. | None | Small | Pending |
+| 1B | 1 Foundation | Local infrastructure (Docker Compose) | One-command local Postgres, Redis and a fake SMTP inbox, sized for 8GB RAM. | 1A | Small | Pending |
+| 1C | 1 Foundation | Backend skeleton (FastAPI) | A runnable, configurable FastAPI service with health endpoints. | 1A | Small | Pending |
+| 1D | 1 Foundation | Database layer and migrations | Async SQLAlchemy plus Alembic wired to Postgres with a reusable base model. | 1B, 1C | Small | Pending |
+| 1E | 1 Foundation | Frontend skeleton and app shell | Next.js dashboard shell containing all 13 navigation sections as placeholders. | 1A | Medium | Pending |
+| 1F | 1 Foundation | Frontend-backend connectivity | Frontend talks to the backend through one typed API client. | 1C, 1E | Small | Pending |
+| 1G | 1 Foundation | Authentication backend | Secure single-owner login with JWT sessions. | 1D | Medium | Pending |
+| 1H | 1 Foundation | Authentication frontend | Login flow and protected dashboard routes. | 1F, 1G | Small | Pending |
+| 1I | 1 Foundation | Workspace tenancy foundation | Every business table is workspace-scoped from day one so multi-tenant isolation is not a retrofit. | 1G | Medium | Pending |
+| 1J | 1 Foundation | Background job runner | Reliable asynchronous jobs with visible status, used by research, imports, sends and agents. | 1B, 1D, 1I | Medium | Pending |
+| 1K | 1 Foundation | Test, lint and CI baseline | One command and one CI workflow that gate every later subphase. | 1D, 1E | Small | Pending |
+| 2A | 2 Organization Management | Organization data models | Canonical organization and contact tables. | 1I | Small | Pending |
+| 2B | 2 Organization Management | Organization and contact API | Workspace-scoped CRUD for organizations and contacts. | 2A | Medium | Pending |
+| 2C | 2 Organization Management | Organizations list UI | Searchable, filterable organization table. | 1H, 2B | Medium | Pending |
+| 2D | 2 Organization Management | Organization forms and profile shell | Create and edit organizations, and an organization profile page with tab placeholders. | 2C | Medium | Pending |
+| 2E | 2 Organization Management | CSV import | Bulk-load organizations from a CSV with preview and error report. | 2B, 1J | Medium | Pending |
+| 2F | 2 Organization Management | Duplicate detection | Surface likely duplicate organizations without ever merging automatically. | 2B | Medium | Pending |
+| 2G | 2 Organization Management | Duplicate merge workflow | Safe, auditable merge of two organizations. | 2F, 2D | Medium | Pending |
+| 2H | 2 Organization Management | Discovery provider interface | A provider-agnostic discovery contract with a fake provider for tests. | 2B, 1J | Small | Pending |
+| 2I | 2 Organization Management | Google Places discovery adapter | First real discovery source with strict cost control. | 2H | Medium | Pending |
+| 2J | 2 Organization Management | Discovery job and UI | Run discovery from the dashboard and review what was found. | 2I, 2F, 2C | Medium | Pending |
+| 3A | 3 AI Platform Core | LLM provider abstraction | One interface for model providers with usage tracking. | 1C | Medium | Pending |
+| 3B | 3 AI Platform Core | Structured output layer | Typed, validated LLM outputs with automatic repair. | 3A | Medium | Pending |
+| 3C | 3 AI Platform Core | Prompt registry | Versioned prompts stored as files. | 1C | Small | Pending |
+| 3D | 3 AI Platform Core | Agent execution logging and budgets | Every agent call is recorded and cost-capped. | 3A, 3C, 1I | Medium | Pending |
+| 3E | 3 AI Platform Core | Evidence and claim model | Make "fact versus assumption" a first-class data concept. | 3D, 2A | Medium | Pending |
+| 3F | 3 AI Platform Core | Agent test harness | Repeatable tests and evaluations for LLM behavior. | 3B | Medium | Pending |
+| 4A | 4 Organization Intelligence | Web fetch tool | Safe page fetching with extraction and caching. | 1D | Medium | Pending |
+| 4B | 4 Organization Intelligence | Search tool | Find an organization's own pages through a search API. | 1C, 2A | Small | Pending |
+| 4C | 4 Organization Intelligence | Page claim extraction | Turn one page into sourced claims. | 3B, 3C, 3E, 4A | Medium | Pending |
+| 4D | 4 Organization Intelligence | Research pipeline | Bounded multi-page research run for one organization. | 4C, 4B, 1J | Medium | Pending |
+| 4E | 4 Organization Intelligence | Industry classification and context summary | Classify the organization and write a short context summary that separates known from assumed. | 4D, 3E | Medium | Pending |
+| 4F | 4 Organization Intelligence | Validation and uncertainty handling | Catch weak or contradictory research and put humans in the loop. | 4E, 3E | Medium | Pending |
+| 4G | 4 Organization Intelligence | Research UI | Review research in the organization profile. | 4F, 2D | Medium | Pending |
+| 5A | 5 Knowledge Base and RAG | Vector store and embeddings abstraction | Qdrant behind an interface with tenant filtering. | 1B, 1I | Medium | Pending |
+| 5B | 5 Knowledge Base and RAG | Knowledge document ingestion | Upload, chunk and index company knowledge. | 5A, 1J | Medium | Pending |
+| 5C | 5 Knowledge Base and RAG | Retrieval API | Grounded retrieval with an explicit "no answer" signal. | 5B | Small | Pending |
+| 5D | 5 Knowledge Base and RAG | Knowledge UI | Manage and test knowledge from the dashboard. | 5C, 1E | Medium | Pending |
+| 5E | 5 Knowledge Base and RAG | Industry packs and company knowledge seed | Data-driven industry knowledge and the owner's company knowledge as editable files. | 5B, 4E | Medium | Pending |
+| 6A | 6 AI Software Solution Builder | Builder data models | Tables and schemas for every builder artifact, versioned. | 2A, 3E | Medium | Pending |
+| 6B | 6 AI Software Solution Builder | Workflow Discovery Agent | Map departments and workflows from the organization profile and industry pack. | 6A, 4E, 5E, 3F | Medium | Pending |
+| 6C | 6 AI Software Solution Builder | Workflow review API | Let the owner confirm, reject or add workflows. | 6B | Small | Pending |
+| 6D | 6 AI Software Solution Builder | Inefficiency Detection Agent | Find repetitive, manual or bottleneck steps in workflows. | 6C | Medium | Pending |
+| 6E | 6 AI Software Solution Builder | Software Opportunity Generator | Generate several organization-specific automation opportunities. | 6D, 5C | Medium | Pending |
+| 6F | 6 AI Software Solution Builder | Opportunity prioritization | Rank opportunities transparently. | 6E | Small | Pending |
+| 6G | 6 AI Software Solution Builder | Software Solution Builder (blueprint) | Produce a customized software blueprint for accepted opportunities. | 6F | Medium | Pending |
+| 6H | 6 AI Software Solution Builder | Automation workflow designer | Show current versus proposed workflow per blueprint. | 6G | Medium | Pending |
+| 6I | 6 AI Software Solution Builder | Workload impact and cost estimator | Honest, range-based estimates. | 6H, 5E | Medium | Pending |
+| 6J | 6 AI Software Solution Builder | Guardrail linter | Block unsafe or unsupported claims in client-facing text. | 3E, 3B | Medium | Pending |
+| 6K | 6 AI Software Solution Builder | Proposal Generator | Client-friendly proposal and a one-page summary. | 6I, 6J, 6H | Medium | Pending |
+| 6L | 6 AI Software Solution Builder | Proposal export | HTML and PDF output of a proposal. | 6K | Small | Pending |
+| 6M | 6 AI Software Solution Builder | Builder run API | Trigger and track each builder stage independently. | 6K | Medium | Pending |
+| 6N | 6 AI Software Solution Builder | Builder UI | Guide the owner through the builder. | 6M, 4G | Medium | Pending |
+| 6O | 6 AI Software Solution Builder | Proposal UI and approval | Review, edit and approve proposals. | 6N, 6L | Medium | Pending |
+| 6P | 6 AI Software Solution Builder | Builder evaluation suite | Measure builder quality before relying on it. | 6K, 3F | Medium | Pending |
+| 7A | 7 Basic Leads and CRM | Lead models and stage rules | Lead records with enforced stage transitions. | 2A | Small | Pending |
+| 7B | 7 Basic Leads and CRM | Lead API and automatic stage hooks | Manage leads and move them automatically where it is safe. | 7A, 2B, 4D | Medium | Pending |
+| 7C | 7 Basic Leads and CRM | Pipeline UI | Kanban and table views of the pipeline. | 7B, 2D | Medium | Pending |
+| 8A | 8 Outreach Foundation | Suppression and consent service | One authority on whether anyone may be contacted. | 2A, 1I | Medium | Pending |
+| 8B | 8 Outreach Foundation | Communication data model | Unified conversation and message records. | 2A, 7A | Medium | Pending |
+| 8C | 8 Outreach Foundation | Campaign model and API | Campaigns with eligibility-checked targets. | 8A, 8B, 2B | Medium | Pending |
+| 8D | 8 Outreach Foundation | Campaign UI | Create and monitor campaigns. | 8C, 2C | Medium | Pending |
+| 8E | 8 Outreach Foundation | Outreach message agent | Personalized first-touch drafts that respect the facts. | 6K, 6J, 5C, 3F | Medium | Pending |
+| 8F | 8 Outreach Foundation | Draft approval workflow | Nothing is sent without owner approval in the MVP. | 8E, 8C, 6J | Medium | Pending |
+| 8G | 8 Outreach Foundation | Send policy engine | A single place that decides whether a message may go out. | 8F, 8A, 8B | Medium | Pending |
+| 9A | 9 Email Channel | Email provider abstraction and dev sink | Send email safely in development. | 8G, 1J, 1B | Medium | Pending |
+| 9B | 9 Email Channel | Production email adapter | One real provider behind the interface. | 9A | Medium | Pending |
+| 9C | 9 Email Channel | Email address validation | Avoid sending to bad addresses. | 2B | Small | Pending |
+| 9D | 9 Email Channel | Unsubscribe flow | One-click opt-out that actually stops outreach. | 9A, 8A | Medium | Pending |
+| 9E | 9 Email Channel | Bounce and complaint handling | Learn from bounces and complaints automatically. | 9B, 8A | Medium | Pending |
+| 9F | 9 Email Channel | Email authentication checker and guide | Prove SPF, DKIM and DMARC are in place before real campaigns. | 9B | Small | Pending |
+| 9G | 9 Email Channel | Inbound email ingestion | Capture replies into conversations. | 9A, 8B | Medium | Pending |
+| 9H | 9 Email Channel | Deliverability metrics and health gate | Pause sending automatically when reputation is at risk. | 9E, 8G | Medium | Pending |
+| 10A | 10 WhatsApp Channel | WhatsApp provider abstraction and webhook | Receive and verify WhatsApp events. | 8B, 1C | Medium | Pending |
+| 10B | 10 WhatsApp Channel | WhatsApp templates | Manage Meta-approved templates. | 10A | Medium | Pending |
+| 10C | 10 WhatsApp Channel | WhatsApp outbound with permission gating | Send only where the rules allow, and create manual tasks otherwise. | 10B, 8G, 8A | Medium | Pending |
+| 10D | 10 WhatsApp Channel | WhatsApp inbound and opt-out | Capture replies and honor stop requests. | 10C | Medium | Pending |
+| 11A | 11 Conversation Intelligence | Threading and identity resolution | Every inbound message lands on the right contact, organization and conversation. | 9G, 10D | Medium | Pending |
+| 11B | 11 Conversation Intelligence | Response classification agent | Label each inbound message reliably. | 3F, 11A | Medium | Pending |
+| 11C | 11 Conversation Intelligence | Opt-out and decline handler | Stop outreach immediately and correctly. | 11B, 8A, 7B | Small | Pending |
+| 11D | 11 Conversation Intelligence | Conversation memory | Compact, accurate context for each conversation. | 11A, 3D | Medium | Pending |
+| 11E | 11 Conversation Intelligence | Response generation agent | Draft grounded replies, never guess. | 11D, 5C, 8F, 6J | Medium | Pending |
+| 11F | 11 Conversation Intelligence | Objection handling pack | Approved responses to common objections. | 5E, 11B | Small | Pending |
+| 11G | 11 Conversation Intelligence | Unified communications UI | One inbox for every channel. | 11E, 8F, 11A, 1E | Medium | Pending |
+| 12A | 12 Human Intervention | Lead qualification agent | Decide when the owner must step in. | 11B, 7B | Medium | Pending |
+| 12B | 12 Human Intervention | Intervention and notification models | Store escalations and notifications. | 12A, 1I | Medium | Pending |
+| 12C | 12 Human Intervention | Handover packet generator | Give the owner everything needed in one view. | 12B, 11D, 6K | Medium | Pending |
+| 12D | 12 Human Intervention | Realtime infrastructure | Push events to the browser. | 1H, 1J | Medium | Pending |
+| 12E | 12 Human Intervention | Notification delivery | Reach the owner reliably. | 12B, 12D, 9A | Medium | Pending |
+| 12F | 12 Human Intervention | Intervention UI and AI pause | Handle escalations from one queue. | 12C, 12E, 11G | Medium | Pending |
+| 12G | 12 Human Intervention | Demo scheduling | Record and communicate demos. | 12F, 7B | Small | Pending |
+| 13A | 13 LangGraph Orchestration | LangGraph foundation | Prove graphs, checkpoints and human interrupts work in this codebase. | 3D, 1J | Medium | Pending |
+| 13B | 13 LangGraph Orchestration | Research subgraph | Orchestrate research without duplicating logic. | 13A, 4F | Small | Pending |
+| 13C | 13 LangGraph Orchestration | Builder subgraph | Chain the builder stages with review gates. | 13A, 6K | Medium | Pending |
+| 13D | 13 LangGraph Orchestration | Conversation subgraph | Route each inbound message correctly. | 13A, 12C, 11E, 11C | Medium | Pending |
+| 13E | 13 LangGraph Orchestration | Top-level pipeline and controls | Run the whole organization pipeline with safe controls. | 13B, 13C, 13D, 8G | Medium | Pending |
+| 13F | 13 LangGraph Orchestration | Agent execution monitor UI | See what agents are doing. | 13E, 12D | Medium | Pending |
+| 14A | 14 MVP Integration and Release | Overview dashboard | Show MVP metrics. | 7B, 9H, 12B | Medium | Pending |
+| 14B | 14 MVP Integration and Release | Settings and integrations page | See and test every integration without exposing keys. | 9F, 10A, 12E | Medium | Pending |
+| 14C | 14 MVP Integration and Release | Agent management | Control agents without code changes. | 3D, 5D, 3C | Medium | Pending |
+| 14D | 14 MVP Integration and Release | Backend end-to-end test | One automated scenario covering the MVP success criteria. | 13E, 12F | Medium | Pending |
+| 14E | 14 MVP Integration and Release | UI end-to-end tests | Protect the main user journey. | 14D, 13F, 6O, 11G, 12F | Medium | Pending |
+| 14F | 14 MVP Integration and Release | Security smoke and tenant isolation suite | Verify the MVP can be trusted with real data. | 14D | Medium | Pending |
+| 14G | 14 MVP Integration and Release | MVP pilot and release checklist | Prove the MVP on real, low-risk data. | 14E, 14F, 14B | Medium | Pending |
+| 15A | 15 Security and Production (post-MVP) | Role-based access control | Enforce who may do what. | 14F | Medium | Pending |
+| 15B | 15 Security and Production (post-MVP) | Audit logging | Tamper-evident record of sensitive actions. | 15A | Medium | Pending |
+| 15C | 15 Security and Production (post-MVP) | Data protection and privacy | Protect personal data and support deletion. | 15A | Medium | Pending |
+| 15D | 15 Security and Production (post-MVP) | Rate limiting and error handling | Resist abuse and degrade gracefully. | 14F | Medium | Pending |
+| 15E | 15 Security and Production (post-MVP) | Observability | Know when something is wrong. | 14G | Medium | Pending |
+| 15F | 15 Security and Production (post-MVP) | Containerization and CI/CD | Reproducible builds and deploys. | 15E | Medium | Pending |
+| 15G | 15 Security and Production (post-MVP) | Cloud deployment | Staging then production environment. | 15F | Medium | Pending |
+| 15H | 15 Security and Production (post-MVP) | Backup and recovery | Be able to restore. | 15G | Medium | Pending |
+| 15I | 15 Security and Production (post-MVP) | Production readiness review | Go or no-go checklist. | 15H, 15D, 15C, 15B | Medium | Pending |
+| 16A | 16 Voice Agent (post-MVP) | Voice compliance and provider decision | Decide whether and how voice may be done lawfully and affordably. | 14G | Small | Pending |
+| 16B | 16 Voice Agent (post-MVP) | Voice abstraction, data model and consent gates | Calls pass the same policy gate as every other channel. | 16A, 8G | Medium | Pending |
+| 16C | 16 Voice Agent (post-MVP) | Voice conversation logic | A safe call script tested without telephony. | 16B, 11E, 3F | Medium | Pending |
+| 16D | 16 Voice Agent (post-MVP) | Provider integration and test calls | Real calls to your own phones. | 16C | Medium | Pending |
+| 16E | 16 Voice Agent (post-MVP) | Post-call pipeline | Calls feed the same intelligence as messages. | 16D, 12A | Medium | Pending |
+| 16F | 16 Voice Agent (post-MVP) | Voice UI | Review calls. | 16E, 11G | Small | Pending |
+| 17A | 17 Additional Channels (post-MVP) | SMS channel | Compliant SMS outreach. | 14G, 8G | Medium | Pending |
+| 17B | 17 Additional Channels (post-MVP) | Website contact forms (human-assisted) | Prepare form enquiries without automating submission. | 8F, 14G | Small | Pending |
+| 17C | 17 Additional Channels (post-MVP) | LinkedIn (human-assisted) | Support manual LinkedIn outreach. | 17B | Small | Pending |
+| 17D | 17 Additional Channels (post-MVP) | Facebook and Instagram messaging | Handle inbound business-page conversations. | 10D, 11A | Medium | Pending |
+| 18A | 18 Clients, Projects and Support (post-MVP) | Lead to client conversion | Convert without losing history. | 7B, 12G | Medium | Pending |
+| 18B | 18 Clients, Projects and Support (post-MVP) | Client profile UI | See each client's story. | 18A, 2D | Medium | Pending |
+| 18C | 18 Clients, Projects and Support (post-MVP) | Client feedback and testimonials | Keep verified feedback separate from internal opinions. | 18B | Medium | Pending |
+| 18D | 18 Clients, Projects and Support (post-MVP) | Projects and milestones | Track delivery. | 18A, 6G | Medium | Pending |
+| 18E | 18 Clients, Projects and Support (post-MVP) | Invoices and payments | Record billing manually. | 18D, 15A | Medium | Pending |
+| 18F | 18 Clients, Projects and Support (post-MVP) | Support and maintenance | Handle tickets and renewals. | 18D, 12B | Medium | Pending |
+| 18G | 18 Clients, Projects and Support (post-MVP) | Client Success Agent and client memory | Use history instead of starting from zero. | 18F, 18C, 5C, 3F | Medium | Pending |
+| 18H | 18 Clients, Projects and Support (post-MVP) | Existing-client routing | Treat clients differently from prospects. | 18G, 13D | Medium | Pending |
+| 19A | 19 Analytics and Optimization (post-MVP) | Campaign and channel analytics | Funnel and response analytics. | 14G | Medium | Pending |
+| 19B | 19 Analytics and Optimization (post-MVP) | Cost tracking | Know the cost per prospect and per client. | 19A, 3D | Medium | Pending |
+| 19C | 19 Analytics and Optimization (post-MVP) | Agent and builder performance | Measure quality over time. | 19A, 18D | Medium | Pending |
+| 19D | 19 Analytics and Optimization (post-MVP) | Analytics UI | View and export analytics. | 19B, 19C | Medium | Pending |
+| 19E | 19 Analytics and Optimization (post-MVP) | System monitoring view | Operational health in the dashboard. | 15E, 19B | Small | Pending |
+
+## MVP milestones
+
+| Milestone | Focus | Subphases | Status |
+|---|---|---|---|
+| M1 | Foundation | 1A, 1B, 1C, 1D, 1E, 1F, 1G, 1H, 1I, 1J, 1K | Pending |
+| M2 | Organizations (manual path) | 2A, 2B, 2C, 2D, 2E, 2F, 2G | Pending |
+| M3 | AI platform core | 3A, 3B, 3C, 3D, 3E, 3F | Pending |
+| M4 | Organization intelligence | 4A, 4B, 4C, 4D, 4E, 4F, 4G | Pending |
+| M5 | Knowledge base and industry packs | 5A, 5B, 5C, 5D, 5E | Pending |
+| M6 | AI Software Solution Builder | 6A, 6B, 6C, 6D, 6E, 6F, 6G, 6H, 6I, 6J, 6K, 6L, 6M, 6N, 6O, 6P | Pending |
+| M7 | Basic lead CRM | 7A, 7B, 7C | Pending |
+| M8 | Discovery (optional before pilot) | 2H, 2I, 2J | Pending |
+| M9 | Outreach and channels | 8A, 8B, 8C, 8D, 8E, 8F, 8G, 9A, 9B, 9C, 9D, 9E, 9F, 9G, 9H, 10A, 10B, 10C, 10D | Pending |
+| M10 | Conversations and human intervention | 11A, 11B, 11C, 11D, 11E, 11F, 11G, 12A, 12B, 12C, 12D, 12E, 12F, 12G | Pending |
+| M11 | Orchestration and release | 13A, 13B, 13C, 13D, 13E, 13F, 14A, 14B, 14C, 14D, 14E, 14F, 14G | Pending |
+
+## Blocked or deferred items
+
+| ID | Reason | Date |
+|---|---|---|
+| | | |
+
+## Change log
+
+| Date | ID | Change |
+|---|---|---|
+| | | |
