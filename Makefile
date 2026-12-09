@@ -1,7 +1,9 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo
+.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify
+
+COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -14,9 +16,28 @@ check-repo: ## Layout present, no secrets or build artifacts tracked
 	@for d in backend frontend infra docs knowledge; do \
 		test -d $$d || { echo "missing directory: $$d"; exit 1; }; \
 	done
-	@for f in docs/IMPLEMENTATION_ROADMAP.md docs/IMPLEMENTATION_TRACKER.md docs/REPO_AUDIT.md docs/ARCHITECTURE.md; do \
+	@for f in docs/IMPLEMENTATION_ROADMAP.md docs/IMPLEMENTATION_TRACKER.md docs/REPO_AUDIT.md docs/ARCHITECTURE.md docs/DEV_SETUP.md infra/docker-compose.yml infra/.env.example; do \
 		test -f $$f || { echo "missing file: $$f"; exit 1; }; \
 	done
 	@bad=$$(git ls-files | grep -E '(^|/)(\.env(\..*)?|node_modules/|\.next/|__pycache__/|\.venv/|venv/)' | grep -v '\.env\.example$$' || true); \
 	if [ -n "$$bad" ]; then echo "tracked files that must not be committed:"; echo "$$bad"; exit 1; fi
 	@echo "check-repo: ok"
+
+# --- Local infrastructure (1B) -------------------------------------------
+infra/.env:
+	@cp infra/.env.example infra/.env
+	@echo "created infra/.env from infra/.env.example"
+
+infra-up: infra/.env ## Start Postgres, Redis, Mailpit (waits until healthy)
+	@$(COMPOSE) up -d --wait
+
+infra-down: infra/.env ## Stop local infrastructure (data kept)
+	@$(COMPOSE) down
+
+infra-reset: infra/.env ## Stop local infrastructure and DELETE all local data
+	@$(COMPOSE) down -v
+
+infra-verify: ## Check Postgres, Redis and Mailpit respond
+	@test "$$(docker exec clientos-postgres psql -U clientos -d clientos -tAc 'SELECT 1')" = "1" && echo "postgres: ok"
+	@test "$$(docker exec clientos-redis redis-cli ping)" = "PONG" && echo "redis: ok"
+	@test "$$(curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:8025)" = "200" && echo "mailpit: ok"

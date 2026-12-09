@@ -1,0 +1,59 @@
+# ClientOS AI — local development infrastructure (subphase 1B).
+# Start with `make infra-up`. Qdrant is added in subphase 5A.
+# Values come from infra/.env (copy infra/.env.example). Dev-only credentials.
+
+name: clientos
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: clientos-postgres
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-clientos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-clientos_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-clientos}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - clientos_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7
+    container_name: clientos-redis
+    restart: unless-stopped
+    mem_limit: 128m
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - clientos_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: clientos-mailpit
+    restart: unless-stopped
+    mem_limit: 64m
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  clientos_postgres_data:
+  clientos_redis_data:

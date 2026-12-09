@@ -6,14 +6,14 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Progress:** 1 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 1B (1C and 1E are also unblocked)
+**Next subphase:** finish 1B verification (run `make infra-up && make infra-verify` on a Docker machine); 1C and 1E are also unblocked
 
 ## Master checklist
 
 | ID | Phase | Subphase | Objective | Dependencies | Complexity | Status |
 |---|---|---|---|---|---|---|
 | 1A | 1 Foundation | Repository audit and structure | Establish a verified baseline of what exists in the repo and fix the monorepo layout. | None | Small | Done |
-| 1B | 1 Foundation | Local infrastructure (Docker Compose) | One-command local Postgres, Redis and a fake SMTP inbox, sized for 8GB RAM. | 1A | Small | Pending |
+| 1B | 1 Foundation | Local infrastructure (Docker Compose) | One-command local Postgres, Redis and a fake SMTP inbox, sized for 8GB RAM. | 1A | Small | Partial |
 | 1C | 1 Foundation | Backend skeleton (FastAPI) | A runnable, configurable FastAPI service with health endpoints. | 1A | Small | Pending |
 | 1D | 1 Foundation | Database layer and migrations | Async SQLAlchemy plus Alembic wired to Postgres with a reusable base model. | 1B, 1C | Small | Pending |
 | 1E | 1 Foundation | Frontend skeleton and app shell | Next.js dashboard shell containing all 13 navigation sections as placeholders. | 1A | Medium | Pending |
@@ -176,3 +176,4 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | Date | ID | Change |
 |---|---|---|
 | 2026-12-10 | 1A | Audit written (docs/REPO_AUDIT.md): no application code existed. Created backend/, frontend/, infra/, knowledge/; moved roadmap and tracker to docs/; added docs/ARCHITECTURE.md, .editorconfig, extended .gitignore, Makefile with placeholder `make check` (repo hygiene until 1K). Note: the full product README referenced by the roadmap is not in the repo. |
+| 2026-12-10 | 1B | Added infra/docker-compose.yml (postgres:16 512m, redis:7 128m, mailpit 64m, named volumes, healthchecks), infra/.env.example, docs/DEV_SETUP.md, Makefile targets infra-up/down/reset/verify. Status Partial: compose file validated as YAML only; "services healthy" and the psql/redis-cli/Mailpit checks still need a run on a machine with Docker. |
