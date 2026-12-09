@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user
+.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces
 
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
@@ -68,3 +68,6 @@ db-revision: ## Create a migration: make db-revision m="message"
 
 create-user: ## Create the owner account (prompts for email and password)
 	@cd backend && uv run python -m scripts.create_user
+
+backfill-workspaces: ## Create a default workspace for users that have none
+	@cd backend && uv run python -m scripts.backfill_workspaces

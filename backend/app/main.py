@@ -12,6 +12,7 @@ from app import __version__
 from app.api import health
 from app.api.auth import router as auth_router
 from app.api.health_db import router as health_db_router
+from app.api.workspaces import router as workspaces_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
@@ -35,4 +36,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(health_db_router)
     app.include_router(auth_router)
+    app.include_router(workspaces_router)
     return app

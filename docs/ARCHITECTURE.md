@@ -61,3 +61,11 @@ flowchart LR
 - Target laptop: 8GB RAM. Docker capped near 3GB; Postgres 512MB, Redis 128MB, Mailpit 64MB, Qdrant 768MB (from 5A). Backend, worker and Next.js run on the host. No local LLMs.
 - Cost control: low-cost model in development, record-and-replay tests (3F), daily AI budget (3D), page cap (4D), discovery cost cap (2I).
 - Safety: recipient allow-list in development (9A); WhatsApp and voice use fake providers until a subphase says otherwise.
+
+## Tenancy (1I)
+
+- Every business table adds `TenantScopedMixin` (`app/db/base.py`): a non-null, indexed `workspace_id` with a foreign key to `workspaces`.
+- Never write `select(Model)` for a scoped table. Use `scoped_select(Model, workspace_id)` or `get_scoped(session, Model, id, workspace_id)` from `app/services/tenancy.py`. A row from another workspace behaves as not found.
+- API routes get the caller's workspace from the `CurrentWorkspace` dependency (`app/api/deps.py`). It uses the `X-Workspace-Id` header when present, otherwise the user's first workspace, and always checks membership (403 otherwise).
+- New users get a default workspace from `make create-user`. `make backfill-workspaces` fixes users created earlier.
+- Roles and permissions come later (15A).

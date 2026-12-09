@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 import app.models  # noqa: F401
 from app.core.config import get_settings
-from app.db.base import Base, Model
+from app.db.base import Base, Model, TenantScopedMixin
 
 
 class Widget(Model):
@@ -60,3 +60,15 @@ async def db_session(test_engine):
         finally:
             await session.close()
             await trans.rollback()
+
+
+class ScopedWidget(TenantScopedMixin, Model):
+    """Throwaway tenant-scoped table that proves the isolation helpers."""
+
+    __tablename__ = "test_scoped_widgets"
+    name: Mapped[str] = mapped_column(default="w")
+
+
+@pytest.fixture
+def scoped_widget_cls():
+    return ScopedWidget

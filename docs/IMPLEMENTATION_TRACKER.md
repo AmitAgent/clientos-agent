@@ -6,7 +6,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Progress:** 3 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 1E (1I is also unblocked)
+**Next subphase:** 1E (1J is also unblocked)
 
 ## Master checklist
 
@@ -20,7 +20,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 1F | 1 Foundation | Frontend-backend connectivity | Frontend talks to the backend through one typed API client. | 1C, 1E | Small | Pending |
 | 1G | 1 Foundation | Authentication backend | Secure single-owner login with JWT sessions. | 1D | Medium | Done |
 | 1H | 1 Foundation | Authentication frontend | Login flow and protected dashboard routes. | 1F, 1G | Small | Pending |
-| 1I | 1 Foundation | Workspace tenancy foundation | Every business table is workspace-scoped from day one so multi-tenant isolation is not a retrofit. | 1G | Medium | Pending |
+| 1I | 1 Foundation | Workspace tenancy foundation | Every business table is workspace-scoped from day one so multi-tenant isolation is not a retrofit. | 1G | Medium | Done |
 | 1J | 1 Foundation | Background job runner | Reliable asynchronous jobs with visible status, used by research, imports, sends and agents. | 1B, 1D, 1I | Medium | Pending |
 | 1K | 1 Foundation | Test, lint and CI baseline | One command and one CI workflow that gate every later subphase. | 1D, 1E | Small | Pending |
 | 2A | 2 Organization Management | Organization data models | Canonical organization and contact tables. | 1I | Small | Pending |
@@ -181,3 +181,4 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2026-12-10 | 1C | Added backend/ FastAPI skeleton: app factory, pydantic-settings config with fail-fast required vars, JSON/text logging, error envelope handlers, in-process event dispatcher (core/events.py), GET /health and /version, 13 pytest tests, backend/.env.example, Makefile targets backend-install/dev/test. Verified in a Linux sandbox: tests green, server starts, /health returns 200, missing env exits with a readable message. |
 | 2026-12-10 | 1D | Added async SQLAlchemy engine and session dependency (app/db/session.py), Base and Model with UUID id and created_at/updated_at (app/db/base.py), Alembic async setup with an empty baseline migration, GET /health/db (503 error envelope when Postgres is down), Makefile targets db-migrate/db-downgrade/db-revision, and a separate auto-created `<db>_test` database with per-test rollback fixtures. Verified on the owner's Mac: upgrade, downgrade and upgrade again succeed, 18 tests pass, ruff clean, /health/db returns ok and returns 503 with Postgres stopped. Marked Done. |
 | 2026-12-10 | 1G | Added users table and migration, argon2 password hashing, JWT access tokens (PyJWT), POST /auth/login, GET /auth/me, get_current_user dependency (api/deps.py), `make create-user` CLI, JWT settings (dev default rejected in production). No sign-up route. Verified on the owner's Mac: all tests pass including wrong password, unknown email, inactive user, expired token, forged token and no-hash-in-response; manual login and /auth/me checked with curl. Marked Done. |
+| 2026-12-10 | 1I | Added workspaces and workspace_members tables, TenantScopedMixin (non-null indexed workspace_id), scoped_select/get_scoped helpers, get_current_workspace dependency (X-Workspace-Id header or first membership, membership always checked), GET /workspaces/current, `make create-user` now creates a default workspace, `make backfill-workspaces` for existing users, tenancy section in docs/ARCHITECTURE.md. Verified on the owner's Mac: isolation, cross-workspace 404 helper, non-member 403, foreign-workspace 403, null workspace_id rejected, migration up/down/up, live /workspaces/current check. Marked Done. |
