@@ -16,7 +16,7 @@ from app.services.jobs import enqueue_job
 from app.services.tenancy import ensure_default_workspace
 
 
-async def main(job_type: str) -> int:
+async def run(job_type: str) -> int:
     async with get_sessionmaker()() as session:
         user = await session.scalar(select(User).order_by(User.created_at).limit(1))
         if user is None:
@@ -43,7 +43,12 @@ async def main(job_type: str) -> int:
     return 1
 
 
+async def main(job_type: str) -> int:
+    try:
+        return await run(job_type)
+    finally:
+        await get_engine().dispose()
+
+
 if __name__ == "__main__":
-    code = asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else "echo"))
-    asyncio.run(get_engine().dispose())
-    raise SystemExit(code)
+    raise SystemExit(asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else "echo")))
