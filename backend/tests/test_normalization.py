@@ -1,4 +1,5 @@
 import pytest
+
 from app.services.normalization import (
     normalize_email,
     normalize_name,
