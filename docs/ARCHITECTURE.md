@@ -326,3 +326,33 @@ User text using {{ organization.name }} ...
 - Tests: `tests/test_prompts.py` loads every prompt in the repo (so a broken file fails CI) and compares golden
   renders in `tests/golden/prompts/`. A golden that changes means a new version file is needed, not an edit.
   `app/prompts/example/v1.md` shows the convention and is not used by any agent.
+
+## Agent execution logging and budgets (3D)
+
+Every agent run goes through `services/agent_tracking.py`:
+
+```python
+async with track_execution(workspace_id, "org_summary", prompt=rendered,
+                           entity=("organization", org.id), parent_id=None) as run:
+    llm = run.llm(get_llm_client(settings))          # counts and budget-checks every call
+    result = await run_structured(llm, Summary, rendered.messages())
+```
+
+- `agent_executions` (workspace-scoped) records one row per run: `agent`; `prompt_name`, `prompt_version`,
+  `prompt_hash` (3C); `provider`, `model`, `tier`; `status` (`running`, `succeeded`, `failed`, `blocked`);
+  `llm_calls` (repair attempts included), `input_tokens`, `output_tokens`, `cost_usd`, `cost_known`;
+  `latency_ms`, `error_type`, `error`; `entity_type` and `entity_id` (deliberately not a foreign key, so audit
+  rows outlive and do not follow their subject); `parent_id` for sub-runs; `started_at`, `finished_at`.
+- The row is written as `running` when the block starts and completed when it ends. On an exception it is
+  `failed` with the error type and message, and the exception propagates unchanged.
+- Rows are written through their own sessions (`session_factory`, default the app's sessionmaker), never the
+  caller's, so the audit trail survives when the agent's own work is rolled back.
+- **Budget**: `WORKSPACE_DAILY_AI_BUDGET` (USD, default 1.00, `0` blocks everything). Before the block and
+  before each call, the workspace's spend for the current UTC day plus this run's spend so far is compared with
+  the cap. At or over it, `BudgetExceeded` is raised: a run refused at the start is stored as `blocked` (no
+  calls); one stopped midway is `failed` with `error_type="BudgetExceeded"`. Calls to models without a
+  configured price count as 0 and set `cost_known=False`. Concurrent runs can overshoot by the calls already in
+  flight.
+- `GET /agent-executions` lists runs newest first, filtered by `agent`, `status`, `entity_type`, `entity_id`,
+  `parent_id` and `since`, with paging and the workspace's `spent_today_usd` and `daily_budget_usd`. The UI is
+  13F.
