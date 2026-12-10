@@ -9,7 +9,8 @@ Three signals, strongest first:
 A name match without a city on either side is only trusted when the names are practically
 identical, and is capped at ``UNKNOWN_CITY_MAX_SCORE``. Different cities never match on name alone.
 Matching is pure Python over a lightweight snapshot of the workspace, so one query serves a whole
-CSV file.
+CSV file. Merged organizations (2G) are left out; the domains they handed to the surviving
+organization as aliases count as its own.
 """
 
 import re
@@ -23,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.models.organization import Organization
+from app.models.organization_merge import OrganizationDomainAlias
 
 DOMAIN_SCORE = 100
 PHONE_SCORE = 95
@@ -99,6 +101,11 @@ class OrgSnapshot:
     city: str | None
     domain: str | None
     phone: str | None
+    aliases: tuple[str, ...] = ()
+
+    @property
+    def domains(self) -> tuple[str, ...]:
+        return ((self.domain,) if self.domain else ()) + self.aliases
 
 
 def comparable_name(normalized_name: str) -> str:
@@ -140,8 +147,8 @@ class DuplicateIndex:
         self._by_city: dict[str, list[OrgSnapshot]] = {}
         self._no_city: list[OrgSnapshot] = []
         for snap in snapshots:
-            if snap.domain:
-                self._by_domain.setdefault(snap.domain, []).append(snap)
+            for domain in snap.domains:
+                self._by_domain.setdefault(domain, []).append(snap)
             if snap.phone:
                 self._by_phone.setdefault(snap.phone, []).append(snap)
             if snap.city_key:
@@ -161,8 +168,18 @@ class DuplicateIndex:
                 Organization.city,
                 Organization.normalized_domain,
                 Organization.phone_e164,
-            ).where(Organization.workspace_id == workspace_id)
+            ).where(
+                Organization.workspace_id == workspace_id, Organization.merged_into_id.is_(None)
+            )
         )
+        alias_rows = await session.execute(
+            select(OrganizationDomainAlias.organization_id, OrganizationDomainAlias.domain).where(
+                OrganizationDomainAlias.workspace_id == workspace_id
+            )
+        )
+        aliases: dict[uuid.UUID, list[str]] = {}
+        for alias in alias_rows:
+            aliases.setdefault(alias.organization_id, []).append(alias.domain)
         snapshots = [
             OrgSnapshot(
                 id=row.id,
@@ -172,6 +189,7 @@ class DuplicateIndex:
                 city=row.city,
                 domain=row.normalized_domain,
                 phone=row.phone_e164,
+                aliases=tuple(sorted(aliases.get(row.id, []))),
             )
             for row in rows
         ]
@@ -201,9 +219,9 @@ class DuplicateIndex:
             if snap.id == probe.exclude_id:
                 continue
             reasons: list[tuple[int, Reason]] = []
-            if probe.domain and snap.domain == probe.domain:
+            if probe.domain and probe.domain in snap.domains:
                 reasons.append(
-                    (DOMAIN_SCORE, Reason(SAME_DOMAIN, f"Same website ({snap.domain})."))
+                    (DOMAIN_SCORE, Reason(SAME_DOMAIN, f"Same website ({probe.domain})."))
                 )
             if probe.phone_e164 and snap.phone == probe.phone_e164:
                 reasons.append((PHONE_SCORE, Reason(SAME_PHONE, "Same phone number.")))

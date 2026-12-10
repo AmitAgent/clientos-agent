@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { ContactsTab } from "@/features/organizations/ContactsTab";
+import { DuplicatesPanel, MergedBanner, MergeHistory } from "@/features/organizations/MergePanel";
 import { OrganizationForm } from "@/features/organizations/OrganizationForm";
 import {
   ApiRequestError,
@@ -111,6 +112,7 @@ export function OrganizationProfile({ id }: { id: string }) {
 
   const org = query.data;
   const archived = org.archived_at !== null;
+  const merged = org.merged_into_id !== null;
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
 
   return (
@@ -121,6 +123,7 @@ export function OrganizationProfile({ id }: { id: string }) {
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">{org.name}</h1>
+          {merged && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Merged</span>}
           {archived && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Archived</span>}
         </div>
         {org.normalized_domain && (
@@ -153,7 +156,8 @@ export function OrganizationProfile({ id }: { id: string }) {
       </div>
 
       <div role="tabpanel">
-        {tab === "overview" && (
+        {tab === "overview" && merged && <MergedBanner key={org.updated_at} org={org} />}
+        {tab === "overview" && !merged && (
           <div className="space-y-8">
             {archived && (
               <p className="rounded-md border p-3 text-sm text-muted-foreground">
@@ -162,6 +166,8 @@ export function OrganizationProfile({ id }: { id: string }) {
               </p>
             )}
             <OrganizationForm key={org.updated_at} organization={org} />
+            <DuplicatesPanel org={org} />
+            <MergeHistory org={org} />
             <div className="border-t pt-6">
               <h2 className="text-sm font-medium">{archived ? "Unarchive" : "Archive"}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -186,7 +192,7 @@ export function OrganizationProfile({ id }: { id: string }) {
             </div>
           </div>
         )}
-        {tab === "contacts" && <ContactsTab orgId={id} archived={archived} />}
+        {tab === "contacts" && <ContactsTab orgId={id} archived={archived || merged} />}
         {"stub" in current && (
           <div className="rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground">
             {current.stub}
