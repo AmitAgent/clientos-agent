@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 
 import { OrganizationsTable } from "@/features/organizations/OrganizationsTable";
 
@@ -7,10 +8,20 @@ export const metadata = { title: "Organizations · ClientOS AI" };
 export default function Page() {
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="text-2xl font-semibold tracking-tight">Organizations</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Search and filter the organizations in your workspace.
-      </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Organizations</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Search and filter the organizations in your workspace.
+          </p>
+        </div>
+        <Link
+          href="/organizations/new"
+          className="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+        >
+          New organization
+        </Link>
+      </div>
       <div className="mt-6">
         <Suspense fallback={<p className="text-sm text-muted-foreground">Loading...</p>}>
           <OrganizationsTable />

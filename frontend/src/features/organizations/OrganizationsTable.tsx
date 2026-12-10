@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
@@ -262,7 +263,12 @@ export function OrganizationsTable() {
                 {data.items.map((org) => (
                   <tr key={org.id}>
                     <td className="px-4 py-3">
-                      <div className="font-medium">{org.name}</div>
+                      <Link
+                        href={`/organizations/${org.id}`}
+                        className="font-medium hover:underline"
+                      >
+                        {org.name}
+                      </Link>
                       {org.normalized_domain && (
                         <div className="text-xs text-muted-foreground">{org.normalized_domain}</div>
                       )}

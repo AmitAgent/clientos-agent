@@ -1,0 +1,50 @@
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+
+import { SESSION_COOKIE } from "@/lib/auth-constants";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+
+function fail(status: number, code: string, message: string) {
+  return NextResponse.json({ error: { code, message } }, { status });
+}
+
+/**
+ * Forwards a request to FastAPI with the session cookie as a bearer token. Status codes and
+ * error bodies pass through unchanged so the browser can show field-level errors.
+ */
+export async function forward(request: Request, backendPath: string, search = "") {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return fail(401, "not_authenticated", "Authentication required.");
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/json",
+  };
+  let body: string | undefined;
+  if (request.method !== "GET" && request.method !== "DELETE") {
+    const text = await request.text();
+    if (text) {
+      body = text;
+      headers["Content-Type"] = "application/json";
+    }
+  }
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${API_URL}${backendPath}${search}`, {
+      method: request.method,
+      headers,
+      body,
+      cache: "no-store",
+    });
+  } catch {
+    return fail(502, "backend_unreachable", "Cannot reach the backend.");
+  }
+
+  if (upstream.status === 204) return new NextResponse(null, { status: 204 });
+  return new NextResponse(await upstream.text(), {
+    status: upstream.status,
+    headers: { "Content-Type": upstream.headers.get("content-type") ?? "application/json" },
+  });
+}

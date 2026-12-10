@@ -107,3 +107,13 @@ FastAPI (`GET /organizations`), so the token never reaches client JavaScript. Se
 sort and page live in the URL (`history.replaceState` for filters, `pushState` for page changes), are
 debounced by 300 ms, and survive a refresh. A 401 from the proxy sends the user to
 `/api/auth/session-expired`.
+
+## Organization forms and profile (2D)
+
+`/organizations/new` and the Overview tab of `/organizations/[id]` share `OrganizationForm` (react-hook-form + zod).
+Mutations go through `/api/organizations` and the catch-all `/api/organizations/[...path]`, both built on
+`lib/proxy.ts`, which attaches the httpOnly session cookie as a bearer token and passes FastAPI's status and error
+body through unchanged. `features/organizations/client.ts` maps server errors to fields: the backend's messages start
+with the field name (Website, Phone, Email, Name) and `duplicate_domain` maps to Website; unmapped errors show at form
+level. The profile has Overview, Contacts (add, edit, delete) and stub tabs for Research, Solutions, Communications
+and Lead, plus archive and unarchive.
