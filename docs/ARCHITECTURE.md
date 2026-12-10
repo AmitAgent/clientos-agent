@@ -141,5 +141,40 @@ on commit, whose job result adds `possible_duplicates` and `warnings`.
 
 Settings: `DUPLICATE_NAME_THRESHOLD` (50-100) and `DUPLICATE_MAX_RESULTS`. Test fixtures:
 `backend/tests/fixtures/duplicate_names.py` holds the must-match and must-not-match name pairs (documented in
-the file); `tests/test_duplicates.py` fails whenever a pair changes side. The dashboard does not display these
-warnings yet; the merge UI in 2G is the natural place.
+the file); `tests/test_duplicates.py` fails whenever a pair changes side. The organization profile lists them
+under "Possible duplicates" (2G). Merged organizations are left out of matching, and a surviving organization's
+alias domains count as its own.
+
+## Duplicate merge workflow (2G)
+
+Merging is always an explicit request. `POST /organizations/{winner_id}/merge` with `{"loser_id", "fields"}`
+keeps the winner and soft-deletes the loser: the loser row stays, read-only, with `merged_into_id` and
+`merged_at` set. `fields` picks `winner` or `loser` per field (name, industry, website, phone_e164, country,
+state, city, address, notes); a field left out keeps the winner's value unless that is blank. Both rows are
+locked `FOR UPDATE` in id order. A merged organization is hidden from the list (`include_merged=true` shows it),
+still readable by id, and every write to it returns 409 `organization_merged`. A winner of merges that are in
+effect cannot be deleted (409 `has_merges`).
+
+**Merge record.** `organization_merges` stores who merged, the field choices, the winner's changed columns
+before and after, and per-table undo data from each handler. `POST /organizations/merges/{merge_id}/revert`
+undoes a merge from that record alone. A winner column, or a field filled on a combined contact, is restored
+only if it still holds the merged value; later edits are kept and returned in `conflicts`. A revert is refused
+(409 `winner_merged`) when the winner was itself merged later: undo the later merge first.
+`GET /organizations/{id}/merges` lists the history for either side. Events: `organization.merged`,
+`organization.merge_reverted`.
+
+**Merge registry.** `services/merge.py` holds one `MergeHandler` per table that references organizations
+(an `organization_id` column or any foreign key to `organizations`). It moves the loser's rows to the winner
+and returns JSON undo data. Built in: `organization_contacts` (contacts move; the same person, judged by
+email, else phone, else name, is combined by filling blank fields and removing the duplicate) and
+`organization_domain_aliases`. **A new table that points at organizations must call `register_merge_handler`**
+from a module that `app.main` imports. `tests/test_merge_registry.py` fails in CI until it does.
+
+**Alias domains.** `organization_domain_aliases` gives the winner the loser's domain, and its own previous
+domain if it took the loser's website. The partial unique domain index skips merged rows, so the loser keeps
+its domain for history. An alias domain counts as taken for create, update and CSV import (409
+`duplicate_domain` or `exists`) and matches the winner in duplicate detection.
+
+**UI.** The Overview tab shows "Possible duplicates", each opening a side-by-side merge dialog (pick the
+survivor, then a value per differing field), and a "Merge history" with undo. A merged organization shows a
+banner linking to the survivor, with undo, in place of the edit form; its contacts are read-only.

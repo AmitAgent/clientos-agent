@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.events import ORGANIZATION_CREATED, dispatcher
 from app.models.organization import Organization
+from app.models.organization_merge import OrganizationDomainAlias
 from app.services.duplicates import DuplicateConfig, DuplicateIndex, Match, Probe
 from app.services.normalization import normalize_name, normalize_phone, normalize_website
 
@@ -252,6 +253,13 @@ async def analyze(
             )
         )
         existing |= {("domain", d) for d in found if d}
+        inherited = await session.scalars(
+            select(OrganizationDomainAlias.domain).where(
+                OrganizationDomainAlias.workspace_id == workspace_id,
+                OrganizationDomainAlias.domain.in_(domains),
+            )
+        )
+        existing |= {("domain", d) for d in inherited}
     if names:
         pairs = await session.execute(
             select(Organization.normalized_name, Organization.city).where(

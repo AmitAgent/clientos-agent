@@ -14,6 +14,7 @@ from app.api.auth import router as auth_router
 from app.api.health_db import router as health_db_router
 from app.api.imports import router as imports_router
 from app.api.jobs import router as jobs_router
+from app.api.merges import router as merges_router
 from app.api.organizations import router as organizations_router
 from app.api.workspaces import router as workspaces_router
 from app.core.config import Settings, get_settings
@@ -41,6 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(workspaces_router)
     app.include_router(jobs_router)
+    app.include_router(merges_router)
     app.include_router(organizations_router)
     app.include_router(imports_router)
     return app

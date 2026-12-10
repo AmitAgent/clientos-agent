@@ -20,6 +20,8 @@ Handler = Callable[[dict[str, Any]], Any]
 # Event names used across the codebase. Add new names here.
 ORGANIZATION_CREATED = "organization.created"
 ORGANIZATION_UPDATED = "organization.updated"
+ORGANIZATION_MERGED = "organization.merged"
+ORGANIZATION_MERGE_REVERTED = "organization.merge_reverted"
 RESEARCH_COMPLETED = "research.completed"
 MESSAGE_RECEIVED = "message.received"
 

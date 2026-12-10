@@ -33,6 +33,7 @@ from app.schemas.organization import (
     OrganizationUpdate,
 )
 from app.services.duplicates import DuplicateConfig, Match, Probe, find_duplicates
+from app.services.merge import domain_alias_owner, has_active_merges
 from app.services.normalization import (
     normalize_email,
     normalize_name,
@@ -144,6 +145,39 @@ async def _get_organization(
     return org
 
 
+async def _get_active_organization(
+    session: AsyncSession, org_id: uuid.UUID, workspace_id: uuid.UUID
+) -> Organization:
+    """Like _get_organization, but a merged organization is read-only (409)."""
+    org = await _get_organization(session, org_id, workspace_id)
+    if org.merged_into_id is not None:
+        raise AppError(
+            "organization_merged",
+            "This organization was merged into another one and can no longer be changed.",
+            409,
+        )
+    return org
+
+
+async def _ensure_domain_free(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    columns: dict[str, Any],
+    org_id: uuid.UUID | None = None,
+) -> None:
+    """A domain inherited by another organization through a merge counts as taken (2G)."""
+    domain = columns.get("normalized_domain")
+    if not domain:
+        return
+    owner = await domain_alias_owner(session, workspace_id, domain)
+    if owner is not None and owner != org_id:
+        raise AppError(
+            "duplicate_domain",
+            "An organization with this website domain already exists in this workspace.",
+            409,
+        )
+
+
 async def _get_contact(
     session: AsyncSession, org: Organization, contact_id: uuid.UUID
 ) -> OrganizationContact:
@@ -205,6 +239,7 @@ async def create_organization(
     duplicate_config: DuplicateSettings,
 ) -> OrganizationCreated:
     columns = _organization_columns(body.model_dump(), region)
+    await _ensure_domain_free(session, workspace.id, columns)
     org = Organization(workspace_id=workspace.id, **columns)
     session.add(org)
     await _commit(session)
@@ -258,6 +293,7 @@ async def list_organizations(
     industry: Annotated[str | None, Query(max_length=100)] = None,
     source: Annotated[str | None, Query(max_length=50)] = None,
     include_archived: bool = False,
+    include_merged: bool = False,
     sort: Literal["name", "city", "created_at", "updated_at"] = "name",
     order: Literal["asc", "desc"] = "asc",
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
@@ -266,6 +302,8 @@ async def list_organizations(
     statement = scoped_select(Organization, workspace.id)
     if not include_archived:
         statement = statement.where(Organization.archived_at.is_(None))
+    if not include_merged:
+        statement = statement.where(Organization.merged_into_id.is_(None))
     for column, value in (
         (Organization.state, state),
         (Organization.industry, industry),
@@ -320,6 +358,8 @@ async def read_duplicates(
     duplicate_config: DuplicateSettings,
 ) -> DuplicateResult:
     org = await _get_organization(session, org_id, workspace.id)
+    if org.merged_into_id is not None:
+        return DuplicateResult(duplicates=[])
     return DuplicateResult(
         duplicates=await _candidates(
             session, workspace.id, Probe.from_organization(org), duplicate_config
@@ -335,8 +375,9 @@ async def update_organization(
     session: Session,
     region: PhoneRegion,
 ) -> OrganizationRead:
-    org = await _get_organization(session, org_id, workspace.id)
+    org = await _get_active_organization(session, org_id, workspace.id)
     columns = _organization_columns(body.model_dump(exclude_unset=True), region)
+    await _ensure_domain_free(session, workspace.id, columns, org.id)
     changed = _apply(org, columns)
     if changed:
         await _commit(session)
@@ -349,7 +390,7 @@ async def update_organization(
 async def archive_organization(
     org_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
 ) -> OrganizationRead:
-    org = await _get_organization(session, org_id, workspace.id)
+    org = await _get_active_organization(session, org_id, workspace.id)
     if org.archived_at is None:
         org.archived_at = datetime.now(UTC)
         await _commit(session)
@@ -362,7 +403,7 @@ async def archive_organization(
 async def unarchive_organization(
     org_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
 ) -> OrganizationRead:
-    org = await _get_organization(session, org_id, workspace.id)
+    org = await _get_active_organization(session, org_id, workspace.id)
     if org.archived_at is not None:
         org.archived_at = None
         await _commit(session)
@@ -375,7 +416,14 @@ async def unarchive_organization(
 async def delete_organization(
     org_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
 ) -> Response:
-    org = await _get_organization(session, org_id, workspace.id)
+    org = await _get_active_organization(session, org_id, workspace.id)
+    if await has_active_merges(session, org.id):
+        raise AppError(
+            "has_merges",
+            "Other organizations were merged into this one. "
+            "Undo those merges first, or archive it.",
+            409,
+        )
     await session.delete(org)
     await session.commit()
     return Response(status_code=204)
@@ -404,7 +452,7 @@ async def create_contact(
     session: Session,
     region: PhoneRegion,
 ) -> ContactRead:
-    org = await _get_organization(session, org_id, workspace.id)
+    org = await _get_active_organization(session, org_id, workspace.id)
     columns = _contact_columns(body.model_dump(), region)
     contact = OrganizationContact(workspace_id=workspace.id, organization_id=org.id, **columns)
     session.add(contact)
@@ -430,7 +478,7 @@ async def update_contact(
     session: Session,
     region: PhoneRegion,
 ) -> ContactRead:
-    org = await _get_organization(session, org_id, workspace.id)
+    org = await _get_active_organization(session, org_id, workspace.id)
     contact = await _get_contact(session, org, contact_id)
     columns = _contact_columns(body.model_dump(exclude_unset=True), region)
     merged = {f: columns.get(f, getattr(contact, f)) for f in ("name", "email", "phone")}
@@ -446,7 +494,7 @@ async def update_contact(
 async def delete_contact(
     org_id: uuid.UUID, contact_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
 ) -> Response:
-    org = await _get_organization(session, org_id, workspace.id)
+    org = await _get_active_organization(session, org_id, workspace.id)
     contact = await _get_contact(session, org, contact_id)
     await session.delete(contact)
     await session.commit()

@@ -15,8 +15,39 @@ export interface OrganizationDetail {
   source_ref: string | null;
   notes: string | null;
   archived_at: string | null;
+  merged_into_id: string | null;
+  merged_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface DuplicateCandidate {
+  organization: OrganizationDetail;
+  score: number;
+  reasons: { code: string; message: string }[];
+}
+
+export type MergeSide = "winner" | "loser";
+
+export interface MergeRecord {
+  id: string;
+  winner_id: string;
+  loser_id: string;
+  winner_name: string;
+  loser_name: string;
+  field_choices: Record<string, MergeSide>;
+  contacts_moved: number;
+  contacts_combined: number;
+  aliases_added: string[];
+  created_at: string;
+  reverted_at: string | null;
+}
+
+export interface MergeResult {
+  merge: MergeRecord;
+  winner: OrganizationDetail;
+  loser: OrganizationDetail;
+  conflicts: string[];
 }
 
 export interface Contact {
@@ -130,3 +161,18 @@ export const updateContact = (orgId: string, contactId: string, body: ContactPay
   request<Contact>(`${base}/${orgId}/contacts/${contactId}`, { method: "PATCH", body });
 export const deleteContact = (orgId: string, contactId: string) =>
   request<void>(`${base}/${orgId}/contacts/${contactId}`, { method: "DELETE" });
+
+export const getDuplicates = (id: string) =>
+  request<{ duplicates: DuplicateCandidate[] }>(`${base}/${id}/duplicates`);
+export const listMerges = (id: string) => request<MergeRecord[]>(`${base}/${id}/merges`);
+export const mergeOrganizations = (
+  winnerId: string,
+  loserId: string,
+  fields: Record<string, MergeSide>,
+) =>
+  request<MergeResult>(`${base}/${winnerId}/merge`, {
+    method: "POST",
+    body: { loser_id: loserId, fields },
+  });
+export const revertMerge = (mergeId: string) =>
+  request<MergeResult>(`${base}/merges/${mergeId}/revert`, { method: "POST" });

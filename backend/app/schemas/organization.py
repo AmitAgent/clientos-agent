@@ -86,6 +86,8 @@ class OrganizationRead(BaseModel):
     source_ref: str | None
     notes: str | None
     archived_at: datetime | None
+    merged_into_id: uuid.UUID | None = None
+    merged_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
