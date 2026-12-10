@@ -356,3 +356,36 @@ async with track_execution(workspace_id, "org_summary", prompt=rendered,
 - `GET /agent-executions` lists runs newest first, filtered by `agent`, `status`, `entity_type`, `entity_id`,
   `parent_id` and `since`, with paging and the workspace's `spent_today_usd` and `daily_budget_usd`. The UI is
   13F.
+
+## Evidence and claims (3E)
+
+Research facts are stored as `research_claims` (workspace-scoped), one statement each, so "fact versus
+assumption" is a data rule rather than a prompt instruction.
+
+- Fields: `subject_type` + `subject_id` (for example `organization`; not a foreign key), `claim_text`, `category`
+  (lowercase `snake_case`), `status`, `machine_status`, `confidence` (0 to 1), `source_url`, `source_excerpt`,
+  `execution_id` (the 3D run that produced it), `reviewed_by_id`, `reviewed_at`, `edited`.
+- **Status rules**
+
+  | Status | Set by | Meaning |
+  | --- | --- | --- |
+  | `sourced` | agent | Stated by a public source; **requires `source_url`**. |
+  | `inferred` | agent | Derived from sourced facts (a source URL is optional). |
+  | `assumption` | agent | Plausible but unchecked. |
+  | `unverified` | agent | Stated somewhere without a usable source. |
+  | `confirmed` | user only | A person checked it. |
+  | `rejected` | user only | A person ruled it out. |
+
+  A claim without a source must be `inferred`, `assumption` or `unverified`. Agents output
+  `schemas/claims.py::Claim` (or `ClaimList` for `run_structured`), whose status can only be one of the four
+  agent statuses; `services/claims.record_claims` re-validates every claim before storing it.
+  `machine_status` keeps the agent's status; `confirmed` and `rejected` are reachable only through
+  `PATCH /claims/{id}` by an authenticated user, which records `reviewed_by_id` and `reviewed_at`.
+  `{"status": "reopen"}` drops the review and restores `machine_status`. Editing `claim_text` or `category` sets
+  `edited`, because the source no longer vouches for the exact wording; the status is unchanged.
+- The same rules are database CHECK constraints: known statuses, `sourced` needs `source_url`,
+  `status` equals `machine_status` unless it is a review status, review statuses exist exactly when
+  `reviewed_at` is set, and `confidence` lies in 0 to 1.
+- `GET /claims` filters by `subject_type`, `subject_id`, `status` (repeatable), `category` and `execution_id`,
+  ordered by category. Claims about an organization follow a merge to the winner and move back on undo
+  (`ClaimsMergeHandler`). Extraction is 4C and the review UI 4G.

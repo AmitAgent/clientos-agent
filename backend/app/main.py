@@ -12,6 +12,7 @@ from app import __version__
 from app.api import health
 from app.api.agent_executions import router as agent_executions_router
 from app.api.auth import router as auth_router
+from app.api.claims import router as claims_router
 from app.api.discovery import router as discovery_router
 from app.api.health_db import router as health_db_router
 from app.api.imports import router as imports_router
@@ -49,4 +50,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(imports_router)
     app.include_router(discovery_router)
     app.include_router(agent_executions_router)
+    app.include_router(claims_router)
     return app
