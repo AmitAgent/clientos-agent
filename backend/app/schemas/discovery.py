@@ -1,0 +1,81 @@
+"""Discovery contract (2H): what to look for, and what a provider returns."""
+
+from typing import Annotated
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+
+from app.schemas.organization import Opt100, Opt255, Opt300, Opt500, Opt1000, _blank_to_none
+
+MAX_QUANTITY = 100
+MAX_KEYWORDS = 10
+
+Req100 = Annotated[str, BeforeValidator(_blank_to_none), Field(min_length=1, max_length=100)]
+Req200 = Annotated[str, BeforeValidator(_blank_to_none), Field(min_length=1, max_length=200)]
+
+
+class DiscoveryCriteria(BaseModel):
+    """What to discover, for example private schools in Patna.
+
+    ``industry`` is the broad sector ("Education"), ``target_type`` the kind of organization
+    ("private school"), ``location`` free text ("Patna, Bihar, India"), ``keywords`` extra terms
+    ("CBSE"), and ``quantity`` the most organizations wanted. Providers may return fewer.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    industry: Req100
+    location: Req200
+    target_type: Opt100 = None
+    keywords: tuple[str, ...] = Field(default=(), max_length=MAX_KEYWORDS)
+    quantity: int = Field(default=20, ge=1, le=MAX_QUANTITY)
+
+    @field_validator("keywords", mode="before")
+    @classmethod
+    def _clean_keywords(cls, value: object) -> object:
+        if not isinstance(value, list | tuple):
+            return value
+        cleaned: list[str] = []
+        for item in value:
+            if not isinstance(item, str):
+                raise ValueError("keywords must be strings")
+            word = " ".join(item.split())
+            if len(word) > 50:
+                raise ValueError("a keyword is longer than 50 characters")
+            if word and word.casefold() not in {k.casefold() for k in cleaned}:
+                cleaned.append(word)
+        return tuple(cleaned)
+
+
+class DiscoveredOrganization(BaseModel):
+    """One organization found by a provider, not saved yet.
+
+    Values are raw, as the provider gave them; normalization happens when it is saved (2J), the
+    same way as for a manual create. ``source`` is the provider name and ``source_ref`` its stable
+    id for the place, so a re-run can recognise what it found before.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    name: Annotated[str, Field(min_length=1, max_length=300)]
+    source: Annotated[str, Field(min_length=1, max_length=50)]
+    source_ref: Annotated[str, Field(min_length=1, max_length=255)]
+    industry: Opt100 = None
+    website: Opt500 = None
+    phone: Opt100 = None
+    address: Opt1000 = None
+    city: Opt100 = None
+    state: Opt100 = None
+    country: Opt100 = None
+    # Attribution text the provider's terms require next to its data, if any.
+    attribution: Opt300 = None
+    # Provider-specific extras that are safe to keep (no copyrighted content), for debugging.
+    provider_category: Opt255 = None
+
+
+class DiscoveryResult(BaseModel):
+    organizations: list[DiscoveredOrganization]
+    # Billable calls made and their estimated cost in USD, for the per-run cost cap (2I).
+    calls_made: int = Field(default=0, ge=0)
+    estimated_cost_usd: float = Field(default=0.0, ge=0)
+    # True when the provider stopped early, for example at a cost or result cap.
+    truncated: bool = False
