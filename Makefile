@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo discover llm-smoke backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
+.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo discover llm-smoke eval test-record backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
 
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
@@ -92,6 +92,13 @@ discover: ## Run one discovery search and print it (make discover p=google_place
 llm-smoke: ## Send one prompt to the LLM provider (make llm-smoke p=groq tier=smart q="...")
 	@cd backend && uv run python -m scripts.llm_smoke --provider "$(p)" --tier $(or $(tier),fast) \
 		$(if $(q),--prompt "$(q)")
+
+eval: ## Run agent evals and write a report (make eval p=groq s=example_claims record=1)
+	@cd backend && PYTHONPATH=. uv run python -m evals.run --provider "$(or $(p),fake)" \
+		$(if $(s),--suite "$(s)") $(if $(record),--record) $(if $(min),--min-score $(min))
+
+test-record: ## Re-record LLM cassettes with the real LLM_PROVIDER (make test-record k=test_name)
+	@cd backend && uv run pytest --record $(if $(k),-k "$(k)")
 
 # --- Frontend (1E) ---------------------------------------------------------
 frontend-install: ## Install frontend dependencies

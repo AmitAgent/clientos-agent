@@ -49,7 +49,7 @@ known-first-party = ["app"]
 
 [tool.mypy]
 python_version = "3.12"
-files = ["app", "scripts"]
+files = ["app", "scripts", "evals", "tests/helpers"]
 ignore_missing_imports = true
 warn_unused_ignores = true
 warn_redundant_casts = true

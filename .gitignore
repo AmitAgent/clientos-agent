@@ -28,6 +28,8 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+backend/evals/reports/*
+!backend/evals/reports/.gitkeep
 .mypy_cache/
 .ruff_cache/
 .coverage
