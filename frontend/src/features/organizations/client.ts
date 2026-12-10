@@ -57,7 +57,7 @@ function fieldFromMessage(code: string, message: string): string | null {
   return null;
 }
 
-function toError(status: number, data: unknown): ApiRequestError {
+export function toError(status: number, data: unknown): ApiRequestError {
   const body = (data ?? {}) as { error?: { code?: string; message?: string }; detail?: unknown };
   const code = body.error?.code ?? "request_failed";
   let message = body.error?.message ?? `Request failed with status ${status}.`;

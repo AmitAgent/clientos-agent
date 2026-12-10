@@ -11,7 +11,8 @@ function fail(status: number, code: string, message: string) {
 
 /**
  * Forwards a request to FastAPI with the session cookie as a bearer token. Status codes and
- * error bodies pass through unchanged so the browser can show field-level errors.
+ * error bodies pass through unchanged so the browser can show field-level errors. JSON and
+ * multipart (file upload) bodies are supported; CSV downloads keep their file name.
  */
 export async function forward(request: Request, backendPath: string, search = "") {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
@@ -19,14 +20,20 @@ export async function forward(request: Request, backendPath: string, search = ""
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
-    Accept: "application/json",
+    Accept: "*/*",
   };
-  let body: string | undefined;
+  let body: BodyInit | undefined;
   if (request.method !== "GET" && request.method !== "DELETE") {
-    const text = await request.text();
-    if (text) {
-      body = text;
-      headers["Content-Type"] = "application/json";
+    const contentType = request.headers.get("content-type") ?? "";
+    if (contentType.startsWith("multipart/form-data")) {
+      body = await request.arrayBuffer();
+      headers["Content-Type"] = contentType;
+    } else {
+      const text = await request.text();
+      if (text) {
+        body = text;
+        headers["Content-Type"] = "application/json";
+      }
     }
   }
 
@@ -43,8 +50,13 @@ export async function forward(request: Request, backendPath: string, search = ""
   }
 
   if (upstream.status === 204) return new NextResponse(null, { status: 204 });
+  const responseHeaders: Record<string, string> = {
+    "Content-Type": upstream.headers.get("content-type") ?? "application/json",
+  };
+  const disposition = upstream.headers.get("content-disposition");
+  if (disposition) responseHeaders["Content-Disposition"] = disposition;
   return new NextResponse(await upstream.text(), {
     status: upstream.status,
-    headers: { "Content-Type": upstream.headers.get("content-type") ?? "application/json" },
+    headers: responseHeaders,
   });
 }

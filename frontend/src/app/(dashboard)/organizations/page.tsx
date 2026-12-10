@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 
+import { ImportButton } from "@/features/organizations/ImportDialog";
 import { OrganizationsTable } from "@/features/organizations/OrganizationsTable";
 
 export const metadata = { title: "Organizations · ClientOS AI" };
@@ -15,12 +16,15 @@ export default function Page() {
             Search and filter the organizations in your workspace.
           </p>
         </div>
-        <Link
-          href="/organizations/new"
-          className="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          New organization
-        </Link>
+        <div className="flex shrink-0 gap-2">
+          <ImportButton />
+          <Link
+            href="/organizations/new"
+            className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            New organization
+          </Link>
+        </div>
       </div>
       <div className="mt-6">
         <Suspense fallback={<p className="text-sm text-muted-foreground">Loading...</p>}>
