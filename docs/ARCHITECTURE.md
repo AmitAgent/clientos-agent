@@ -228,3 +228,38 @@ per-run `Budget` *before* it is sent; when the next one would pass `DISCOVERY_MA
 `GOOGLE_PLACES_API_KEY` only and sent as a header. Cost settings, terms-of-service limits on caching (only
 `place_id` may be stored indefinitely) and the manual test are in `docs/DISCOVERY_SETUP.md`. Tests use
 `httpx.MockTransport`; nothing in CI calls Google. `make discover` runs one search from the command line.
+
+## Discovery runs (2J)
+
+`POST /discovery/runs` takes `DiscoveryCriteria`, checks that the configured provider can be built (400
+`discovery_unavailable`, for example when `GOOGLE_PLACES_API_KEY` is missing), allows one active run per
+workspace (409 `discovery_running`), records a `discovery_runs` row and queues a `discover_organizations` job
+with **`max_tries=1`**: a retry would pay for the provider call again. `GET /discovery/runs` lists recent runs,
+and `GET /discovery/runs/{id}` adds per-result outcomes.
+
+`services/discovery.py` `execute_run` calls the provider once, then classifies every result:
+
+- **duplicate**: same `source_ref` as an organization from an earlier run; a website domain owned through a
+  merge alias; any 2F signal from `DuplicateIndex` (domain, phone, similar name in the same city); or the
+  unique domain index at insert time. Results are also added to the index as they are inserted, so one run
+  never inserts the same place twice.
+- **invalid**: the name does not normalize. A website or phone that does not normalize is dropped and the
+  result is kept.
+- **created**: inserted with `source="discovery"`, `source_ref="<provider>:<provider id>"`, and the provider's
+  attribution in `notes`; publishes `organization.created`.
+
+The run stores the found/created/duplicate/invalid counts, calls and estimated cost, and `stop_reason`
+(`quantity_reached`, `no_more_results`, or `cost_cap` when the provider stopped at `DISCOVERY_MAX_COST_USD`).
+The API adds a readable `status_message`, such as "Stopped early at the cost cap after 2 calls (~$0.07). …".
+A `DiscoveryError` is shown as the run's error. Any other exception shows "Unexpected error (Type)" with
+details in the log. A run whose job failed outside the handler (a worker crash) is reported as failed rather
+than running forever, and does not block a new run.
+
+UI: **Discover** on the Organizations page opens a dialog with the criteria form, recent runs (polled while one
+is active, with a progress bar and status message), and per-result outcomes linking to the created or existing
+organization. Google results show "Data from Google Maps".
+
+**Stored Google fields**: results are saved as ordinary organization records (name, address, city, state,
+country, website, phone, plus `place_id` in `source_ref`). This is the default until the owner reviews the
+Places terms (see `docs/DISCOVERY_SETUP.md`, section 3); restricting it means changing
+`organization_columns` in `services/discovery.py`.

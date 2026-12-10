@@ -62,7 +62,7 @@ class FakeDiscoveryProvider:
                 DiscoveredOrganization(
                     name=name,
                     source=NAME,
-                    source_ref=f"{NAME}:{key}:{i}",
+                    source_ref=f"{key}:{i}",
                     industry=criteria.industry,
                     website=f"https://{_slug(name)}-{_slug(city)}.example",
                     address=f"{(i * 7) % 90 + 1} {STREETS[i % len(STREETS)]}, {city}",

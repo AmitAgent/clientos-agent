@@ -1,6 +1,8 @@
 """Discovery contract (2H): what to look for, and what a provider returns."""
 
-from typing import Annotated
+import uuid
+from datetime import datetime
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 
@@ -79,3 +81,45 @@ class DiscoveryResult(BaseModel):
     estimated_cost_usd: float = Field(default=0.0, ge=0)
     # True when the provider stopped early, for example at a cost or result cap.
     truncated: bool = False
+
+
+class DiscoveryOutcomeRead(BaseModel):
+    """What happened to one result of a run (2J)."""
+
+    name: str
+    source_ref: str
+    city: str | None = None
+    website: str | None = None
+    status: Literal["created", "duplicate", "invalid"]
+    organization_id: uuid.UUID | None = None
+    duplicate_of_id: uuid.UUID | None = None
+    duplicate_of_name: str | None = None
+    reason: str | None = None
+
+
+class DiscoveryRunRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    provider: str
+    criteria: DiscoveryCriteria
+    status: Literal["queued", "running", "succeeded", "failed"]
+    progress: int = 0
+    results_count: int
+    created_count: int
+    duplicate_count: int
+    invalid_count: int
+    calls_made: int
+    estimated_cost_usd: float
+    truncated: bool
+    stop_reason: Literal["quantity_reached", "no_more_results", "cost_cap"] | None
+    status_message: str
+    error: str | None
+    job_id: uuid.UUID | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class DiscoveryRunDetail(DiscoveryRunRead):
+    results: list[DiscoveryOutcomeRead]

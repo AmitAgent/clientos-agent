@@ -46,6 +46,7 @@ def job(name: str) -> Callable[[JobHandler], JobHandler]:
 def _load_builtin_handlers() -> None:
     global _loaded
     if not _loaded:
+        import app.jobs.discovery  # noqa: F401
         import app.jobs.import_organizations  # noqa: F401
         import app.jobs.samples  # noqa: F401
 
