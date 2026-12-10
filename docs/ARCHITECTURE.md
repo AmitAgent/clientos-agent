@@ -263,3 +263,20 @@ organization. Google results show "Data from Google Maps".
 country, website, phone, plus `place_id` in `source_ref`). This is the default until the owner reviews the
 Places terms (see `docs/DISCOVERY_SETUP.md`, section 3); restricting it means changing
 `organization_columns` in `services/discovery.py`.
+
+## LLM provider layer (3A)
+
+`app/integrations/llm/base.py` defines `LLMClient.generate(messages, *, tier, max_tokens, temperature) ->
+LLMResponse`. `Message` has a role (system, user, assistant) and content. `LLMResponse` carries `text`,
+`provider`, `model`, `tier`, `usage` (input and output tokens), `cost_usd` (`None` when the model has no
+configured price), `finish_reason`, `attempts`, `latency_ms` and `request_id`. Callers choose a **tier**
+(`fast` or `smart`); `LLM_MODEL_FAST` and `LLM_MODEL_SMART` map tiers to models, and `LLM_PROVIDER` picks the
+adapter through `get_llm_client(settings)`, so switching provider or model is configuration only. Errors are
+`LLMError`, with `LLMConfigError` (unknown provider, missing or rejected key, unknown model) and
+`LLMUnavailable` (retries exhausted).
+
+Adapters: `fake` (default; scripted replies, exceptions or callables, records every call, word-count usage) and
+`groq` (OpenAI-compatible Chat Completions over httpx; retries 429 using `retry-after`, 498, 5xx, timeouts and
+connection errors with exponential backoff). Logs record model, tier, status, tokens and latency, never the API
+key or prompt text. Setup, prices and the manual check are in `docs/LLM_SETUP.md`; `make llm-smoke` sends one
+prompt. Structured output (3B), prompts (3C) and per-call logging with budgets (3D) build on this.

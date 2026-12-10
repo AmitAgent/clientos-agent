@@ -6,7 +6,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Progress:** 20 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 3A (2I needs its manual Google run)
+**Next subphase:** 3B (2I and 3A need their manual real-provider runs)
 
 ## Master checklist
 
@@ -33,7 +33,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2H | 2 Organization Management | Discovery provider interface | A provider-agnostic discovery contract with a fake provider for tests. | 2B, 1J | Small | Done |
 | 2I | 2 Organization Management | Google Places discovery adapter | First real discovery source with strict cost control. | 2H | Medium | Partial |
 | 2J | 2 Organization Management | Discovery job and UI | Run discovery from the dashboard and review what was found. | 2I, 2F, 2C | Medium | Done |
-| 3A | 3 AI Platform Core | LLM provider abstraction | One interface for model providers with usage tracking. | 1C | Medium | Pending |
+| 3A | 3 AI Platform Core | LLM provider abstraction | One interface for model providers with usage tracking. | 1C | Medium | Partial |
 | 3B | 3 AI Platform Core | Structured output layer | Typed, validated LLM outputs with automatic repair. | 3A | Medium | Pending |
 | 3C | 3 AI Platform Core | Prompt registry | Versioned prompts stored as files. | 1C | Small | Pending |
 | 3D | 3 AI Platform Core | Agent execution logging and budgets | Every agent call is recorded and cost-capped. | 3A, 3C, 1I | Medium | Pending |

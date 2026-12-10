@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo discover backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
+.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo discover llm-smoke backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
 
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
@@ -88,6 +88,10 @@ discover: ## Run one discovery search and print it (make discover p=google_place
 	@cd backend && uv run python -m scripts.discover --provider "$(p)" --quantity $(or $(n),10) \
 		$(if $(t),--target-type "$(t)") $(if $(l),--location "$(l)") $(if $(i),--industry "$(i)") \
 		$(if $(k),--keywords "$(k)")
+
+llm-smoke: ## Send one prompt to the LLM provider (make llm-smoke p=groq tier=smart q="...")
+	@cd backend && uv run python -m scripts.llm_smoke --provider "$(p)" --tier $(or $(tier),fast) \
+		$(if $(q),--prompt "$(q)")
 
 # --- Frontend (1E) ---------------------------------------------------------
 frontend-install: ## Install frontend dependencies
