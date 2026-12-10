@@ -4,9 +4,9 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Statuses:** `Pending`, `In Progress`, `Blocked`, `Partial`, `Done`, `Deferred`. Update the Status column only after the subphase completion criteria are all met. Splitting a subphase adds rows `<ID>.1`, `<ID>.2` and keeps the original row as the parent.
 
-**Progress:** 20 of 136 subphases done (104 MVP, 32 post-MVP).
+**Progress:** 21 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 3B (2I and 3A need their manual real-provider runs)
+**Next subphase:** 3C (2I and 3A need their manual real-provider runs)
 
 ## Master checklist
 
@@ -34,7 +34,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2I | 2 Organization Management | Google Places discovery adapter | First real discovery source with strict cost control. | 2H | Medium | Partial |
 | 2J | 2 Organization Management | Discovery job and UI | Run discovery from the dashboard and review what was found. | 2I, 2F, 2C | Medium | Done |
 | 3A | 3 AI Platform Core | LLM provider abstraction | One interface for model providers with usage tracking. | 1C | Medium | Partial |
-| 3B | 3 AI Platform Core | Structured output layer | Typed, validated LLM outputs with automatic repair. | 3A | Medium | Pending |
+| 3B | 3 AI Platform Core | Structured output layer | Typed, validated LLM outputs with automatic repair. | 3A | Medium | Done |
 | 3C | 3 AI Platform Core | Prompt registry | Versioned prompts stored as files. | 1C | Small | Pending |
 | 3D | 3 AI Platform Core | Agent execution logging and budgets | Every agent call is recorded and cost-capped. | 3A, 3C, 1I | Medium | Pending |
 | 3E | 3 AI Platform Core | Evidence and claim model | Make "fact versus assumption" a first-class data concept. | 3D, 2A | Medium | Pending |
