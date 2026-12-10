@@ -108,3 +108,15 @@ make backend-test
 - Queue work with `enqueue_job(session, workspace_id, "name", payload)`. Check status with `GET /jobs/{id}` (scoped to your workspace).
 - A failing job is retried up to `JOB_MAX_TRIES` times with a growing delay, then stored as `failed` with its error.
 - Handlers should be safe to run twice, because a retry repeats the whole handler.
+
+## Frontend (1E)
+
+Needs Node 20 or newer.
+
+```bash
+make frontend-install   # npm install in frontend/
+make frontend-dev       # http://localhost:3000
+make frontend-check     # lint, typecheck, production build
+```
+
+Manual check: open every sidebar link, then narrow the window below 768px. The sidebar should collapse into a menu button that opens a drawer, which closes on navigation, Escape or the backdrop.

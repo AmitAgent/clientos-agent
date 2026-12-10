@@ -1,0 +1,66 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { Menu, X } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Sidebar } from "@/components/layout/Sidebar";
+import { NAV_ITEMS } from "@/config/navigation";
+import { cn } from "@/lib/utils";
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const current =
+    NAV_ITEMS.find((i) => (i.href === "/" ? pathname === "/" : pathname.startsWith(i.href)))?.title ??
+    "ClientOS AI";
+
+  return (
+    <div className="min-h-screen md:grid md:grid-cols-[16rem_1fr]">
+      {/* Desktop and tablet-up sidebar */}
+      <aside className="sticky top-0 hidden h-screen overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:block">
+        <Sidebar />
+      </aside>
+
+      {/* Below tablet width: collapsed into a drawer */}
+      <div
+        className={cn("fixed inset-0 z-40 md:hidden", open ? "block" : "hidden")}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Navigation menu"
+      >
+        <button
+          type="button"
+          aria-label="Close menu"
+          className="absolute inset-0 bg-black/40"
+          onClick={() => setOpen(false)}
+        />
+        <aside className="relative h-full w-64 overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-lg">
+          <Button variant="ghost" size="icon" className="absolute right-2 top-2" onClick={() => setOpen(false)} aria-label="Close menu">
+            <X />
+          </Button>
+          <Sidebar onNavigate={() => setOpen(false)} />
+        </aside>
+      </div>
+
+      <div className="flex min-w-0 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur md:hidden">
+          <Button variant="ghost" size="icon" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open}>
+            <Menu />
+          </Button>
+          <span className="font-medium">{current}</span>
+        </header>
+        <main className="flex-1 p-4 md:p-8">{children}</main>
+      </div>
+    </div>
+  );
+}

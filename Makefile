@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo
+.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-check
 
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
@@ -77,3 +77,21 @@ worker: ## Run the background job worker (needs Redis from make infra-up)
 
 job-demo: ## Queue a sample job and watch it (make job-demo t=always_fail)
 	@cd backend && uv run python -m scripts.job_demo $(t)
+
+# --- Frontend (1E) ---------------------------------------------------------
+frontend-install: ## Install frontend dependencies
+	@cd frontend && npm install
+
+frontend-dev: ## Run the dashboard on http://localhost:3000
+	@cd frontend && npm run dev
+
+frontend-lint: ## Lint the frontend
+	@cd frontend && npm run lint
+
+frontend-typecheck: ## Typecheck the frontend
+	@cd frontend && npm run typecheck
+
+frontend-build: ## Production build of the frontend
+	@cd frontend && npm run build
+
+frontend-check: frontend-lint frontend-typecheck frontend-build ## Lint, typecheck and build (folded into `make check` by 1K)

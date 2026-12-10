@@ -4,9 +4,9 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Statuses:** `Pending`, `In Progress`, `Blocked`, `Partial`, `Done`, `Deferred`. Update the Status column only after the subphase completion criteria are all met. Splitting a subphase adds rows `<ID>.1`, `<ID>.2` and keeps the original row as the parent.
 
-**Progress:** 3 of 136 subphases done (104 MVP, 32 post-MVP).
+**Progress:** 7 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 1E
+**Next subphase:** 1E (finish the browser responsive check, then mark Done), then 1F
 
 ## Master checklist
 
@@ -16,7 +16,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 1B | 1 Foundation | Local infrastructure (Docker Compose) | One-command local Postgres, Redis and a fake SMTP inbox, sized for 8GB RAM. | 1A | Small | Done |
 | 1C | 1 Foundation | Backend skeleton (FastAPI) | A runnable, configurable FastAPI service with health endpoints. | 1A | Small | Done |
 | 1D | 1 Foundation | Database layer and migrations | Async SQLAlchemy plus Alembic wired to Postgres with a reusable base model. | 1B, 1C | Small | Done |
-| 1E | 1 Foundation | Frontend skeleton and app shell | Next.js dashboard shell containing all 13 navigation sections as placeholders. | 1A | Medium | Pending |
+| 1E | 1 Foundation | Frontend skeleton and app shell | Next.js dashboard shell containing all 13 navigation sections as placeholders. | 1A | Medium | Partial |
 | 1F | 1 Foundation | Frontend-backend connectivity | Frontend talks to the backend through one typed API client. | 1C, 1E | Small | Pending |
 | 1G | 1 Foundation | Authentication backend | Secure single-owner login with JWT sessions. | 1D | Medium | Done |
 | 1H | 1 Foundation | Authentication frontend | Login flow and protected dashboard routes. | 1F, 1G | Small | Pending |
@@ -183,3 +183,4 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2026-12-10 | 1G | Added users table and migration, argon2 password hashing, JWT access tokens (PyJWT), POST /auth/login, GET /auth/me, get_current_user dependency (api/deps.py), `make create-user` CLI, JWT settings (dev default rejected in production). No sign-up route. Verified on the owner's Mac: all tests pass including wrong password, unknown email, inactive user, expired token, forged token and no-hash-in-response; manual login and /auth/me checked with curl. Marked Done. |
 | 2026-12-10 | 1I | Added workspaces and workspace_members tables, TenantScopedMixin (non-null indexed workspace_id), scoped_select/get_scoped helpers, get_current_workspace dependency (X-Workspace-Id header or first membership, membership always checked), GET /workspaces/current, `make create-user` now creates a default workspace, `make backfill-workspaces` for existing users, tenancy section in docs/ARCHITECTURE.md. Verified on the owner's Mac: isolation, cross-workspace 404 helper, non-member 403, foreign-workspace 403, null workspace_id rejected, migration up/down/up, live /workspaces/current check. Marked Done. |
 | 2026-12-10 | 1J | Added ARQ worker (`make worker`), workspace-scoped jobs table with status, progress, result, error, attempts and max_tries, handler registry (`@job`), runner with retry and backoff, enqueue_job(), GET /jobs/{id}, echo and always_fail sample jobs, `make job-demo`. Verified on the owner's Mac: migration up/down/up, tests green, and a live run with the worker: echo job succeeded, always_fail retried 3 times then stored its error. Marked Done. |
+| 2026-12-10 | 1E | Scaffolded frontend/ (Next.js 15.5.29 App Router, TypeScript, Tailwind 3, shadcn/ui config with hand-written Button and `cn`), light and dark theme tokens, AppShell and Sidebar driven by `src/config/navigation.ts` (13 sections), PagePlaceholder, 13 placeholder routes under `src/app/(dashboard)/`, drawer navigation below the md breakpoint, Makefile targets frontend-install/dev/lint/typecheck/build/check. Verified in a Linux sandbox: lint, typecheck and build pass; all 13 routes return 200 from `next start`, each with 13 links and the active link marked. Status Partial: the responsive collapse and drawer still need a look in a real browser. create-next-app pinned Next 15.1.6, which has critical advisories, so it was upgraded to 15.5.29; `npm audit` still reports a postcss copy bundled inside Next (build-time only; fixed only by moving to Next 16). Tracker progress count corrected from 3 to 7 (1A, 1B, 1C, 1D, 1G, 1I, 1J were already Done). |
