@@ -64,7 +64,7 @@ def _load_builtin_providers() -> None:
     if _loaded:
         return
     # Import for the side effect of registering. Add real providers here (2I).
-    from app.integrations.discovery import fake  # noqa: F401
+    from app.integrations.discovery import fake, google_places  # noqa: F401
 
     _loaded = True
 

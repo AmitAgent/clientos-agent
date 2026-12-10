@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
+.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo discover backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
 
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
@@ -83,6 +83,11 @@ worker: ## Run the background job worker (needs Redis from make infra-up)
 
 job-demo: ## Queue a sample job and watch it (make job-demo t=always_fail)
 	@cd backend && uv run python -m scripts.job_demo $(t)
+
+discover: ## Run one discovery search and print it (make discover p=google_places n=5)
+	@cd backend && uv run python -m scripts.discover --provider "$(p)" --quantity $(or $(n),10) \
+		$(if $(t),--target-type "$(t)") $(if $(l),--location "$(l)") $(if $(i),--industry "$(i)") \
+		$(if $(k),--keywords "$(k)")
 
 # --- Frontend (1E) ---------------------------------------------------------
 frontend-install: ## Install frontend dependencies

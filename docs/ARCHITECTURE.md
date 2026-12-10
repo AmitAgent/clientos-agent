@@ -214,3 +214,17 @@ one. Websites use the reserved `.example` domain.
 (queued, running, succeeded, failed), the job id, who started it, the results count, calls, estimated cost,
 `truncated`, the error, and its start and finish times. Creating and executing runs, and reviewing their
 results, is 2J.
+
+## Google Places discovery (2I)
+
+`integrations/discovery/google_places.py` registers `google_places`. It sends one Places API (New) Text Search
+(`POST /v1/places:searchText`, query `"<target type or industry> <keywords> in <location>"`, `regionCode` from
+`DEFAULT_PHONE_REGION`) per page of up to 20, follows `nextPageToken` until it has `min(quantity,
+DISCOVERY_MAX_RESULTS)` results or there are no more pages, skips permanently closed and repeated places, and maps
+city, state and country from `addressComponents`. The field mask asks only for id, name, address, address
+components, phones, website, primary type and business status. Every request, retries included, is charged to a
+per-run `Budget` *before* it is sent; when the next one would pass `DISCOVERY_MAX_COST_USD` the run stops with
+`truncated=True`. `get_place(place_id)` fetches fresh details for one stored id. The API key is read from
+`GOOGLE_PLACES_API_KEY` only and sent as a header. Cost settings, terms-of-service limits on caching (only
+`place_id` may be stored indefinitely) and the manual test are in `docs/DISCOVERY_SETUP.md`. Tests use
+`httpx.MockTransport`; nothing in CI calls Google. `make discover` runs one search from the command line.
