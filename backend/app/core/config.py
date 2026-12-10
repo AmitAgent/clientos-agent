@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     duplicate_name_threshold: int = Field(default=90, ge=50, le=100)
     duplicate_max_results: int = Field(default=10, ge=1, le=50)
 
+    # Discovery (2H): name of a registered provider. "fake" needs no key and costs nothing.
+    discovery_provider: str = "fake"
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str
