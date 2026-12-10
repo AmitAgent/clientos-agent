@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.api import health
+from app.api.agent_executions import router as agent_executions_router
 from app.api.auth import router as auth_router
 from app.api.discovery import router as discovery_router
 from app.api.health_db import router as health_db_router
@@ -47,4 +48,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(organizations_router)
     app.include_router(imports_router)
     app.include_router(discovery_router)
+    app.include_router(agent_executions_router)
     return app

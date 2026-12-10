@@ -72,6 +72,10 @@ class Settings(BaseSettings):
     llm_max_attempts: int = Field(default=3, ge=1, le=6)
     groq_api_key: SecretStr | None = None
 
+    # Agent executions (3D): estimated USD a workspace may spend on LLM calls per UTC day.
+    # 0 blocks every call. Calls to a model without a configured price count as 0.
+    workspace_daily_ai_budget: float = Field(default=1.0, ge=0)
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str
