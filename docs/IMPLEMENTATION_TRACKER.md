@@ -4,9 +4,9 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Statuses:** `Pending`, `In Progress`, `Blocked`, `Partial`, `Done`, `Deferred`. Update the Status column only after the subphase completion criteria are all met. Splitting a subphase adds rows `<ID>.1`, `<ID>.2` and keeps the original row as the parent.
 
-**Progress:** 13 of 136 subphases done (104 MVP, 32 post-MVP).
+**Progress:** 14 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 2C
+**Next subphase:** 2D
 
 ## Master checklist
 
@@ -25,7 +25,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 1K | 1 Foundation | Test, lint and CI baseline | One command and one CI workflow that gate every later subphase. | 1D, 1E | Small | Done    |
 | 2A | 2 Organization Management | Organization data models | Canonical organization and contact tables. | 1I | Small | Done    |
 | 2B | 2 Organization Management | Organization and contact API | Workspace-scoped CRUD for organizations and contacts. | 2A | Medium | Done    |
-| 2C | 2 Organization Management | Organizations list UI | Searchable, filterable organization table. | 1H, 2B | Medium | Pending |
+| 2C | 2 Organization Management | Organizations list UI | Searchable, filterable organization table. | 1H, 2B | Medium | Done    |
 | 2D | 2 Organization Management | Organization forms and profile shell | Create and edit organizations, and an organization profile page with tab placeholders. | 2C | Medium | Pending |
 | 2E | 2 Organization Management | CSV import | Bulk-load organizations from a CSV with preview and error report. | 2B, 1J | Medium | Pending |
 | 2F | 2 Organization Management | Duplicate detection | Surface likely duplicate organizations without ever merging automatically. | 2B | Medium | Pending |
@@ -189,3 +189,4 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2026-12-10 | 1H | Added login page, Next route handlers (login, logout, session-expired) that set an httpOnly session cookie, middleware route protection, server-side session validation in the dashboard layout, and a user menu with sign out. Verified on the owner's Mac: redirect to /login when signed out, login lands on the dashboard, cookie is HttpOnly, localStorage empty, dashboard blocked after logout. Marked Done. |
 | 2026-12-10 | 2A | Added organizations and organization_contacts models (workspace-scoped), partial unique index on (workspace_id, normalized_domain), an Alembic migration, and model tests for duplicate domains, cross-workspace domains, cascade delete, defaults and scoped selects. Verified on the owner's Mac: migration up/down/up, tests green. Marked Done. |
 | 2026-12-10 | 2B | Added the organization and contact API (CRUD, filtered and paginated list, archive/unarchive, contact sub-routes), services/normalization.py (name, website/domain, E.164 phone, email), DEFAULT_PHONE_REGION setting, organization.created and organization.updated events, and the phonenumbers dependency. Verified on the owner's Mac: API and normalization tests green, OpenAPI lists all routes. Marked Done. |
+| 2026-12-10 | 2C | Added the organizations list page: TanStack Query provider, /api/organizations route handler that forwards the session cookie as a bearer token, features/organizations api and OrganizationsTable (debounced search, state/industry/source filters, sort, pagination, loading, empty and error states), filters synced to URL. Verified on the owner's Mac against the real API with seeded data. Marked Done. |

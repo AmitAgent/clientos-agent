@@ -97,3 +97,13 @@ E.164 phone numbers (`phonenumbers`, default region from `DEFAULT_PHONE_REGION`)
 invalid values return 422. A duplicate domain in one workspace returns 409 `duplicate_domain` (the unique
 index is the guard; duplicate detection proper is 2F). `organization.created` and `organization.updated`
 are published on the in-process dispatcher after the commit; `updated` carries the changed column names.
+
+## Organizations list UI (2C)
+
+`/organizations` renders `features/organizations/OrganizationsTable.tsx`, a TanStack Query table (provider in
+`components/providers.tsx`, mounted in the dashboard layout). The browser calls the Next route handler
+`/api/organizations`, which reads the httpOnly session cookie and forwards an allow-listed query string to
+FastAPI (`GET /organizations`), so the token never reaches client JavaScript. Search, state, industry, source,
+sort and page live in the URL (`history.replaceState` for filters, `pushState` for page changes), are
+debounced by 300 ms, and survive a refresh. A 401 from the proxy sends the user to
+`/api/auth/session-expired`.
