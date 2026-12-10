@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, ValidationError, model_validator
+from pydantic import Field, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -44,6 +44,19 @@ class Settings(BaseSettings):
     # Duplicate detection (2F)
     duplicate_name_threshold: int = Field(default=90, ge=50, le=100)
     duplicate_max_results: int = Field(default=10, ge=1, le=50)
+
+    # Discovery (2H): name of a registered provider. "fake" needs no key and costs nothing.
+    discovery_provider: str = "fake"
+    # Per-run caps every provider must respect (2I).
+    discovery_max_cost_usd: float = Field(default=0.50, ge=0, le=50)
+    discovery_max_results: int = Field(default=60, ge=1, le=100)
+
+    # Google Places (2I). The key comes from the environment only. Costs are estimates in USD per
+    # request at the SKU the field masks trigger; check them against Google's current pricing.
+    google_places_api_key: SecretStr | None = None
+    google_places_search_cost_usd: float = Field(default=0.035, ge=0)
+    google_places_details_cost_usd: float = Field(default=0.02, ge=0)
+    google_places_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
 
     # Required: no default, so startup fails fast when they are missing.
     database_url: str

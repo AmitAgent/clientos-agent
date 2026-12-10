@@ -178,3 +178,53 @@ its domain for history. An alias domain counts as taken for create, update and C
 **UI.** The Overview tab shows "Possible duplicates", each opening a side-by-side merge dialog (pick the
 survivor, then a value per differing field), and a "Merge history" with undo. A merged organization shows a
 banner linking to the survivor, with undo, in place of the edit form; its contacts are read-only.
+
+## Discovery provider contract (2H)
+
+Discovery finds organizations that are not in the workspace yet. Every source sits behind one contract in
+`app/integrations/discovery/base.py` (AD-11), so callers never know which provider ran.
+
+**Input**: `schemas/discovery.py` `DiscoveryCriteria`: `industry` (required, "Education"), `location` (required,
+free text, "Patna, Bihar, India"), `target_type` (optional, "private school"), `keywords` (up to 10, each at most
+50 characters, trimmed and de-duplicated case-insensitively), `quantity` (1-100, default 20). Unknown fields are
+rejected.
+
+**Output**: `DiscoveryResult` holds `organizations: list[DiscoveredOrganization]` plus `calls_made`,
+`estimated_cost_usd` and `truncated` for cost control. A `DiscoveredOrganization` carries raw organization fields
+(name, industry, website, phone, address, city, state, country), `source` (the provider name), `source_ref` (the
+provider's stable id, such as a Google place_id), optional `attribution` text the provider's terms require, and
+`provider_category`.
+
+**A provider must**: implement `async discover(criteria) -> DiscoveryResult`; return at most `quantity`
+organizations, each with a unique, stable `source_ref` and `source` set to its name; never write to the
+database (normalizing, de-duplicating and saving are the caller's job, 2J); report billable calls and estimated
+cost, and set `truncated` when it stops early at a cap (2I); raise `DiscoveryError` with a message safe to show
+the owner.
+
+**Registry**: `register_provider(name, factory)`, where `factory(settings)` builds the provider, so API keys
+come from settings only. `get_configured_provider(settings)` returns the one named by `DISCOVERY_PROVIDER`
+(default `fake`, case-insensitive). An unknown name raises `UnknownProviderError`, which lists the registered
+providers. Built-in providers are imported in `_load_builtin_providers()`; add real ones there.
+
+**Fake provider**: `integrations/discovery/fake.py` is offline and free. The same criteria (ignoring case,
+spacing and quantity) always give the same organizations, and a smaller quantity returns a prefix of a larger
+one. Websites use the reserved `.example` domain.
+
+**Runs**: `discovery_runs` (workspace-scoped) records the provider, the criteria as JSON, the status
+(queued, running, succeeded, failed), the job id, who started it, the results count, calls, estimated cost,
+`truncated`, the error, and its start and finish times. Creating and executing runs, and reviewing their
+results, is 2J.
+
+## Google Places discovery (2I)
+
+`integrations/discovery/google_places.py` registers `google_places`. It sends one Places API (New) Text Search
+(`POST /v1/places:searchText`, query `"<target type or industry> <keywords> in <location>"`, `regionCode` from
+`DEFAULT_PHONE_REGION`) per page of up to 20, follows `nextPageToken` until it has `min(quantity,
+DISCOVERY_MAX_RESULTS)` results or there are no more pages, skips permanently closed and repeated places, and maps
+city, state and country from `addressComponents`. The field mask asks only for id, name, address, address
+components, phones, website, primary type and business status. Every request, retries included, is charged to a
+per-run `Budget` *before* it is sent; when the next one would pass `DISCOVERY_MAX_COST_USD` the run stops with
+`truncated=True`. `get_place(place_id)` fetches fresh details for one stored id. The API key is read from
+`GOOGLE_PLACES_API_KEY` only and sent as a header. Cost settings, terms-of-service limits on caching (only
+`place_id` may be stored indefinitely) and the manual test are in `docs/DISCOVERY_SETUP.md`. Tests use
+`httpx.MockTransport`; nothing in CI calls Google. `make discover` runs one search from the command line.
