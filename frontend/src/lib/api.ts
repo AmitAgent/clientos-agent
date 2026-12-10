@@ -81,6 +81,21 @@ export interface HealthResponse {
   status: "ok";
 }
 
+export interface UserRead {
+  id: string;
+  email: string;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  token_type?: string;
+  expires_in: number;
+}
+
 export const api = {
   health: () => apiFetch<HealthResponse>("/health"),
+  login: (email: string, password: string) =>
+    apiFetch<TokenResponse>("/auth/login", { method: "POST", body: { email, password } }),
+  me: (token: string) =>
+    apiFetch<UserRead>("/auth/me", { headers: { Authorization: `Bearer ${token}` } }),
 };

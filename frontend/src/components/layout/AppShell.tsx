@@ -6,10 +6,12 @@ import { Menu, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { UserMenu } from "@/components/layout/UserMenu";
+import type { UserRead } from "@/lib/api";
 import { NAV_ITEMS } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, user }: { children: React.ReactNode; user: UserRead }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
@@ -70,7 +72,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Menu />
           </Button>
           <span className="font-medium">{current}</span>
+          <div className="ml-auto">
+            <UserMenu user={user} />
+          </div>
         </header>
+        <div className="hidden items-center justify-end border-b px-8 py-3 md:flex">
+          <UserMenu user={user} />
+        </div>
         <main className="flex-1 p-4 md:p-8">{children}</main>
       </div>
     </div>

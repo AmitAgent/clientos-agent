@@ -69,3 +69,12 @@ flowchart LR
 - API routes get the caller's workspace from the `CurrentWorkspace` dependency (`app/api/deps.py`). It uses the `X-Workspace-Id` header when present, otherwise the user's first workspace, and always checks membership (403 otherwise).
 - New users get a default workspace from `make create-user`. `make backfill-workspaces` fixes users created earlier.
 - Roles and permissions come later (15A).
+
+## Frontend authentication (1H)
+
+The browser never calls `/auth/login` on the backend. Next route handlers (`frontend/src/app/api/auth/*`)
+call FastAPI through `lib/api.ts` and store the JWT in an httpOnly, SameSite=Lax cookie
+(`clientos_session`, Secure in production, lifetime equal to the token's `expires_in`).
+`middleware.ts` redirects requests without the cookie to `/login`; the dashboard layout validates
+the session against `GET /auth/me` on each full page load and clears invalid cookies via
+`/api/auth/session-expired`. Logout clears the cookie. No token is stored in localStorage.
