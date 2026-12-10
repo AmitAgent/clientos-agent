@@ -31,7 +31,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2F | 2 Organization Management | Duplicate detection | Surface likely duplicate organizations without ever merging automatically. | 2B | Medium | Done |
 | 2G | 2 Organization Management | Duplicate merge workflow | Safe, auditable merge of two organizations. | 2F, 2D | Medium | Done |
 | 2H | 2 Organization Management | Discovery provider interface | A provider-agnostic discovery contract with a fake provider for tests. | 2B, 1J | Small | Done |
-| 2I | 2 Organization Management | Google Places discovery adapter | First real discovery source with strict cost control. | 2H | Medium | Pending |
+| 2I | 2 Organization Management | Google Places discovery adapter | First real discovery source with strict cost control. | 2H | Medium | Partial |
 | 2J | 2 Organization Management | Discovery job and UI | Run discovery from the dashboard and review what was found. | 2I, 2F, 2C | Medium | Pending |
 | 3A | 3 AI Platform Core | LLM provider abstraction | One interface for model providers with usage tracking. | 1C | Medium | Pending |
 | 3B | 3 AI Platform Core | Structured output layer | Typed, validated LLM outputs with automatic repair. | 3A | Medium | Pending |

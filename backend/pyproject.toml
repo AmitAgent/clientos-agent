@@ -16,6 +16,7 @@ dependencies = [
     "phonenumbers>=9.0.45",
     "python-multipart>=0.0.34",
     "rapidfuzz>=3.14.7",
+    "httpx>=0.28",
 ]
 
 [dependency-groups]
