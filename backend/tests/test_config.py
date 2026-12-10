@@ -21,6 +21,7 @@ def test_missing_required_env_fails_fast_with_readable_message(monkeypatch, caps
 
 def test_settings_load_from_environment(monkeypatch):
     monkeypatch.setitem(Settings.model_config, "env_file", None)
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://a:b@localhost:5434/x")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/1")
     monkeypatch.setenv("CORS_ORIGINS", "http://a.test, http://b.test")
