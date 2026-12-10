@@ -20,6 +20,7 @@ from app.core.config import Settings
 from app.integrations.llm.base import (
     LLMConfigError,
     LLMError,
+    LLMInvalidJSON,
     LLMResponse,
     LLMUnavailable,
     Message,
@@ -48,6 +49,20 @@ def _provider_message(response: httpx.Response) -> str | None:
         return None
     message = error.get("message") if isinstance(error, dict) else None
     return str(message)[:300] if message else None
+
+
+def _json_failure(response: httpx.Response) -> LLMInvalidJSON | None:
+    """Groq answers 400 json_validate_failed when JSON mode output is not valid JSON."""
+    try:
+        error = response.json().get("error") or {}
+    except ValueError:
+        return None
+    if not isinstance(error, dict) or error.get("code") != "json_validate_failed":
+        return None
+    raw = error.get("failed_generation")
+    return LLMInvalidJSON(
+        "Groq rejected the model's output as invalid JSON.", raw if isinstance(raw, str) else None
+    )
 
 
 def _retry_after(response: httpx.Response) -> float | None:
@@ -88,6 +103,8 @@ class GroqClient:
         status = response.status_code
         detail = _provider_message(response)
         suffix = f" ({detail})" if detail else ""
+        if status == 400 and (invalid := _json_failure(response)) is not None:
+            return invalid
         if status in (401, 403):
             return LLMConfigError(f"Groq rejected the API key ({status}). Check GROQ_API_KEY.")
         if status == 404:
@@ -106,6 +123,7 @@ class GroqClient:
         tier: Tier = "fast",
         max_tokens: int = 1024,
         temperature: float = 0.2,
+        json_mode: bool = False,
     ) -> LLMResponse:
         validate_request(messages, max_tokens, temperature)
         model = self._models[tier]
@@ -115,6 +133,8 @@ class GroqClient:
             "max_completion_tokens": max_tokens,
             "temperature": temperature,
         }
+        if json_mode:
+            body["response_format"] = {"type": "json_object"}
         headers = {"Authorization": f"Bearer {self._api_key}"}
         started = time.monotonic()
 

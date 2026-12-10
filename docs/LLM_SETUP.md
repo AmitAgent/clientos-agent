@@ -46,13 +46,19 @@ The gpt-oss models reason before answering, and reasoning tokens count toward `m
 errors are retried with exponential backoff (1 s, 2 s, ...). 401/403 and an unknown model raise
 `LLMConfigError`; other 4xx raise `LLMError`; exhausted retries raise `LLMUnavailable`.
 
-## 4. Switching provider
+## 4. JSON mode (3B)
+
+Structured calls (`run_structured`) send `response_format={"type": "json_object"}`. Groq then guarantees
+syntactically valid JSON or answers 400 `json_validate_failed`; the structured layer repairs either case, and
+validates the schema itself because JSON mode does not.
+
+## 5. Switching provider
 
 `LLM_PROVIDER` picks a registered adapter: `fake` (default, offline, free) or `groq`. A new provider is one module in
 `backend/app/integrations/llm/` that implements `LLMClient.generate`, calls `register_llm_provider`, and is
 imported in `_load_builtin_providers()`. Callers do not change.
 
-## 5. Manual test
+## 6. Manual test
 
 Offline: `make llm-smoke`
 

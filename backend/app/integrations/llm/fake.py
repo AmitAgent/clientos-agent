@@ -37,6 +37,7 @@ class FakeCall:
     tier: Tier
     max_tokens: int
     temperature: float
+    json_mode: bool = False
 
 
 @dataclass
@@ -58,9 +59,10 @@ class FakeLLMClient:
         tier: Tier = "fast",
         max_tokens: int = 1024,
         temperature: float = 0.2,
+        json_mode: bool = False,
     ) -> LLMResponse:
         validate_request(messages, max_tokens, temperature)
-        self.calls.append(FakeCall(list(messages), tier, max_tokens, temperature))
+        self.calls.append(FakeCall(list(messages), tier, max_tokens, temperature, json_mode))
         if self.script:
             item = self.script.pop(0)
             if isinstance(item, Exception):

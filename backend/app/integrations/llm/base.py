@@ -10,7 +10,10 @@ adapter, so switching provider or model is configuration only.
 
 An adapter must:
 
-* implement ``async generate(messages, *, tier, max_tokens, temperature) -> LLMResponse``;
+* implement ``async generate(messages, *, tier, max_tokens, temperature, json_mode)``, returning
+  an ``LLMResponse``;
+  ``json_mode=True`` asks for a single JSON object where the provider supports it and is a no-op
+  where it does not (3B validates the reply either way);
 * retry rate limits (429) and server errors with backoff, inside ``LLM_TIMEOUT_SECONDS`` per try;
 * return token usage and a cost estimate (``None`` when the model has no configured price);
 * raise ``LLMUnavailable`` when retries are exhausted and ``LLMError`` for other failures, with
@@ -86,6 +89,18 @@ class LLMUnavailable(LLMError):
     """Rate limited, timed out or server errors until the retries ran out."""
 
 
+class LLMInvalidJSON(LLMError):
+    """In JSON mode the provider itself rejected the model's output as invalid JSON.
+
+    ``raw`` holds the rejected output when the provider returns it, so a caller can ask the model
+    to repair it (3B).
+    """
+
+    def __init__(self, message: str, raw: str | None = None) -> None:
+        super().__init__(message)
+        self.raw = raw
+
+
 @dataclass(frozen=True)
 class TierModel:
     model: str
@@ -131,6 +146,7 @@ class LLMClient(Protocol):
         tier: Tier = "fast",
         max_tokens: int = 1024,
         temperature: float = 0.2,
+        json_mode: bool = False,
     ) -> LLMResponse: ...
 
 

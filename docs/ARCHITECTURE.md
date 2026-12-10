@@ -280,3 +280,20 @@ Adapters: `fake` (default; scripted replies, exceptions or callables, records ev
 connection errors with exponential backoff). Logs record model, tier, status, tokens and latency, never the API
 key or prompt text. Setup, prices and the manual check are in `docs/LLM_SETUP.md`; `make llm-smoke` sends one
 prompt. Structured output (3B), prompts (3C) and per-call logging with budgets (3D) build on this.
+
+## Structured output (3B)
+
+`app/integrations/llm/structured.py` `run_structured(client, Schema, messages, *, tier, max_tokens,
+temperature=0, max_repairs=2)` returns `StructuredResult[Schema]`: `value` (validated), `attempts`,
+`raw_outputs` (every raw reply, kept for debugging), `responses`, and the summed `usage` and `cost_usd`.
+
+- A system message asks for one JSON object matching `Schema.model_json_schema()`, and the call passes
+  `json_mode=True` (Groq: `response_format={"type": "json_object"}`; the fake ignores it).
+- Replies are parsed leniently (code fences and surrounding text are stripped), then validated with Pydantic.
+- On failure, the invalid reply plus the exact errors (`field.path: message`, up to 10) are sent back as a repair
+  request. A reply cut off at `max_tokens` also gets "keep it shorter". Groq's own `json_validate_failed` 400 is
+  surfaced as `LLMInvalidJSON` with the rejected text, and is repaired the same way.
+- **Retry cap**: at most `MAX_REPAIRS = 2` repairs (3 calls); `max_repairs` above 2 is rejected.
+- Errors: `LLMOutputInvalid` (still invalid after the repairs; carries `raw_outputs` and `errors`) and
+  `LLMRefused` (the model replied `{"refusal": "..."}` or a content filter stopped it; no repairs are tried).
+  A schema that has its own `refusal` field is not treated as refusing. Provider errors from 3A pass through.
