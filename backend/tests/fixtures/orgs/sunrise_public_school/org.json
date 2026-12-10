@@ -1,0 +1,21 @@
+{
+  "organization": {
+    "name": "Sunrise Public School",
+    "type": "private_school",
+    "industry": "education",
+    "city": "Patna",
+    "country": "IN",
+    "website": "https://sunrise-school.example"
+  },
+  "expected": [
+    {"category": "services", "contains": "Nursery to Class 10", "page": "index"},
+    {"category": "affiliation", "contains": "CBSE", "page": "about"},
+    {"category": "size", "contains": "1,200 students", "page": "about"},
+    {"category": "history", "contains": "1998", "page": "about"},
+    {"category": "contact", "contains": "+91 612 555 0142", "page": "contact"},
+    {"category": "contact", "contains": "office@sunrise-school.example", "page": "contact"},
+    {"category": "operations", "contains": "admission forms", "page": "admissions"},
+    {"category": "operations", "contains": "fee receipts", "page": "admissions"}
+  ],
+  "absent": ["annual revenue", "software vendor", "number of teachers"]
+}

@@ -1,0 +1,71 @@
+{
+  "interactions": [
+    {
+      "error": {
+        "message": "Model output was not valid JSON.",
+        "raw": "{\"claims\": [",
+        "type": "LLMInvalidJSON"
+      },
+      "key": "8ec34572e05e4efdb866bfdc668c1e412da21c0ca06baea9985888e6ce5a8c41",
+      "request": {
+        "json_mode": true,
+        "max_tokens": 2048,
+        "messages": [
+          {
+            "content": "Reply with exactly one JSON object that matches this JSON Schema, and nothing else: no prose, no code fences.\n{\"$defs\":{\"Claim\":{\"description\":\"One statement about a subject, as an agent reports it.\",\"properties\":{\"claim_text\":{\"maxLength\":2000,\"minLength\":1,\"title\":\"Claim Text\",\"type\":\"string\"},\"category\":{\"maxLength\":50,\"minLength\":1,\"pattern\":\"^[a-z][a-z0-9_]*$\",\"title\":\"Category\",\"type\":\"string\"},\"status\":{\"enum\":[\"sourced\",\"inferred\",\"assumption\",\"unverified\"],\"title\":\"Status\",\"type\":\"string\"},\"confidence\":{\"anyOf\":[{\"maximum\":1,\"minimum\":0,\"type\":\"number\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Confidence\"},\"source_url\":{\"anyOf\":[{\"maxLength\":2000,\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Source Url\"},\"source_excerpt\":{\"anyOf\":[{\"maxLength\":4000,\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Source Excerpt\"}},\"required\":[\"claim_text\",\"category\",\"status\"],\"title\":\"Claim\",\"type\":\"object\"}},\"description\":\"Wrapper for agent output: ``run_structured(llm, ClaimList, ...)``.\",\"properties\":{\"claims\":{\"items\":{\"$ref\":\"#/$defs/Claim\"},\"title\":\"Claims\",\"type\":\"array\"}},\"required\":[\"claims\"],\"title\":\"ClaimList\",\"type\":\"object\"}\nIf you cannot or must not answer, reply with {\"refusal\": \"<short reason>\"} instead.",
+            "role": "system"
+          },
+          {
+            "content": "List the clinic's opening hours as claims.",
+            "role": "user"
+          }
+        ],
+        "temperature": 0.0,
+        "tier": "fast"
+      }
+    },
+    {
+      "key": "16e7d726d38f76d028a917a45cdb64ef017e944dfd5f2e03b524f2d6877719e7",
+      "request": {
+        "json_mode": true,
+        "max_tokens": 2048,
+        "messages": [
+          {
+            "content": "Reply with exactly one JSON object that matches this JSON Schema, and nothing else: no prose, no code fences.\n{\"$defs\":{\"Claim\":{\"description\":\"One statement about a subject, as an agent reports it.\",\"properties\":{\"claim_text\":{\"maxLength\":2000,\"minLength\":1,\"title\":\"Claim Text\",\"type\":\"string\"},\"category\":{\"maxLength\":50,\"minLength\":1,\"pattern\":\"^[a-z][a-z0-9_]*$\",\"title\":\"Category\",\"type\":\"string\"},\"status\":{\"enum\":[\"sourced\",\"inferred\",\"assumption\",\"unverified\"],\"title\":\"Status\",\"type\":\"string\"},\"confidence\":{\"anyOf\":[{\"maximum\":1,\"minimum\":0,\"type\":\"number\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Confidence\"},\"source_url\":{\"anyOf\":[{\"maxLength\":2000,\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Source Url\"},\"source_excerpt\":{\"anyOf\":[{\"maxLength\":4000,\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Source Excerpt\"}},\"required\":[\"claim_text\",\"category\",\"status\"],\"title\":\"Claim\",\"type\":\"object\"}},\"description\":\"Wrapper for agent output: ``run_structured(llm, ClaimList, ...)``.\",\"properties\":{\"claims\":{\"items\":{\"$ref\":\"#/$defs/Claim\"},\"title\":\"Claims\",\"type\":\"array\"}},\"required\":[\"claims\"],\"title\":\"ClaimList\",\"type\":\"object\"}\nIf you cannot or must not answer, reply with {\"refusal\": \"<short reason>\"} instead.",
+            "role": "system"
+          },
+          {
+            "content": "List the clinic's opening hours as claims.",
+            "role": "user"
+          },
+          {
+            "content": "{\"claims\": [",
+            "role": "assistant"
+          },
+          {
+            "content": "Your previous reply did not match the required JSON Schema:\n- The reply was not valid JSON.\nReply again with only the corrected JSON object.",
+            "role": "user"
+          }
+        ],
+        "temperature": 0.0,
+        "tier": "fast"
+      },
+      "response": {
+        "attempts": 1,
+        "cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0,
+        "model": "fake-fast",
+        "provider": "fake",
+        "request_id": null,
+        "text": "{\"claims\": [{\"claim_text\": \"Open Monday to Saturday.\", \"category\": \"operations\", \"status\": \"sourced\", \"source_url\": \"https://lotusclinic.example\", \"source_excerpt\": \"Open Monday to Saturday, 8 am to 1 pm and 5 pm to 9 pm.\"}]}",
+        "tier": "fast",
+        "usage": {
+          "input_tokens": 85,
+          "output_tokens": 28
+        }
+      }
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,20 @@
+{
+  "organization": {
+    "name": "Chalk and Code",
+    "type": "youtube_channel",
+    "industry": "online_education",
+    "city": "Bengaluru",
+    "country": "IN",
+    "website": "https://chalkandcode.example"
+  },
+  "expected": [
+    {"category": "audience", "contains": "180,000 subscribers", "page": "index"},
+    {"category": "services", "contains": "Python and SQL", "page": "index"},
+    {"category": "services", "contains": "paid cohort", "page": "courses"},
+    {"category": "operations", "contains": "Google Form", "page": "courses"},
+    {"category": "operations", "contains": "WhatsApp", "page": "courses"},
+    {"category": "contact", "contains": "hello@chalkandcode.example", "page": "about"},
+    {"category": "people", "contains": "Ravi Nair", "page": "about"}
+  ],
+  "absent": ["office address", "number of employees", "revenue"]
+}

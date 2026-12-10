@@ -1,0 +1,19 @@
+{
+  "organization": {
+    "name": "Lotus Family Clinic",
+    "type": "clinic",
+    "industry": "healthcare",
+    "city": "Lucknow",
+    "country": "IN",
+    "website": "https://lotusclinic.example"
+  },
+  "expected": [
+    {"category": "services", "contains": "general medicine", "page": "index"},
+    {"category": "services", "contains": "child vaccination", "page": "index"},
+    {"category": "people", "contains": "Dr. Meera Iyer", "page": "doctors"},
+    {"category": "operations", "contains": "phone", "page": "appointments"},
+    {"category": "operations", "contains": "paper token", "page": "appointments"},
+    {"category": "contact", "contains": "+91 522 555 0187", "page": "appointments"}
+  ],
+  "absent": ["hospital beds", "insurance partners", "email address"]
+}

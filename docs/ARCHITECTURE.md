@@ -389,3 +389,35 @@ assumption" is a data rule rather than a prompt instruction.
 - `GET /claims` filters by `subject_type`, `subject_id`, `status` (repeatable), `category` and `execution_id`,
   ordered by category. Claims about an organization follow a merge to the winner and move back on undo
   (`ClaimsMergeHandler`). Extraction is 4C and the review UI 4G.
+
+## Agent test harness (3F)
+
+Every agent is tested and evaluated the same way, offline by default.
+
+- **Sample organizations**: `backend/tests/fixtures/orgs/<slug>/` holds `org.json` (the organization, the
+  `expected` facts with the page each is on, and `absent` items that must not be claimed) and `pages/*.txt`
+  (saved page text, `index.txt` is `/`). There are three fictional organizations on `.example` domains: a private
+  school, a YouTube channel and a small clinic. Load them with `tests.helpers.orgs.load_org(slug)` or `all_orgs()`.
+  `tests/test_harness.py` checks every fixture is complete and that each expected phrase is really on its page.
+- **Scripted LLM**: `tests.helpers.fake_llm.scripted("reply", SomeError(...), callable)` is a `FakeLLMClient`.
+  Use it for agent logic: repairs, refusals, provider errors, budgets.
+- **Record and replay**: `ReplayLLMClient` stores real requests and replies in a JSON cassette and answers from
+  it later. A request is keyed by a hash of its messages, tier, max tokens, temperature and JSON mode, so changing
+  a prompt makes replay fail with `CassetteMiss` until the cassette is re-recorded. Identical requests replay in
+  order, and provider errors (`LLMError` subclasses, including `LLMInvalidJSON` with its raw output) replay too.
+  Cassettes hold prompts and replies only, never keys, and are recorded from fixture data only.
+- **Per-agent test convention** (Phase 4 onwards):
+  - logic tests use `scripted(...)`;
+  - behaviour on real model output uses the `llm_cassette("<agent>/<case>")` fixture, which replays
+    `tests/fixtures/llm/<agent>/<case>.json`; `make test-record k=<test>` (or `pytest --record`) re-records with
+    the real `LLM_PROVIDER`, which costs money, and the new cassette is reviewed and committed;
+  - an eval suite in `backend/evals/suites/<agent>.py` scores the agent on the sample organizations.
+- **Evals**: a suite module defines `SUITE = EvalSuite(name, description, cases)`. Each `EvalCase` names a
+  fixture, an async `run(llm, org)`, a `score(output, org)` returning named checks, and `fake_replies(org)`.
+  `make eval` runs every suite with the fake provider (testing the harness and scoring, not a model);
+  `make eval p=groq` measures a real model; `record=1` saves cassettes to `backend/evals/cassettes/` and
+  `p=replay` reruns them offline; `s=<suite>` picks one suite and `min=0.8` fails below a score. Reports go to
+  `backend/evals/reports/<time>-<provider>.md` and `.json` (git-ignored) with each case's score, failed checks,
+  calls, tokens and cost. `example_claims` is an example suite (prompt `example_claims` v1) that extracts claims
+  and checks every expected fact is found as a sourced claim from the right page, every quoted excerpt is really
+  on its page, and nothing listed as absent is claimed.
