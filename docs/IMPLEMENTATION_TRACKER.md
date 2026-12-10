@@ -22,7 +22,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 1H | 1 Foundation | Authentication frontend | Login flow and protected dashboard routes. | 1F, 1G | Small | Pending |
 | 1I | 1 Foundation | Workspace tenancy foundation | Every business table is workspace-scoped from day one so multi-tenant isolation is not a retrofit. | 1G | Medium | Done |
 | 1J | 1 Foundation | Background job runner | Reliable asynchronous jobs with visible status, used by research, imports, sends and agents. | 1B, 1D, 1I | Medium | Done |
-| 1K | 1 Foundation | Test, lint and CI baseline | One command and one CI workflow that gate every later subphase. | 1D, 1E | Small | Partial |
+| 1K | 1 Foundation | Test, lint and CI baseline | One command and one CI workflow that gate every later subphase. | 1D, 1E | Small | Done    |
 | 2A | 2 Organization Management | Organization data models | Canonical organization and contact tables. | 1I | Small | Pending |
 | 2B | 2 Organization Management | Organization and contact API | Workspace-scoped CRUD for organizations and contacts. | 2A | Medium | Pending |
 | 2C | 2 Organization Management | Organizations list UI | Searchable, filterable organization table. | 1H, 2B | Medium | Pending |
