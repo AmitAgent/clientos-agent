@@ -58,6 +58,20 @@ class Settings(BaseSettings):
     google_places_details_cost_usd: float = Field(default=0.02, ge=0)
     google_places_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
 
+    # LLM (3A). Callers ask for a tier; the tier maps to a model here, so switching provider or
+    # model is configuration only. "fake" is offline and free.
+    llm_provider: str = "fake"
+    llm_model_fast: str = "openai/gpt-oss-20b"
+    llm_model_smart: str = "openai/gpt-oss-120b"
+    # USD per million tokens, for the cost estimate. Check them against the provider's pricing.
+    llm_fast_input_usd_per_mtok: float | None = Field(default=0.17, ge=0)
+    llm_fast_output_usd_per_mtok: float | None = Field(default=0.36, ge=0)
+    llm_smart_input_usd_per_mtok: float | None = Field(default=0.33, ge=0)
+    llm_smart_output_usd_per_mtok: float | None = Field(default=0.71, ge=0)
+    llm_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
+    llm_max_attempts: int = Field(default=3, ge=1, le=6)
+    groq_api_key: SecretStr | None = None
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str

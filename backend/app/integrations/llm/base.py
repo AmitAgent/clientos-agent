@@ -1,0 +1,186 @@
+"""LLM provider contract (3A, AD-11).
+
+Callers never name a model. They ask for a **tier**:
+
+* ``fast``: low cost, for extraction, classification and most development work;
+* ``smart``: stronger and pricier, for the few steps that need it.
+
+``LLM_MODEL_FAST`` / ``LLM_MODEL_SMART`` map tiers to concrete models and ``LLM_PROVIDER`` picks the
+adapter, so switching provider or model is configuration only.
+
+An adapter must:
+
+* implement ``async generate(messages, *, tier, max_tokens, temperature) -> LLMResponse``;
+* retry rate limits (429) and server errors with backoff, inside ``LLM_TIMEOUT_SECONDS`` per try;
+* return token usage and a cost estimate (``None`` when the model has no configured price);
+* raise ``LLMUnavailable`` when retries are exhausted and ``LLMError`` for other failures, with
+  messages that never contain the API key; and never log the key or the prompt.
+
+Structured (typed) output is 3B and builds on this interface.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Literal, Protocol, runtime_checkable
+
+from pydantic import BaseModel, Field
+
+from app.core.config import Settings
+
+Tier = Literal["fast", "smart"]
+Role = Literal["system", "user", "assistant"]
+
+
+class Message(BaseModel):
+    role: Role
+    content: str
+
+    @classmethod
+    def system(cls, content: str) -> Message:
+        return cls(role="system", content=content)
+
+    @classmethod
+    def user(cls, content: str) -> Message:
+        return cls(role="user", content=content)
+
+    @classmethod
+    def assistant(cls, content: str) -> Message:
+        return cls(role="assistant", content=content)
+
+
+class Usage(BaseModel):
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
+
+    @property
+    def total_tokens(self) -> int:
+        return self.input_tokens + self.output_tokens
+
+
+class LLMResponse(BaseModel):
+    text: str
+    provider: str
+    model: str
+    tier: Tier
+    usage: Usage
+    # Estimated USD; None when no price is configured for the model.
+    cost_usd: float | None
+    # Provider's reason for stopping, e.g. "stop" or "length" (hit max_tokens).
+    finish_reason: str | None = None
+    attempts: int = 1
+    latency_ms: int = 0
+    request_id: str | None = None
+
+
+class LLMError(Exception):
+    """An LLM failure with a message that is safe to show and to log."""
+
+
+class LLMConfigError(LLMError):
+    """Missing key, unknown provider or similar; retrying cannot help."""
+
+
+class LLMUnavailable(LLMError):
+    """Rate limited, timed out or server errors until the retries ran out."""
+
+
+@dataclass(frozen=True)
+class TierModel:
+    model: str
+    input_usd_per_mtok: float | None
+    output_usd_per_mtok: float | None
+
+    def cost(self, usage: Usage) -> float | None:
+        if self.input_usd_per_mtok is None or self.output_usd_per_mtok is None:
+            return None
+        return round(
+            (
+                usage.input_tokens * self.input_usd_per_mtok
+                + usage.output_tokens * self.output_usd_per_mtok
+            )
+            / 1_000_000,
+            8,
+        )
+
+
+def tier_models(settings: Settings) -> dict[str, TierModel]:
+    return {
+        "fast": TierModel(
+            settings.llm_model_fast,
+            settings.llm_fast_input_usd_per_mtok,
+            settings.llm_fast_output_usd_per_mtok,
+        ),
+        "smart": TierModel(
+            settings.llm_model_smart,
+            settings.llm_smart_input_usd_per_mtok,
+            settings.llm_smart_output_usd_per_mtok,
+        ),
+    }
+
+
+@runtime_checkable
+class LLMClient(Protocol):
+    name: str
+
+    async def generate(
+        self,
+        messages: Sequence[Message],
+        *,
+        tier: Tier = "fast",
+        max_tokens: int = 1024,
+        temperature: float = 0.2,
+    ) -> LLMResponse: ...
+
+
+LLMFactory = Callable[[Settings], LLMClient]
+
+_FACTORIES: dict[str, LLMFactory] = {}
+_loaded = False
+
+
+def register_llm_provider(name: str, factory: LLMFactory) -> None:
+    key = name.strip().lower()
+    if not key:
+        raise ValueError("an LLM provider needs a name")
+    if key in _FACTORIES and _FACTORIES[key] is not factory:
+        raise ValueError(f"LLM provider '{key}' is already registered")
+    _FACTORIES[key] = factory
+
+
+def _load_builtin_providers() -> None:
+    global _loaded
+    if _loaded:
+        return
+    from app.integrations.llm import fake, groq  # noqa: F401
+
+    _loaded = True
+
+
+def available_llm_providers() -> list[str]:
+    _load_builtin_providers()
+    return sorted(_FACTORIES)
+
+
+def get_llm_client(settings: Settings, provider: str | None = None) -> LLMClient:
+    """The client named by ``provider``, or by ``LLM_PROVIDER`` when it is not given."""
+    _load_builtin_providers()
+    name = (provider or settings.llm_provider).strip().lower()
+    factory = _FACTORIES.get(name)
+    if factory is None:
+        listed = ", ".join(available_llm_providers()) or "none"
+        raise LLMConfigError(
+            f"Unknown LLM provider '{name}'. Available providers: {listed}. "
+            "Check LLM_PROVIDER in backend/.env."
+        )
+    return factory(settings)
+
+
+def validate_request(messages: Sequence[Message], max_tokens: int, temperature: float) -> None:
+    if not messages:
+        raise LLMError("generate() needs at least one message.")
+    if max_tokens < 1:
+        raise LLMError("max_tokens must be at least 1.")
+    if not 0 <= temperature <= 2:
+        raise LLMError("temperature must be between 0 and 2.")
