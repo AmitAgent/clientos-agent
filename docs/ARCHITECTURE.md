@@ -297,3 +297,32 @@ temperature=0, max_repairs=2)` returns `StructuredResult[Schema]`: `value` (vali
 - Errors: `LLMOutputInvalid` (still invalid after the repairs; carries `raw_outputs` and `errors`) and
   `LLMRefused` (the model replied `{"refusal": "..."}` or a content filter stopped it; no repairs are tried).
   A schema that has its own `refusal` field is not treated as refusing. Provider errors from 3A pass through.
+
+## Prompt registry (3C)
+
+Prompts are files: `backend/app/prompts/<name>/v<N>.md` (name: lowercase letters, digits, `_`; N ≥ 1).
+**A version is never edited once an agent uses it**; changes go in `v<N+1>.md` and the agent's pin is moved, so
+old runs stay reproducible. Each file has front matter, then a Jinja2 template:
+
+```
+---
+description: What the prompt is for.
+variables: organization, focus_areas
+---
+System text (optional).
+--- user ---
+User text using {{ organization.name }} ...
+```
+
+- `variables` must equal the top-level names the template uses; loading fails otherwise. `render()` fails on a
+  missing or extra variable. `StrictUndefined` also fails on a missing attribute or key inside one, so optional
+  values must be passed explicitly (for example `None`).
+- `--- user ---` (once at most) splits the system part from the user part; without it everything is the user
+  part. `RenderedPrompt.messages()` gives `[system?, user]` for `LLMClient.generate` / `run_structured`.
+- Templates run in Jinja2's sandbox with `autoescape` off (the output is plain text for a model).
+- Callers pin a version: `get_prompt("example", 1)`. There is no implicit "latest"; `latest_version()` exists
+  for tooling. `Prompt.hash` is the SHA-256 of the file with line endings normalized; 3D records it with every
+  LLM call.
+- Tests: `tests/test_prompts.py` loads every prompt in the repo (so a broken file fails CI) and compares golden
+  renders in `tests/golden/prompts/`. A golden that changes means a new version file is needed, not an edit.
+  `app/prompts/example/v1.md` shows the convention and is not used by any agent.
