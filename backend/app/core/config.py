@@ -76,6 +76,19 @@ class Settings(BaseSettings):
     # 0 blocks every call. Calls to a model without a configured price count as 0.
     workspace_daily_ai_budget: float = Field(default=1.0, ge=0)
 
+    # Web fetch (4A). Public pages only; see app/integrations/web/fetcher.py.
+    # Identify the bot honestly; add a contact URL for site owners, e.g. "(+https://your.site/bot)".
+    web_fetch_user_agent: str = "ClientOS-ResearchBot/0.1 (business research; honors robots.txt)"
+    web_fetch_timeout_seconds: float = Field(default=15.0, gt=0, le=120)
+    web_fetch_max_bytes: int = Field(default=2_000_000, ge=10_000, le=20_000_000)
+    web_fetch_max_redirects: int = Field(default=5, ge=0, le=10)
+    # Minimum seconds between two requests to the same host (robots.txt Crawl-delay can raise it).
+    web_fetch_min_interval_seconds: float = Field(default=1.0, ge=0, le=60)
+    web_fetch_cache_ttl_hours: float = Field(default=168.0, ge=0)
+    web_fetch_allowed_ports: list[int] = Field(default_factory=lambda: [80, 443])
+    # Tests only: lets the fetcher reach the local fixture server. Refused in production.
+    web_fetch_allow_private_networks: bool = False
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str
@@ -84,6 +97,8 @@ class Settings(BaseSettings):
     def _require_real_secret_in_production(self) -> Settings:
         if self.app_env == "production" and self.jwt_secret == _DEV_JWT_SECRET:
             raise ValueError("JWT_SECRET must be set to a random value in production")
+        if self.app_env == "production" and self.web_fetch_allow_private_networks:
+            raise ValueError("WEB_FETCH_ALLOW_PRIVATE_NETWORKS must be false in production")
         return self
 
     @property
