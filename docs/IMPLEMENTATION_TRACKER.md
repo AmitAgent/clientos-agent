@@ -4,9 +4,9 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Statuses:** `Pending`, `In Progress`, `Blocked`, `Partial`, `Done`, `Deferred`. Update the Status column only after the subphase completion criteria are all met. Splitting a subphase adds rows `<ID>.1`, `<ID>.2` and keeps the original row as the parent.
 
-**Progress:** 25 of 136 subphases done (104 MVP, 32 post-MVP).
+**Progress:** 26 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 4A (2I and 3A need their manual real-provider runs)
+**Next subphase:** 4B (2I and 3A need their manual real-provider runs)
 
 ## Master checklist
 
@@ -39,7 +39,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 3D | 3 AI Platform Core | Agent execution logging and budgets | Every agent call is recorded and cost-capped. | 3A, 3C, 1I | Medium | Done |
 | 3E | 3 AI Platform Core | Evidence and claim model | Make "fact versus assumption" a first-class data concept. | 3D, 2A | Medium | Done |
 | 3F | 3 AI Platform Core | Agent test harness | Repeatable tests and evaluations for LLM behavior. | 3B | Medium | Done |
-| 4A | 4 Organization Intelligence | Web fetch tool | Safe page fetching with extraction and caching. | 1D | Medium | Pending |
+| 4A | 4 Organization Intelligence | Web fetch tool | Safe page fetching with extraction and caching. | 1D | Medium | Done |
 | 4B | 4 Organization Intelligence | Search tool | Find an organization's own pages through a search API. | 1C, 2A | Small | Pending |
 | 4C | 4 Organization Intelligence | Page claim extraction | Turn one page into sourced claims. | 3B, 3C, 3E, 4A | Medium | Pending |
 | 4D | 4 Organization Intelligence | Research pipeline | Bounded multi-page research run for one organization. | 4C, 4B, 1J | Medium | Pending |

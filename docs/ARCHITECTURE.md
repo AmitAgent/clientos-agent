@@ -421,3 +421,38 @@ Every agent is tested and evaluated the same way, offline by default.
   calls, tokens and cost. `example_claims` is an example suite (prompt `example_claims` v1) that extracts claims
   and checks every expected fact is found as a sourced claim from the right page, every quoted excerpt is really
   on its page, and nothing listed as absent is claimed.
+
+## Web fetch tool (4A)
+
+`app/integrations/web/` fetches public pages for research: `await get_web_fetcher().fetch_page(url)` returns
+`PageContent` (normalized `url`, `final_url`, `title`, clean `text`, `links`, `content_hash`, `from_cache`) or
+raises `FetchError` with a stable `code`: `invalid_url`, `blocked_scheme`, `blocked_port`, `blocked_address`,
+`dns_error`, `robots_disallowed`, `timeout`, `too_large`, `too_many_redirects`, `http_error`,
+`unsupported_content_type` or `network_error`. One fetcher per process holds the robots.txt cache and rate limits.
+
+- **SSRF guard** (`safety.py`), applied to every request including each redirect hop and robots.txt:
+  - only `http`/`https` on `WEB_FETCH_ALLOWED_PORTS` (default 80, 443), no credentials in the URL;
+  - every address the host resolves to must be public: loopback, private, link-local (including cloud metadata
+    `169.254.169.254`), carrier-grade NAT, multicast, reserved and IPv4-mapped forms are refused;
+  - the fetcher connects to the address it checked and sends the hostname as `Host` and TLS SNI (certificates are
+    still verified for the hostname), so a DNS change between check and connect cannot redirect it;
+  - environment proxies are ignored (`trust_env=False`); redirects are followed by hand, at most
+    `WEB_FETCH_MAX_REDIRECTS`.
+  - `WEB_FETCH_ALLOW_PRIVATE_NETWORKS` exists only for the local test server and is refused in production.
+- **robots.txt**: honoured for `WEB_FETCH_USER_AGENT` (a descriptive bot name; add a contact URL), cached per origin
+  for an hour. Per RFC 9309, a 4xx robots.txt allows everything; a 5xx or unreachable one disallows everything.
+- **Limits** (all configurable): `WEB_FETCH_TIMEOUT_SECONDS` for the whole fetch including redirects,
+  `WEB_FETCH_MAX_BYTES` of decoded body (gzip is counted after decoding), and `WEB_FETCH_MIN_INTERVAL_SECONDS`
+  between requests to one host, raised by a site's `Crawl-delay` up to 30 s. The rate limit is per process.
+- **Extraction** (`extract.py`): only HTML and plain text with a 2xx final status. trafilatura gives the main
+  text without navigation and boilerplate; for very short pages, where it returns almost nothing, the whole body
+  text (without scripts and styles) is used. The title comes from `<title>`; links are absolute `http(s)` URLs
+  without fragments, deduplicated, at most 300, flagged `internal` when on the same site (ignoring `www.`).
+  JavaScript is not run.
+- **Cache**: `fetched_pages`, unique by normalized URL, upserted on every successful fetch; failures are not cached.
+  A page younger than `WEB_FETCH_CACHE_TTL_HOURS` (default 168) is served from the cache; `max_age=` and
+  `force=True` override it. The table is **not workspace-scoped** on purpose: it holds only public page content,
+  shared by all workspaces; which workspace used a page is recorded by the research run (4D).
+- `make fetch u=<url>` fetches one page with the real settings and prints what was extracted.
+- Tests run against a local HTTP fixture server (`tests/db/test_web_fetch.py`) and a mocked transport for the
+  redirect-to-metadata case; the SSRF rules are unit-tested in `tests/test_web_safety.py`.
