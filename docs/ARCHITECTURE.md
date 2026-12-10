@@ -95,7 +95,7 @@ offset pagination; archive/unarchive; delete cascades to contacts) with contacts
 `services/normalization.py` derives `normalized_name`, `normalized_domain` (scheme and `www.` removed),
 E.164 phone numbers (`phonenumbers`, default region from `DEFAULT_PHONE_REGION`) and lowercase emails;
 invalid values return 422. A duplicate domain in one workspace returns 409 `duplicate_domain` (the unique
-index is the guard; duplicate detection proper is 2F). `organization.created` and `organization.updated`
+index is the guard; likely duplicates are surfaced by 2F, see "Duplicate detection"). `organization.created` and `organization.updated`
 are published on the in-process dispatcher after the commit; `updated` carries the changed column names.
 
 ## Organizations list UI (2C)
@@ -117,3 +117,29 @@ body through unchanged. `features/organizations/client.ts` maps server errors to
 with the field name (Website, Phone, Email, Name) and `duplicate_domain` maps to Website; unmapped errors show at form
 level. The profile has Overview, Contacts (add, edit, delete) and stub tabs for Research, Solutions, Communications
 and Lead, plus archive and unarchive.
+
+## Duplicate detection (2F)
+
+`services/duplicates.py` suggests likely duplicate organizations and never merges (merging is 2G). Signals:
+same website domain (score 100), same E.164 phone (95), and a similar normalized name in the **same city**
+(score = similarity, at or above `DUPLICATE_NAME_THRESHOLD`, default 90). Names are compared after
+`normalize_name` plus joining runs of single letters ("a b c" equals "abc"), using the better of rapidfuzz
+`ratio` and `token_sort_ratio`. Different cities never match on name alone. If either side has no city, only
+near-identical names (98+) match and the score is capped at 75 with reason `same_name_city_unknown`. A match
+carries every reason that applies, ordered by score. Archived organizations are included.
+
+`DuplicateIndex` loads a lightweight snapshot of the workspace (one query) and buckets it by domain, phone and
+city, so a 5000-row CSV costs one query rather than one per row. This is sized for thousands of organizations
+per workspace; revisit with a trigram index if workspaces grow far beyond that.
+
+Endpoints: `GET /organizations/{id}/duplicates`; `POST /organizations/check-duplicates` (name, website, phone,
+city, optional `exclude_id` for an edit form; nothing is saved). `POST /organizations` returns the usual
+organization plus a `duplicates` list; the organization is still created, and a failure of the check is logged
+and never fails the create. The 409 `duplicate_domain` guard is unchanged. CSV preview rows carry
+`possible_duplicates` and the preview a `possible_duplicates` count; flagged rows stay `valid` and are imported
+on commit, whose job result adds `possible_duplicates` and `warnings`.
+
+Settings: `DUPLICATE_NAME_THRESHOLD` (50-100) and `DUPLICATE_MAX_RESULTS`. Test fixtures:
+`backend/tests/fixtures/duplicate_names.py` holds the must-match and must-not-match name pairs (documented in
+the file); `tests/test_duplicates.py` fails whenever a pair changes side. The dashboard does not display these
+warnings yet; the merge UI in 2G is the natural place.

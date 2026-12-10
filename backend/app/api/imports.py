@@ -9,10 +9,11 @@ from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, CurrentWorkspace
-from app.api.organizations import PhoneRegion
+from app.api.organizations import DuplicateSettings, PhoneRegion
 from app.core.errors import AppError
 from app.db.session import get_session
 from app.models.job import Job, JobStatus
+from app.schemas.duplicates import ImportDuplicateRead
 from app.schemas.imports import ImportPreview, ImportRowResult, ImportStarted
 from app.services.csv_import import (
     MAX_FILE_BYTES,
@@ -73,10 +74,11 @@ async def preview_import(
     workspace: CurrentWorkspace,
     session: Session,
     region: PhoneRegion,
+    duplicate_config: DuplicateSettings,
     mapping: MappingForm = None,
 ) -> ImportPreview:
     parsed = await _load(file, mapping)
-    results = await analyze(session, workspace.id, parsed.rows, region)
+    results = await analyze(session, workspace.id, parsed.rows, region, duplicate_config)
     counts = Counter(r.status for r in results)
     return ImportPreview(
         headers=parsed.headers,
@@ -85,8 +87,23 @@ async def preview_import(
         valid=counts["valid"],
         exists=counts["exists"],
         invalid=counts["invalid"],
+        possible_duplicates=sum(bool(r.duplicates) for r in results),
         rows=[
-            ImportRowResult(row=r.row, status=r.status, message=r.message, data=r.data)
+            ImportRowResult(
+                row=r.row,
+                status=r.status,
+                message=r.message,
+                data=r.data,
+                possible_duplicates=[
+                    ImportDuplicateRead(
+                        organization_id=m.organization_id,
+                        organization_name=m.organization_name,
+                        score=m.score,
+                        reasons=[reason.message for reason in m.reasons],
+                    )
+                    for m in r.duplicates
+                ],
+            )
             for r in results[:PREVIEW_ROWS]
         ],
         truncated=len(results) > PREVIEW_ROWS,
@@ -99,10 +116,11 @@ async def commit_import(
     workspace: CurrentWorkspace,
     session: Session,
     region: PhoneRegion,
+    duplicate_config: DuplicateSettings,
     mapping: MappingForm = None,
 ) -> ImportStarted:
     parsed = await _load(file, mapping)
-    results = await analyze(session, workspace.id, parsed.rows, region)
+    results = await analyze(session, workspace.id, parsed.rows, region, duplicate_config)
     if not any(r.status == "valid" for r in results):
         raise AppError("nothing_to_import", "The file has no valid new rows to import.", 422)
     payload = {

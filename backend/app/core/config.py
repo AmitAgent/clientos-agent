@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import ValidationError, model_validator
+from pydantic import Field, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -40,6 +40,10 @@ class Settings(BaseSettings):
 
     # Organizations (2B)
     default_phone_region: str = "IN"
+
+    # Duplicate detection (2F)
+    duplicate_name_threshold: int = Field(default=90, ge=50, le=100)
+    duplicate_max_results: int = Field(default=10, ge=1, le=50)
 
     # Required: no default, so startup fails fast when they are missing.
     database_url: str

@@ -4,9 +4,9 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Statuses:** `Pending`, `In Progress`, `Blocked`, `Partial`, `Done`, `Deferred`. Update the Status column only after the subphase completion criteria are all met. Splitting a subphase adds rows `<ID>.1`, `<ID>.2` and keeps the original row as the parent.
 
-**Progress:** 16 of 136 subphases done (104 MVP, 32 post-MVP).
+**Progress:** 17 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 2F
+**Next subphase:** 2G
 
 ## Master checklist
 
@@ -28,7 +28,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2C | 2 Organization Management | Organizations list UI | Searchable, filterable organization table. | 1H, 2B | Medium | Done    |
 | 2D | 2 Organization Management | Organization forms and profile shell | Create and edit organizations, and an organization profile page with tab placeholders. | 2C | Medium | Done    |
 | 2E | 2 Organization Management | CSV import | Bulk-load organizations from a CSV with preview and error report. | 2B, 1J | Medium | Done    |
-| 2F | 2 Organization Management | Duplicate detection | Surface likely duplicate organizations without ever merging automatically. | 2B | Medium | Pending |
+| 2F | 2 Organization Management | Duplicate detection | Surface likely duplicate organizations without ever merging automatically. | 2B | Medium | Done |
 | 2G | 2 Organization Management | Duplicate merge workflow | Safe, auditable merge of two organizations. | 2F, 2D | Medium | Pending |
 | 2H | 2 Organization Management | Discovery provider interface | A provider-agnostic discovery contract with a fake provider for tests. | 2B, 1J | Small | Pending |
 | 2I | 2 Organization Management | Google Places discovery adapter | First real discovery source with strict cost control. | 2H | Medium | Pending |

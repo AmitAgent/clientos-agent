@@ -15,6 +15,7 @@ dependencies = [
     "arq>=0.28.0",
     "phonenumbers>=9.0.45",
     "python-multipart>=0.0.34",
+    "rapidfuzz>=3.14.7",
 ]
 
 [dependency-groups]
