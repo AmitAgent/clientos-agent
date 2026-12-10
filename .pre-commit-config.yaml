@@ -1,0 +1,36 @@
+# Install once with:  pip install pre-commit && pre-commit install
+# Hooks run on staged files. `make check` remains the full gate.
+# Generated and vendored files are never touched by hooks.
+exclude: ^(backend/alembic/|frontend/public/)
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=500]
+        exclude: package-lock\.json$|uv\.lock$
+      - id: detect-private-key
+
+  # Local hooks use the versions pinned in backend/uv.lock and frontend/package-lock.json.
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: bash -c 'cd backend && uv run ruff check --force-exclude --fix "${@/#backend\//}"' --
+        language: system
+        files: ^backend/.*\.py$
+      - id: ruff-format
+        name: ruff format
+        entry: bash -c 'cd backend && uv run ruff format --force-exclude "${@/#backend\//}"' --
+        language: system
+        files: ^backend/.*\.py$
+      - id: prettier
+        name: prettier
+        entry: bash -c 'cd frontend && npx prettier --write --ignore-unknown "${@/#frontend\//}"' --
+        language: system
+        files: ^frontend/(?!package-lock\.json).*\.(ts|tsx|js|mjs|json|css|md)$

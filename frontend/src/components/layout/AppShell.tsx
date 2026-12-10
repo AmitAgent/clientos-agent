@@ -21,8 +21,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [open]);
 
   const current =
-    NAV_ITEMS.find((i) => (i.href === "/" ? pathname === "/" : pathname.startsWith(i.href)))?.title ??
-    "ClientOS AI";
+    NAV_ITEMS.find((i) => (i.href === "/" ? pathname === "/" : pathname.startsWith(i.href)))
+      ?.title ?? "ClientOS AI";
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[16rem_1fr]">
@@ -45,7 +45,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onClick={() => setOpen(false)}
         />
         <aside className="relative h-full w-64 overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-lg">
-          <Button variant="ghost" size="icon" className="absolute right-2 top-2" onClick={() => setOpen(false)} aria-label="Close menu">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute right-2 top-2"
+            onClick={() => setOpen(false)}
+            aria-label="Close menu"
+          >
             <X />
           </Button>
           <Sidebar onNavigate={() => setOpen(false)} />
@@ -54,7 +60,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur md:hidden">
-          <Button variant="ghost" size="icon" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open}>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={open}
+          >
             <Menu />
           </Button>
           <span className="font-medium">{current}</span>

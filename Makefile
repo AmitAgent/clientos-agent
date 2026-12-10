@@ -1,22 +1,22 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-check
+.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
 
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
 
-# `check` is the single gate for every subphase. Until 1K adds backend and
-# frontend lint/test/build, it runs repository hygiene checks only.
-check: check-repo ## Run all checks
+# `check` is the single gate for every subphase and is what CI runs.
+# The backend tests need Postgres, so run `make infra-up` first.
+check: check-repo backend-lint backend-typecheck backend-test frontend-check ## Run every check (needs make infra-up)
 
 check-repo: ## Layout present, no secrets or build artifacts tracked
 	@for d in backend frontend infra docs knowledge; do \
 		test -d $$d || { echo "missing directory: $$d"; exit 1; }; \
 	done
-	@for f in docs/IMPLEMENTATION_ROADMAP.md docs/IMPLEMENTATION_TRACKER.md docs/REPO_AUDIT.md docs/ARCHITECTURE.md docs/DEV_SETUP.md infra/docker-compose.yml infra/.env.example backend/pyproject.toml backend/.env.example; do \
+	@for f in docs/IMPLEMENTATION_ROADMAP.md docs/IMPLEMENTATION_TRACKER.md docs/REPO_AUDIT.md docs/ARCHITECTURE.md docs/DEV_SETUP.md infra/docker-compose.yml infra/.env.example backend/pyproject.toml backend/.env.example .github/workflows/ci.yml .pre-commit-config.yaml; do \
 		test -f $$f || { echo "missing file: $$f"; exit 1; }; \
 	done
 	@bad=$$(git ls-files | grep -E '(^|/)(\.env(\..*)?|node_modules/|\.next/|__pycache__/|\.venv/|venv/)' | grep -v '\.env\.example$$' || true); \
@@ -53,8 +53,14 @@ backend/.env:
 backend-dev: backend/.env ## Run the API with auto-reload on http://127.0.0.1:8000
 	@cd backend && uv run uvicorn app.main:create_app --factory --reload
 
-backend-test: ## Run backend tests
+backend-test: ## Run backend tests (needs make infra-up)
 	@cd backend && uv run pytest
+
+backend-lint: ## Ruff lint and format check
+	@cd backend && uv run ruff check . && uv run ruff format --check .
+
+backend-typecheck: ## mypy (lenient)
+	@cd backend && uv run mypy
 
 # --- Database (1D) ---
 db-migrate: ## Apply all migrations
@@ -94,4 +100,7 @@ frontend-typecheck: ## Typecheck the frontend
 frontend-build: ## Production build of the frontend
 	@cd frontend && npm run build
 
-frontend-check: frontend-lint frontend-typecheck frontend-build ## Lint, typecheck and build (folded into `make check` by 1K)
+frontend-format: ## Check Prettier formatting
+	@cd frontend && npm run format:check
+
+frontend-check: frontend-format frontend-lint frontend-typecheck frontend-build ## Format check, lint, typecheck and build

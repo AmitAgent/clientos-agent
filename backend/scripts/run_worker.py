@@ -14,7 +14,7 @@ def main() -> None:
     configure_logging(settings.log_level, settings.log_json)
     # Newer Python versions no longer create an event loop implicitly, and arq expects one.
     asyncio.set_event_loop(asyncio.new_event_loop())
-    run_worker(WorkerSettings)
+    run_worker(WorkerSettings)  # type: ignore[arg-type]  # arq types want a base class
 
 
 if __name__ == "__main__":

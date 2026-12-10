@@ -5,7 +5,10 @@
  * they are surfaced here as ApiError. Network failures become ApiError with status 0.
  */
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(
+  /\/+$/,
+  "",
+);
 
 export class ApiError extends Error {
   constructor(
@@ -47,7 +50,11 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     });
   } catch (err) {
     const timedOut = err instanceof DOMException && err.name === "AbortError";
-    throw new ApiError(0, timedOut ? "timeout" : "network_error", timedOut ? "The backend took too long to respond." : "Cannot reach the backend.");
+    throw new ApiError(
+      0,
+      timedOut ? "timeout" : "network_error",
+      timedOut ? "The backend took too long to respond." : "Cannot reach the backend.",
+    );
   } finally {
     clearTimeout(timer);
   }

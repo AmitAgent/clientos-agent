@@ -31,6 +31,9 @@ async def run(job_type: str) -> int:
     for _ in range(80):
         async with get_sessionmaker()() as session:
             row = await session.get(Job, job_id)
+            if row is None:
+                print(f"Job {job_id} disappeared.")
+                return 1
             line = (row.status, row.progress, row.attempts)
             if line != last:
                 print(f"  status={row.status} progress={row.progress} attempts={row.attempts}")

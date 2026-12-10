@@ -132,3 +132,29 @@ make frontend-dev                              # terminal 2
 Open http://localhost:3000. The Overview page shows a badge: green "Backend online" with the backend running. Stop the backend and within about 15 seconds the badge turns red "Backend offline". The browser console should show no CORS errors. If you serve the frontend from another origin, add it to `CORS_ORIGINS` in `backend/.env`.
 
 All frontend requests go through `frontend/src/lib/api.ts`; do not call `fetch` against the backend anywhere else.
+
+## Contributing and checks (1K)
+
+One command gates every change:
+
+```bash
+make infra-up     # the backend tests need Postgres
+make check        # repo hygiene, ruff, mypy, backend tests, Prettier, ESLint, tsc, next build
+```
+
+CI (`.github/workflows/ci.yml`) runs the same checks on every push to `main` and on every pull request, with Postgres 16 and Redis 7 as service containers. Run `make check` before every commit.
+
+Fixing failures:
+
+- Backend format or lint: `cd backend && uv run ruff check --fix . && uv run ruff format .`
+- Frontend format: `cd frontend && npm run format`
+- Type errors: mypy is lenient (untyped functions are not checked). Prefer fixing the type; use `# type: ignore[code]` with a reason only when a library's types are wrong.
+
+Optional pre-commit hooks (fix formatting automatically on commit):
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+Before merging to `main`, confirm the GitHub Actions run is green.
