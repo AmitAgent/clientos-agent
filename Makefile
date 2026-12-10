@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo discover llm-smoke fetch eval test-record backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
+.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo discover llm-smoke fetch search eval test-record backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
 
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
@@ -95,6 +95,10 @@ llm-smoke: ## Send one prompt to the LLM provider (make llm-smoke p=groq tier=sm
 
 fetch: ## Fetch one public page and print the extracted text (make fetch u=https://... force=1)
 	@cd backend && uv run python -m scripts.fetch_page "$(u)" $(if $(force),--force)
+
+search: ## Find an organization's own pages (make search q="Name" c=City w=site.in p=tavily)
+	@cd backend && uv run python -m scripts.search_org "$(q)" $(if $(c),--city "$(c)") \
+		$(if $(s),--state "$(s)") $(if $(w),--website "$(w)") $(if $(p),--provider "$(p)")
 
 eval: ## Run agent evals and write a report (make eval p=groq s=example_claims record=1)
 	@cd backend && PYTHONPATH=. uv run python -m evals.run --provider "$(or $(p),fake)" \
