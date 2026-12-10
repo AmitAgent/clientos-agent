@@ -1,0 +1,351 @@
+"""Organization and contact API (2B). Every query is scoped to the caller's workspace."""
+
+import uuid
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, Query, Request, Response
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import CurrentWorkspace
+from app.core.errors import AppError
+from app.core.events import ORGANIZATION_CREATED, ORGANIZATION_UPDATED, dispatcher
+from app.db.session import get_session
+from app.models.organization import Organization
+from app.models.organization_contact import OrganizationContact
+from app.schemas.organization import (
+    ContactCreate,
+    ContactRead,
+    ContactUpdate,
+    OrganizationCreate,
+    OrganizationPage,
+    OrganizationRead,
+    OrganizationUpdate,
+)
+from app.services.normalization import (
+    normalize_email,
+    normalize_name,
+    normalize_phone,
+    normalize_website,
+)
+from app.services.tenancy import get_scoped, scoped_select
+
+router = APIRouter(prefix="/organizations", tags=["organizations"])
+
+DOMAIN_INDEX = "uq_organizations_workspace_id_normalized_domain"
+SORT_COLUMNS: dict[str, Any] = {
+    "name": Organization.normalized_name,
+    "city": Organization.city,
+    "created_at": Organization.created_at,
+    "updated_at": Organization.updated_at,
+}
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+
+
+def get_phone_region(request: Request) -> str:
+    return str(request.app.state.settings.default_phone_region)
+
+
+PhoneRegion = Annotated[str, Depends(get_phone_region)]
+
+
+def _invalid(message: str) -> AppError:
+    return AppError("validation_error", message, 422)
+
+
+def _like_pattern(text: str) -> str:
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def _organization_columns(data: dict[str, Any], region: str) -> dict[str, Any]:
+    """Map validated input fields to model columns, normalizing name, website and phone."""
+    columns = dict(data)
+    try:
+        if "name" in columns:
+            columns["normalized_name"] = normalize_name(columns["name"])
+        if "website" in columns:
+            if columns["website"] is None:
+                columns["normalized_domain"] = None
+            else:
+                site, domain = normalize_website(columns["website"])
+                columns["website"], columns["normalized_domain"] = site, domain
+        if "phone" in columns:
+            phone = columns.pop("phone")
+            columns["phone_e164"] = None if phone is None else normalize_phone(phone, region)
+    except ValueError as exc:
+        raise _invalid(str(exc)) from exc
+    return columns
+
+
+def _contact_columns(data: dict[str, Any], region: str) -> dict[str, Any]:
+    columns = dict(data)
+    try:
+        if columns.get("email") is not None:
+            columns["email"] = normalize_email(columns["email"])
+        if columns.get("phone") is not None:
+            columns["phone"] = normalize_phone(columns["phone"], region)
+    except ValueError as exc:
+        raise _invalid(str(exc)) from exc
+    return columns
+
+
+def _apply(instance: Any, columns: dict[str, Any]) -> list[str]:
+    """Set only the columns whose value changed. Returns the sorted names that changed."""
+    changed = []
+    for key, value in columns.items():
+        if getattr(instance, key) != value:
+            setattr(instance, key, value)
+            changed.append(key)
+    return sorted(changed)
+
+
+async def _commit(session: AsyncSession) -> None:
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        if DOMAIN_INDEX in str(exc.orig):
+            raise AppError(
+                "duplicate_domain",
+                "An organization with this website domain already exists in this workspace.",
+                409,
+            ) from exc
+        raise
+
+
+async def _get_organization(
+    session: AsyncSession, org_id: uuid.UUID, workspace_id: uuid.UUID
+) -> Organization:
+    org = await get_scoped(session, Organization, org_id, workspace_id)
+    if org is None:
+        raise AppError("not_found", "Organization not found.", 404)
+    return org
+
+
+async def _get_contact(
+    session: AsyncSession, org: Organization, contact_id: uuid.UUID
+) -> OrganizationContact:
+    contact = await get_scoped(session, OrganizationContact, contact_id, org.workspace_id)
+    if contact is None or contact.organization_id != org.id:
+        raise AppError("not_found", "Contact not found.", 404)
+    return contact
+
+
+async def _publish_updated(org: Organization, changed: list[str]) -> None:
+    await dispatcher.publish(
+        ORGANIZATION_UPDATED,
+        {
+            "organization_id": str(org.id),
+            "workspace_id": str(org.workspace_id),
+            "changed": changed,
+        },
+    )
+
+
+@router.post("", response_model=OrganizationRead, status_code=201)
+async def create_organization(
+    body: OrganizationCreate, workspace: CurrentWorkspace, session: Session, region: PhoneRegion
+) -> OrganizationRead:
+    columns = _organization_columns(body.model_dump(), region)
+    org = Organization(workspace_id=workspace.id, **columns)
+    session.add(org)
+    await _commit(session)
+    await session.refresh(org)
+    await dispatcher.publish(
+        ORGANIZATION_CREATED,
+        {"organization_id": str(org.id), "workspace_id": str(workspace.id)},
+    )
+    return OrganizationRead.model_validate(org)
+
+
+@router.get("", response_model=OrganizationPage)
+async def list_organizations(
+    workspace: CurrentWorkspace,
+    session: Session,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    state: Annotated[str | None, Query(max_length=100)] = None,
+    industry: Annotated[str | None, Query(max_length=100)] = None,
+    source: Annotated[str | None, Query(max_length=50)] = None,
+    include_archived: bool = False,
+    sort: Literal["name", "city", "created_at", "updated_at"] = "name",
+    order: Literal["asc", "desc"] = "asc",
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> OrganizationPage:
+    statement = scoped_select(Organization, workspace.id)
+    if not include_archived:
+        statement = statement.where(Organization.archived_at.is_(None))
+    for column, value in (
+        (Organization.state, state),
+        (Organization.industry, industry),
+        (Organization.source, source),
+    ):
+        if value and value.strip():
+            statement = statement.where(func.lower(column) == value.strip().lower())
+    needle = (q or "").strip()
+    if needle:
+        clauses = [
+            Organization.name.ilike(_like_pattern(needle), escape="\\"),
+            Organization.normalized_domain.ilike(_like_pattern(needle), escape="\\"),
+        ]
+        try:
+            clauses.append(
+                Organization.normalized_name.like(
+                    _like_pattern(normalize_name(needle)), escape="\\"
+                )
+            )
+        except ValueError:
+            pass
+        statement = statement.where(or_(*clauses))
+
+    total = await session.scalar(select(func.count()).select_from(statement.subquery()))
+    sort_column = SORT_COLUMNS[sort]
+    ordering = sort_column.desc() if order == "desc" else sort_column.asc()
+    rows = (
+        await session.scalars(
+            statement.order_by(ordering, Organization.id).limit(limit).offset(offset)
+        )
+    ).all()
+    return OrganizationPage(
+        items=[OrganizationRead.model_validate(row) for row in rows],
+        total=total or 0,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/{org_id}", response_model=OrganizationRead)
+async def read_organization(
+    org_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
+) -> OrganizationRead:
+    return OrganizationRead.model_validate(await _get_organization(session, org_id, workspace.id))
+
+
+@router.patch("/{org_id}", response_model=OrganizationRead)
+async def update_organization(
+    org_id: uuid.UUID,
+    body: OrganizationUpdate,
+    workspace: CurrentWorkspace,
+    session: Session,
+    region: PhoneRegion,
+) -> OrganizationRead:
+    org = await _get_organization(session, org_id, workspace.id)
+    columns = _organization_columns(body.model_dump(exclude_unset=True), region)
+    changed = _apply(org, columns)
+    if changed:
+        await _commit(session)
+        await session.refresh(org)
+        await _publish_updated(org, changed)
+    return OrganizationRead.model_validate(org)
+
+
+@router.post("/{org_id}/archive", response_model=OrganizationRead)
+async def archive_organization(
+    org_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
+) -> OrganizationRead:
+    org = await _get_organization(session, org_id, workspace.id)
+    if org.archived_at is None:
+        org.archived_at = datetime.now(UTC)
+        await _commit(session)
+        await session.refresh(org)
+        await _publish_updated(org, ["archived_at"])
+    return OrganizationRead.model_validate(org)
+
+
+@router.post("/{org_id}/unarchive", response_model=OrganizationRead)
+async def unarchive_organization(
+    org_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
+) -> OrganizationRead:
+    org = await _get_organization(session, org_id, workspace.id)
+    if org.archived_at is not None:
+        org.archived_at = None
+        await _commit(session)
+        await session.refresh(org)
+        await _publish_updated(org, ["archived_at"])
+    return OrganizationRead.model_validate(org)
+
+
+@router.delete("/{org_id}", status_code=204, response_class=Response)
+async def delete_organization(
+    org_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
+) -> Response:
+    org = await _get_organization(session, org_id, workspace.id)
+    await session.delete(org)
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.get("/{org_id}/contacts", response_model=list[ContactRead])
+async def list_contacts(
+    org_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
+) -> list[ContactRead]:
+    org = await _get_organization(session, org_id, workspace.id)
+    rows = (
+        await session.scalars(
+            scoped_select(OrganizationContact, workspace.id)
+            .where(OrganizationContact.organization_id == org.id)
+            .order_by(OrganizationContact.created_at, OrganizationContact.id)
+        )
+    ).all()
+    return [ContactRead.model_validate(row) for row in rows]
+
+
+@router.post("/{org_id}/contacts", response_model=ContactRead, status_code=201)
+async def create_contact(
+    org_id: uuid.UUID,
+    body: ContactCreate,
+    workspace: CurrentWorkspace,
+    session: Session,
+    region: PhoneRegion,
+) -> ContactRead:
+    org = await _get_organization(session, org_id, workspace.id)
+    columns = _contact_columns(body.model_dump(), region)
+    contact = OrganizationContact(workspace_id=workspace.id, organization_id=org.id, **columns)
+    session.add(contact)
+    await session.commit()
+    await session.refresh(contact)
+    return ContactRead.model_validate(contact)
+
+
+@router.get("/{org_id}/contacts/{contact_id}", response_model=ContactRead)
+async def read_contact(
+    org_id: uuid.UUID, contact_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
+) -> ContactRead:
+    org = await _get_organization(session, org_id, workspace.id)
+    return ContactRead.model_validate(await _get_contact(session, org, contact_id))
+
+
+@router.patch("/{org_id}/contacts/{contact_id}", response_model=ContactRead)
+async def update_contact(
+    org_id: uuid.UUID,
+    contact_id: uuid.UUID,
+    body: ContactUpdate,
+    workspace: CurrentWorkspace,
+    session: Session,
+    region: PhoneRegion,
+) -> ContactRead:
+    org = await _get_organization(session, org_id, workspace.id)
+    contact = await _get_contact(session, org, contact_id)
+    columns = _contact_columns(body.model_dump(exclude_unset=True), region)
+    merged = {f: columns.get(f, getattr(contact, f)) for f in ("name", "email", "phone")}
+    if not any(merged.values()):
+        raise _invalid("A contact needs at least a name, email or phone.")
+    if _apply(contact, columns):
+        await session.commit()
+        await session.refresh(contact)
+    return ContactRead.model_validate(contact)
+
+
+@router.delete("/{org_id}/contacts/{contact_id}", status_code=204, response_class=Response)
+async def delete_contact(
+    org_id: uuid.UUID, contact_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
+) -> Response:
+    org = await _get_organization(session, org_id, workspace.id)
+    contact = await _get_contact(session, org, contact_id)
+    await session.delete(contact)
+    await session.commit()
+    return Response(status_code=204)

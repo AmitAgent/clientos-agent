@@ -13,6 +13,7 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "pyjwt>=2.15.1",
     "arq>=0.28.0",
+    "phonenumbers>=9.0.45",
 ]
 
 [dependency-groups]

@@ -4,9 +4,9 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Statuses:** `Pending`, `In Progress`, `Blocked`, `Partial`, `Done`, `Deferred`. Update the Status column only after the subphase completion criteria are all met. Splitting a subphase adds rows `<ID>.1`, `<ID>.2` and keeps the original row as the parent.
 
-**Progress:** 12 of 136 subphases done (104 MVP, 32 post-MVP).
+**Progress:** 13 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 2B
+**Next subphase:** 2C
 
 ## Master checklist
 
@@ -24,7 +24,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 1J | 1 Foundation | Background job runner | Reliable asynchronous jobs with visible status, used by research, imports, sends and agents. | 1B, 1D, 1I | Medium | Done |
 | 1K | 1 Foundation | Test, lint and CI baseline | One command and one CI workflow that gate every later subphase. | 1D, 1E | Small | Done    |
 | 2A | 2 Organization Management | Organization data models | Canonical organization and contact tables. | 1I | Small | Done    |
-| 2B | 2 Organization Management | Organization and contact API | Workspace-scoped CRUD for organizations and contacts. | 2A | Medium | Pending |
+| 2B | 2 Organization Management | Organization and contact API | Workspace-scoped CRUD for organizations and contacts. | 2A | Medium | Done    |
 | 2C | 2 Organization Management | Organizations list UI | Searchable, filterable organization table. | 1H, 2B | Medium | Pending |
 | 2D | 2 Organization Management | Organization forms and profile shell | Create and edit organizations, and an organization profile page with tab placeholders. | 2C | Medium | Pending |
 | 2E | 2 Organization Management | CSV import | Bulk-load organizations from a CSV with preview and error report. | 2B, 1J | Medium | Pending |
@@ -188,3 +188,4 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2026-12-10 | 1K | Added `make check` as the single gate: repo hygiene, ruff lint and format check, mypy (lenient, config in backend/pyproject.toml), backend tests, then frontend Prettier check, ESLint, typecheck and build. Added Prettier and eslint-config-prettier to the frontend and formatted the 1E/1F files once (formatting only). Fixed 10 mypy errors in scripts/job_demo.py and scripts/run_worker.py (a None guard and one targeted ignore). Added .github/workflows/ci.yml (repo, backend and frontend jobs; backend runs against Postgres 16 and Redis 7 service containers and runs migrations up, down, up before pytest) and .pre-commit-config.yaml (basic hygiene hooks plus local ruff and Prettier hooks; Alembic and frontend/public are excluded). Verified in a Linux sandbox with real Postgres: `make check` exits 0 (55 backend tests pass), actionlint accepts the workflow, `pre-commit run --all-files` passes and fixes a deliberately bad file. Status Partial: CI has not run on GitHub yet. To finish, push, confirm the Actions run is green, then push a deliberately failing test on a throwaway branch and confirm CI turns red. |
 | 2026-12-10 | 1H | Added login page, Next route handlers (login, logout, session-expired) that set an httpOnly session cookie, middleware route protection, server-side session validation in the dashboard layout, and a user menu with sign out. Verified on the owner's Mac: redirect to /login when signed out, login lands on the dashboard, cookie is HttpOnly, localStorage empty, dashboard blocked after logout. Marked Done. |
 | 2026-12-10 | 2A | Added organizations and organization_contacts models (workspace-scoped), partial unique index on (workspace_id, normalized_domain), an Alembic migration, and model tests for duplicate domains, cross-workspace domains, cascade delete, defaults and scoped selects. Verified on the owner's Mac: migration up/down/up, tests green. Marked Done. |
+| 2026-12-10 | 2B | Added the organization and contact API (CRUD, filtered and paginated list, archive/unarchive, contact sub-routes), services/normalization.py (name, website/domain, E.164 phone, email), DEFAULT_PHONE_REGION setting, organization.created and organization.updated events, and the phonenumbers dependency. Verified on the owner's Mac: API and normalization tests green, OpenAPI lists all routes. Marked Done. |

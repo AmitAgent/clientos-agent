@@ -86,3 +86,14 @@ carry normalized fields (`normalized_name`, `normalized_domain`, `phone_e164`) t
 fill in; a partial unique index on `(workspace_id, normalized_domain) WHERE normalized_domain IS NOT NULL`
 prevents duplicate domains inside one workspace while allowing the same domain in another workspace.
 Contacts are deleted with their organization (`ON DELETE CASCADE`). `archived_at` is a soft-archive marker.
+
+## Organization API (2B)
+
+`/organizations` is workspace-scoped CRUD (list with `q`, `state`, `industry`, `source`, sort and
+offset pagination; archive/unarchive; delete cascades to contacts) with contacts under
+`/organizations/{id}/contacts`. All lookups go through `get_scoped`, so another workspace's id is a 404.
+`services/normalization.py` derives `normalized_name`, `normalized_domain` (scheme and `www.` removed),
+E.164 phone numbers (`phonenumbers`, default region from `DEFAULT_PHONE_REGION`) and lowercase emails;
+invalid values return 422. A duplicate domain in one workspace returns 409 `duplicate_domain` (the unique
+index is the guard; duplicate detection proper is 2F). `organization.created` and `organization.updated`
+are published on the in-process dispatcher after the commit; `updated` carries the changed column names.

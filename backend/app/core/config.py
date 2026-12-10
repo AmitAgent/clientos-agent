@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     job_max_tries: int = 3
     job_retry_delay_seconds: int = 2
 
+    # Organizations (2B)
+    default_phone_region: str = "IN"
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str
