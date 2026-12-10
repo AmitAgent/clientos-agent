@@ -58,7 +58,12 @@ and the [Service Specific Terms](https://cloud.google.com/maps-platform/terms/ma
 - **Attribution**: Places data shown without a Google map must carry Google attribution. Every result has
   `attribution = "Data from Google Maps"`; the review UI (2J) must display it.
 
-Consequences for 2J (saving discovered organizations), to be decided there:
+**Current behaviour (2J):** a discovery run saves each new result as an ordinary organization record: name,
+address, city, state, country, website, phone, with the place ID in `source_ref` and the attribution in
+`notes`. That is a product decision the owner still has to confirm against the terms; the options below remain
+open. The single place to change it is `organization_columns` in `backend/app/services/discovery.py`.
+
+Options that were considered:
 
 - Store the `place_id` permanently. Treat other fields from Google as display data: show them fresh for review
   using `GooglePlacesProvider.get_place(place_id)` rather than keeping a long-lived copy.

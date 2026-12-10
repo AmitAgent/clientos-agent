@@ -195,6 +195,27 @@ class DuplicateIndex:
         ]
         return cls(snapshots, config or DuplicateConfig())
 
+    def add(self, org: Organization) -> None:
+        """Include an organization created after the index was loaded, e.g. earlier in a batch."""
+        snap = OrgSnapshot(
+            id=org.id,
+            name=org.name,
+            comparable=comparable_name(org.normalized_name),
+            city_key=city_key(org.city),
+            city=org.city,
+            domain=org.normalized_domain,
+            phone=org.phone_e164,
+        )
+        self._all.append(snap)
+        for domain in snap.domains:
+            self._by_domain.setdefault(domain, []).append(snap)
+        if snap.phone:
+            self._by_phone.setdefault(snap.phone, []).append(snap)
+        if snap.city_key:
+            self._by_city.setdefault(snap.city_key, []).append(snap)
+        else:
+            self._no_city.append(snap)
+
     def _candidates(self, probe: Probe, probe_city: str | None) -> list[OrgSnapshot]:
         if probe_city is None:
             return self._all

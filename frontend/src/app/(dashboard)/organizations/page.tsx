@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 
+import { DiscoverButton } from "@/features/organizations/DiscoveryPanel";
 import { ImportButton } from "@/features/organizations/ImportDialog";
 import { OrganizationsTable } from "@/features/organizations/OrganizationsTable";
 
@@ -17,6 +18,7 @@ export default function Page() {
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
+          <DiscoverButton />
           <ImportButton />
           <Link
             href="/organizations/new"

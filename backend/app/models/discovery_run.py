@@ -13,6 +13,12 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Model, TenantScopedMixin
 
 
+class StopReason(StrEnum):
+    QUANTITY_REACHED = "quantity_reached"
+    NO_MORE_RESULTS = "no_more_results"
+    COST_CAP = "cost_cap"
+
+
 class DiscoveryRunStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -39,6 +45,15 @@ class DiscoveryRun(TenantScopedMixin, Model):
     calls_made: Mapped[int] = mapped_column(default=0)
     estimated_cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 4), default=Decimal("0"))
     truncated: Mapped[bool] = mapped_column(default=False)
+    # Outcome counts (2J): results_count is what the provider found; each one is created,
+    # skipped as a duplicate, or invalid.
+    created_count: Mapped[int] = mapped_column(default=0)
+    duplicate_count: Mapped[int] = mapped_column(default=0)
+    invalid_count: Mapped[int] = mapped_column(default=0)
+    # Why the run stopped: quantity_reached, no_more_results or cost_cap.
+    stop_reason: Mapped[str | None] = mapped_column(String(30), default=None)
+    # One entry per result: name, source_ref, status, organization_id, duplicate_of, reason.
+    results: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     error: Mapped[str | None] = mapped_column(Text, default=None)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

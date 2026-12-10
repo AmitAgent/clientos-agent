@@ -107,7 +107,7 @@ export function toError(status: number, data: unknown): ApiRequestError {
   return new ApiRequestError(status, code, message, fieldErrors);
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   init: { method?: string; body?: unknown } = {},
 ): Promise<T> {

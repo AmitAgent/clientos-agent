@@ -4,9 +4,9 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Statuses:** `Pending`, `In Progress`, `Blocked`, `Partial`, `Done`, `Deferred`. Update the Status column only after the subphase completion criteria are all met. Splitting a subphase adds rows `<ID>.1`, `<ID>.2` and keeps the original row as the parent.
 
-**Progress:** 19 of 136 subphases done (104 MVP, 32 post-MVP).
+**Progress:** 20 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 2I
+**Next subphase:** 3A (2I needs its manual Google run)
 
 ## Master checklist
 
@@ -32,7 +32,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2G | 2 Organization Management | Duplicate merge workflow | Safe, auditable merge of two organizations. | 2F, 2D | Medium | Done |
 | 2H | 2 Organization Management | Discovery provider interface | A provider-agnostic discovery contract with a fake provider for tests. | 2B, 1J | Small | Done |
 | 2I | 2 Organization Management | Google Places discovery adapter | First real discovery source with strict cost control. | 2H | Medium | Partial |
-| 2J | 2 Organization Management | Discovery job and UI | Run discovery from the dashboard and review what was found. | 2I, 2F, 2C | Medium | Pending |
+| 2J | 2 Organization Management | Discovery job and UI | Run discovery from the dashboard and review what was found. | 2I, 2F, 2C | Medium | Done |
 | 3A | 3 AI Platform Core | LLM provider abstraction | One interface for model providers with usage tracking. | 1C | Medium | Pending |
 | 3B | 3 AI Platform Core | Structured output layer | Typed, validated LLM outputs with automatic repair. | 3A | Medium | Pending |
 | 3C | 3 AI Platform Core | Prompt registry | Versioned prompts stored as files. | 1C | Small | Pending |
