@@ -1,6 +1,7 @@
 """CSV import (2E). Parsing and row analysis are pure; run_import writes to the database."""
 
 import csv
+import dataclasses
 import io
 import re
 import uuid
@@ -14,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.events import ORGANIZATION_CREATED, dispatcher
 from app.models.organization import Organization
+from app.services.duplicates import DuplicateConfig, DuplicateIndex, Match, Probe
 from app.services.normalization import normalize_name, normalize_phone, normalize_website
 
 MAX_ROWS = 5000
@@ -99,6 +101,7 @@ class RowResult:
     message: str | None = None
     columns: dict[str, Any] | None = None
     key: tuple[str, str] | None = None
+    duplicates: list[Match] = dataclasses.field(default_factory=list)
 
 
 def normalize_header(header: str) -> str:
@@ -225,8 +228,12 @@ async def analyze(
     workspace_id: uuid.UUID,
     rows: list[tuple[int, dict[str, str]]],
     region: str,
+    duplicate_config: DuplicateConfig | None = None,
 ) -> list[RowResult]:
-    """Validate every row, then mark rows that already exist in the workspace or the file."""
+    """Validate every row, mark rows that already exist, and attach possible duplicates.
+
+    Possible duplicates (2F) are warnings only: the row stays valid and is never skipped.
+    """
     results = [validate_row(number, data, region) for number, data in rows]
     candidates = [r for r in results if r.status == "valid" and r.key is not None]
     domains = {r.key[1] for r in candidates if r.key and r.key[0] == "domain"}
@@ -265,6 +272,13 @@ async def analyze(
             r.status, r.message = "exists", f"Same as row {seen[key]} in this file."
         else:
             seen[key] = r.row
+
+    fresh = [r for r in candidates if r.status == "valid" and r.columns is not None]
+    if fresh:
+        index = await DuplicateIndex.load(session, workspace_id, duplicate_config)
+        for r in fresh:
+            assert r.columns is not None
+            r.duplicates = index.find(Probe.from_columns(r.columns))
     return results
 
 
@@ -277,9 +291,10 @@ async def run_import(
     rows: list[tuple[int, dict[str, str]]],
     region: str,
     progress: ProgressFn | None = None,
+    duplicate_config: DuplicateConfig | None = None,
 ) -> dict[str, Any]:
     """Insert every valid, new row. Safe to re-run: the second run inserts nothing."""
-    results = await analyze(session, workspace_id, rows, region)
+    results = await analyze(session, workspace_id, rows, region, duplicate_config)
     created_ids: list[str] = []
     total = len(results)
 
@@ -311,6 +326,17 @@ async def run_import(
         "imported": sum(r.status == "imported" for r in results),
         "existing": sum(r.status == "exists" for r in results),
         "invalid": sum(r.status == "invalid" for r in results),
+        "possible_duplicates": sum(bool(r.duplicates) for r in results if r.status == "imported"),
+        "warnings": [
+            {
+                "row": r.row,
+                "message": "Possible duplicate of "
+                + "; ".join(f"{m.organization_name} ({m.score}%)" for m in r.duplicates)
+                + ".",
+            }
+            for r in results
+            if r.status == "imported" and r.duplicates
+        ],
         "errors": [
             {"row": r.row, "status": r.status, "message": r.message, "data": r.data}
             for r in results

@@ -4,12 +4,15 @@ import uuid
 
 from pydantic import BaseModel
 
+from app.schemas.duplicates import ImportDuplicateRead
+
 
 class ImportRowResult(BaseModel):
     row: int
     status: str
     message: str | None
     data: dict[str, str]
+    possible_duplicates: list[ImportDuplicateRead] = []
 
 
 class ImportPreview(BaseModel):
@@ -19,6 +22,7 @@ class ImportPreview(BaseModel):
     valid: int
     exists: int
     invalid: int
+    possible_duplicates: int = 0
     rows: list[ImportRowResult]
     truncated: bool
 

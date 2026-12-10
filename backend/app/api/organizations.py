@@ -1,5 +1,6 @@
 """Organization and contact API (2B). Every query is scoped to the caller's workspace."""
 
+import logging
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
@@ -15,6 +16,13 @@ from app.core.events import ORGANIZATION_CREATED, ORGANIZATION_UPDATED, dispatch
 from app.db.session import get_session
 from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
+from app.schemas.duplicates import (
+    DuplicateCandidateRead,
+    DuplicateCheckRequest,
+    DuplicateReasonRead,
+    DuplicateResult,
+    OrganizationCreated,
+)
 from app.schemas.organization import (
     ContactCreate,
     ContactRead,
@@ -24,6 +32,7 @@ from app.schemas.organization import (
     OrganizationRead,
     OrganizationUpdate,
 )
+from app.services.duplicates import DuplicateConfig, Match, Probe, find_duplicates
 from app.services.normalization import (
     normalize_email,
     normalize_name,
@@ -31,6 +40,8 @@ from app.services.normalization import (
     normalize_website,
 )
 from app.services.tenancy import get_scoped, scoped_select
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
 
@@ -50,6 +61,13 @@ def get_phone_region(request: Request) -> str:
 
 
 PhoneRegion = Annotated[str, Depends(get_phone_region)]
+
+
+def get_duplicate_config(request: Request) -> DuplicateConfig:
+    return DuplicateConfig.from_settings(request.app.state.settings)
+
+
+DuplicateSettings = Annotated[DuplicateConfig, Depends(get_duplicate_config)]
 
 
 def _invalid(message: str) -> AppError:
@@ -135,6 +153,38 @@ async def _get_contact(
     return contact
 
 
+async def _candidates(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    probe: Probe,
+    config: DuplicateConfig,
+) -> list[DuplicateCandidateRead]:
+    matches = await find_duplicates(session, workspace_id, probe, config)
+    return await _to_candidates(session, workspace_id, matches)
+
+
+async def _to_candidates(
+    session: AsyncSession, workspace_id: uuid.UUID, matches: list[Match]
+) -> list[DuplicateCandidateRead]:
+    if not matches:
+        return []
+    rows = await session.scalars(
+        scoped_select(Organization, workspace_id).where(
+            Organization.id.in_([m.organization_id for m in matches])
+        )
+    )
+    by_id = {org.id: org for org in rows}
+    return [
+        DuplicateCandidateRead(
+            organization=OrganizationRead.model_validate(by_id[m.organization_id]),
+            score=m.score,
+            reasons=[DuplicateReasonRead(code=r.code, message=r.message) for r in m.reasons],
+        )
+        for m in matches
+        if m.organization_id in by_id
+    ]
+
+
 async def _publish_updated(org: Organization, changed: list[str]) -> None:
     await dispatcher.publish(
         ORGANIZATION_UPDATED,
@@ -146,10 +196,14 @@ async def _publish_updated(org: Organization, changed: list[str]) -> None:
     )
 
 
-@router.post("", response_model=OrganizationRead, status_code=201)
+@router.post("", response_model=OrganizationCreated, status_code=201)
 async def create_organization(
-    body: OrganizationCreate, workspace: CurrentWorkspace, session: Session, region: PhoneRegion
-) -> OrganizationRead:
+    body: OrganizationCreate,
+    workspace: CurrentWorkspace,
+    session: Session,
+    region: PhoneRegion,
+    duplicate_config: DuplicateSettings,
+) -> OrganizationCreated:
     columns = _organization_columns(body.model_dump(), region)
     org = Organization(workspace_id=workspace.id, **columns)
     session.add(org)
@@ -159,7 +213,40 @@ async def create_organization(
         ORGANIZATION_CREATED,
         {"organization_id": str(org.id), "workspace_id": str(workspace.id)},
     )
-    return OrganizationRead.model_validate(org)
+    duplicates: list[DuplicateCandidateRead] = []
+    try:
+        duplicates = await _candidates(
+            session, workspace.id, Probe.from_organization(org), duplicate_config
+        )
+    except Exception:  # the organization is saved; a warning must never turn that into an error
+        logger.exception("duplicate check failed for organization %s", org.id)
+    return OrganizationCreated(
+        **OrganizationRead.model_validate(org).model_dump(), duplicates=duplicates
+    )
+
+
+@router.post("/check-duplicates", response_model=DuplicateResult)
+async def check_duplicates(
+    body: DuplicateCheckRequest,
+    workspace: CurrentWorkspace,
+    session: Session,
+    region: PhoneRegion,
+    duplicate_config: DuplicateSettings,
+) -> DuplicateResult:
+    """Check data that is not saved yet, for example while the create form is being filled in."""
+    columns = _organization_columns(
+        {"name": body.name, "website": body.website, "phone": body.phone}, region
+    )
+    probe = Probe(
+        normalized_name=columns["normalized_name"],
+        city=body.city,
+        domain=columns.get("normalized_domain"),
+        phone_e164=columns.get("phone_e164"),
+        exclude_id=body.exclude_id,
+    )
+    return DuplicateResult(
+        duplicates=await _candidates(session, workspace.id, probe, duplicate_config)
+    )
 
 
 @router.get("", response_model=OrganizationPage)
@@ -223,6 +310,21 @@ async def read_organization(
     org_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
 ) -> OrganizationRead:
     return OrganizationRead.model_validate(await _get_organization(session, org_id, workspace.id))
+
+
+@router.get("/{org_id}/duplicates", response_model=DuplicateResult)
+async def read_duplicates(
+    org_id: uuid.UUID,
+    workspace: CurrentWorkspace,
+    session: Session,
+    duplicate_config: DuplicateSettings,
+) -> DuplicateResult:
+    org = await _get_organization(session, org_id, workspace.id)
+    return DuplicateResult(
+        duplicates=await _candidates(
+            session, workspace.id, Probe.from_organization(org), duplicate_config
+        )
+    )
 
 
 @router.patch("/{org_id}", response_model=OrganizationRead)
