@@ -78,3 +78,11 @@ call FastAPI through `lib/api.ts` and store the JWT in an httpOnly, SameSite=Lax
 `middleware.ts` redirects requests without the cookie to `/login`; the dashboard layout validates
 the session against `GET /auth/me` on each full page load and clears invalid cookies via
 `/api/auth/session-expired`. Logout clears the cookie. No token is stored in localStorage.
+
+## Organization data model (2A)
+
+`organizations` and `organization_contacts` are workspace-scoped (`TenantScopedMixin`). Organizations
+carry normalized fields (`normalized_name`, `normalized_domain`, `phone_e164`) that later subphases
+fill in; a partial unique index on `(workspace_id, normalized_domain) WHERE normalized_domain IS NOT NULL`
+prevents duplicate domains inside one workspace while allowing the same domain in another workspace.
+Contacts are deleted with their organization (`ON DELETE CASCADE`). `archived_at` is a soft-archive marker.

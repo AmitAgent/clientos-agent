@@ -4,9 +4,9 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Statuses:** `Pending`, `In Progress`, `Blocked`, `Partial`, `Done`, `Deferred`. Update the Status column only after the subphase completion criteria are all met. Splitting a subphase adds rows `<ID>.1`, `<ID>.2` and keeps the original row as the parent.
 
-**Progress:** 11 of 136 subphases done (104 MVP, 32 post-MVP).
+**Progress:** 12 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 2A
+**Next subphase:** 2B
 
 ## Master checklist
 
@@ -23,7 +23,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 1I | 1 Foundation | Workspace tenancy foundation | Every business table is workspace-scoped from day one so multi-tenant isolation is not a retrofit. | 1G | Medium | Done |
 | 1J | 1 Foundation | Background job runner | Reliable asynchronous jobs with visible status, used by research, imports, sends and agents. | 1B, 1D, 1I | Medium | Done |
 | 1K | 1 Foundation | Test, lint and CI baseline | One command and one CI workflow that gate every later subphase. | 1D, 1E | Small | Done    |
-| 2A | 2 Organization Management | Organization data models | Canonical organization and contact tables. | 1I | Small | Pending |
+| 2A | 2 Organization Management | Organization data models | Canonical organization and contact tables. | 1I | Small | Done    |
 | 2B | 2 Organization Management | Organization and contact API | Workspace-scoped CRUD for organizations and contacts. | 2A | Medium | Pending |
 | 2C | 2 Organization Management | Organizations list UI | Searchable, filterable organization table. | 1H, 2B | Medium | Pending |
 | 2D | 2 Organization Management | Organization forms and profile shell | Create and edit organizations, and an organization profile page with tab placeholders. | 2C | Medium | Pending |
@@ -187,3 +187,4 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2026-12-10 | 1F | CORS was already configured from 1C (`CORS_ORIGINS`), so added backend/tests/test_cors.py (allowed origin, unknown origin gets no header, preflight, comma-separated list). Added frontend/src/lib/api.ts (single typed client: base URL from NEXT_PUBLIC_API_URL, timeout, `ApiError` parsed from the `{error:{code,message}}` envelope, network failures as status 0), BackendStatusBadge (polls /health every 15s, shows checking, online or offline) on the Overview page, frontend/.env.example (and a `.gitignore` exception so it can be committed). Verified in a Linux sandbox: CORS and health tests pass, ruff clean, frontend lint, typecheck and build pass, and a live uvicorn returned the CORS header for http://localhost:3000, none for another origin, and the error envelope for an unknown route. Status Partial: the green and red badge states still need a look in the owner's browser (see docs/DEV_SETUP.md). |
 | 2026-12-10 | 1K | Added `make check` as the single gate: repo hygiene, ruff lint and format check, mypy (lenient, config in backend/pyproject.toml), backend tests, then frontend Prettier check, ESLint, typecheck and build. Added Prettier and eslint-config-prettier to the frontend and formatted the 1E/1F files once (formatting only). Fixed 10 mypy errors in scripts/job_demo.py and scripts/run_worker.py (a None guard and one targeted ignore). Added .github/workflows/ci.yml (repo, backend and frontend jobs; backend runs against Postgres 16 and Redis 7 service containers and runs migrations up, down, up before pytest) and .pre-commit-config.yaml (basic hygiene hooks plus local ruff and Prettier hooks; Alembic and frontend/public are excluded). Verified in a Linux sandbox with real Postgres: `make check` exits 0 (55 backend tests pass), actionlint accepts the workflow, `pre-commit run --all-files` passes and fixes a deliberately bad file. Status Partial: CI has not run on GitHub yet. To finish, push, confirm the Actions run is green, then push a deliberately failing test on a throwaway branch and confirm CI turns red. |
 | 2026-12-10 | 1H | Added login page, Next route handlers (login, logout, session-expired) that set an httpOnly session cookie, middleware route protection, server-side session validation in the dashboard layout, and a user menu with sign out. Verified on the owner's Mac: redirect to /login when signed out, login lands on the dashboard, cookie is HttpOnly, localStorage empty, dashboard blocked after logout. Marked Done. |
+| 2026-12-10 | 2A | Added organizations and organization_contacts models (workspace-scoped), partial unique index on (workspace_id, normalized_domain), an Alembic migration, and model tests for duplicate domains, cross-workspace domains, cascade delete, defaults and scoped selects. Verified on the owner's Mac: migration up/down/up, tests green. Marked Done. |
