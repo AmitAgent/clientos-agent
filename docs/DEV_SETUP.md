@@ -120,3 +120,15 @@ make frontend-check     # lint, typecheck, production build
 ```
 
 Manual check: open every sidebar link, then narrow the window below 768px. The sidebar should collapse into a menu button that opens a drawer, which closes on navigation, Escape or the backdrop.
+
+## Frontend to backend connection (1F)
+
+```bash
+cp frontend/.env.example frontend/.env.local   # NEXT_PUBLIC_API_URL, default http://127.0.0.1:8000
+make backend-dev                               # terminal 1 (needs make infra-up for the database routes)
+make frontend-dev                              # terminal 2
+```
+
+Open http://localhost:3000. The Overview page shows a badge: green "Backend online" with the backend running. Stop the backend and within about 15 seconds the badge turns red "Backend offline". The browser console should show no CORS errors. If you serve the frontend from another origin, add it to `CORS_ORIGINS` in `backend/.env`.
+
+All frontend requests go through `frontend/src/lib/api.ts`; do not call `fetch` against the backend anywhere else.
