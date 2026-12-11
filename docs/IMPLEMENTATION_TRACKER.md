@@ -6,7 +6,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Progress:** 26 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 4B (2I and 3A need their manual real-provider runs)
+**Next subphase:** 4C (2I, 3A and 4B need their manual real-provider runs)
 
 ## Master checklist
 
@@ -40,7 +40,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 3E | 3 AI Platform Core | Evidence and claim model | Make "fact versus assumption" a first-class data concept. | 3D, 2A | Medium | Done |
 | 3F | 3 AI Platform Core | Agent test harness | Repeatable tests and evaluations for LLM behavior. | 3B | Medium | Done |
 | 4A | 4 Organization Intelligence | Web fetch tool | Safe page fetching with extraction and caching. | 1D | Medium | Done |
-| 4B | 4 Organization Intelligence | Search tool | Find an organization's own pages through a search API. | 1C, 2A | Small | Pending |
+| 4B | 4 Organization Intelligence | Search tool | Find an organization's own pages through a search API. | 1C, 2A | Small | Partial |
 | 4C | 4 Organization Intelligence | Page claim extraction | Turn one page into sourced claims. | 3B, 3C, 3E, 4A | Medium | Pending |
 | 4D | 4 Organization Intelligence | Research pipeline | Bounded multi-page research run for one organization. | 4C, 4B, 1J | Medium | Pending |
 | 4E | 4 Organization Intelligence | Industry classification and context summary | Classify the organization and write a short context summary that separates known from assumed. | 4D, 3E | Medium | Pending |
@@ -192,3 +192,4 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2026-12-10 | 2C | Added the organizations list page: TanStack Query provider, /api/organizations route handler that forwards the session cookie as a bearer token, features/organizations api and OrganizationsTable (debounced search, state/industry/source filters, sort, pagination, loading, empty and error states), filters synced to URL. Verified on the owner's Mac against the real API with seeded data. Marked Done. |
 | 2026-12-10 | 2D | Added organization create and edit forms (react-hook-form + zod, server errors shown on fields), the organization profile page with Overview, Contacts and stub tabs, contacts add/edit/delete, archive and unarchive, and a generic cookie-forwarding proxy for the organizations API. Verified on the owner's Mac against the real API. Marked Done. |
 | 2026-12-10 | 2E | CSV import: template download, file upload with column mapping, preview, commit as a background job, error CSV, row cap. Verified on the owner's Mac: make check green (114 tests). Marked Done. |
+| 2026-12-11 | 4B | Added integrations/search (SearchProvider contract and registry, SearchRun call and cost counter with SEARCH_MAX_CALLS_PER_RUN cap, deterministic fake provider, Tavily adapter chosen for its free tier of 1,000 credits a month with key in TAVILY_API_KEY only), services/org_search.find_org_pages (queries from name and city, own domain first when known, canonical de-duplication, own_site/directory/other labels, inferred domain reported but never saved, early stop), `make search`, docs/SEARCH_SETUP.md and an ARCHITECTURE section. Verified in a Linux sandbox: 36 new tests with a mocked Tavily transport, full backend suite (409 passed), ruff and mypy pass. Status Partial: the manual run against a known school with a real Tavily key (docs/SEARCH_SETUP.md section 4) is still to do. |

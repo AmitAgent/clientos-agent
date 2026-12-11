@@ -456,3 +456,29 @@ raises `FetchError` with a stable `code`: `invalid_url`, `blocked_scheme`, `bloc
 - `make fetch u=<url>` fetches one page with the real settings and prints what was extracted.
 - Tests run against a local HTTP fixture server (`tests/db/test_web_fetch.py`) and a mocked transport for the
   redirect-to-metadata case; the SSRF rules are unit-tested in `tests/test_web_safety.py`.
+
+## Search tool (4B)
+
+`app/integrations/search/` finds pages through a web search API behind the `SearchProvider` contract (AD-11):
+`await provider.search(SearchQuery(text, max_results, include_domains))` returns a `SearchResponse` with ranked
+`SearchHit`s (`url`, `title`, `snippet`, `rank`, `score`), `calls_made` and `estimated_cost_usd`, or raises
+`SearchError` with an owner-safe message. Providers register by name; `SEARCH_PROVIDER` picks one.
+
+- **Providers**: `fake` (default; deterministic `.example` URLs, or scripted responses in tests, no network, no cost)
+  and `tavily` (basic search, key only from `TAVILY_API_KEY` sent as a bearer header, retries 429 and 5xx with
+  backoff, readable messages for 401 and the 432/433 plan limits). Setup, costs and the manual check are in
+  `docs/SEARCH_SETUP.md`.
+- **Call counting**: `SearchRun` wraps a provider for one run, adds up `calls_made` (retries and failed requests
+  included) and estimated cost, keeps the queries sent, and raises `SearchCapReached` before a query once
+  `SEARCH_MAX_CALLS_PER_RUN` is used.
+- **`services/org_search.find_org_pages(org, provider)`** builds queries from the organization's name and city
+  (state or country when there is no city): with a known website, its own domain first (`include_domains`), then
+  `"Name" City`; without one, `"Name" City` then `"Name" City official website`. Results are de-duplicated by a
+  canonical URL (no `www.`, fragment, tracking parameters or trailing slash) and labelled `own_site` (the known
+  domain, or one *inferred* from a result whose domain matches the name's distinctive words or initials),
+  `directory` (a fixed list of directory, social, map, job and registry sites) or `other`, own pages first. The
+  inferred domain is only reported, never saved: the owner confirms it. It stops early once enough own pages are
+  found; one failed query does not end the run unless every query failed. It neither fetches pages (4A) nor writes
+  to the database; the research pipeline (4D) records which run used which URLs.
+- `make search q="Name" c=City [w=site] [p=tavily]` runs it with the real settings and prints the candidates.
+- Tests: `tests/test_search.py` (fake, `SearchRun`, Tavily through a mocked transport, ranking and inference).

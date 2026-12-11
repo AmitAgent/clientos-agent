@@ -89,6 +89,17 @@ class Settings(BaseSettings):
     # Tests only: lets the fetcher reach the local fixture server. Refused in production.
     web_fetch_allow_private_networks: bool = False
 
+    # Search (4B): name of a registered provider. "fake" needs no key and costs nothing.
+    search_provider: str = "fake"
+    # Most search requests one run may send (retries included), and results asked per query.
+    search_max_calls_per_run: int = Field(default=4, ge=1, le=20)
+    search_max_results: int = Field(default=10, ge=1, le=20)
+    search_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
+    # Tavily (4B). The key comes from the environment only. Cost is the pay-as-you-go price of one
+    # basic search; the free tier's monthly credits make the real cost 0 until they run out.
+    tavily_api_key: SecretStr | None = None
+    tavily_cost_per_call_usd: float = Field(default=0.008, ge=0)
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str
