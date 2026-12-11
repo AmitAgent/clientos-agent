@@ -23,6 +23,7 @@ ORGANIZATION_UPDATED = "organization.updated"
 ORGANIZATION_MERGED = "organization.merged"
 ORGANIZATION_MERGE_REVERTED = "organization.merge_reverted"
 RESEARCH_COMPLETED = "research.completed"
+PROPOSAL_APPROVED = "proposal.approved"
 MESSAGE_RECEIVED = "message.received"
 
 

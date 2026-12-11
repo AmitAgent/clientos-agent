@@ -9,6 +9,7 @@ from arq.connections import RedisSettings
 from app.core.config import get_settings
 from app.db.session import get_engine, get_sessionmaker
 from app.jobs.runner import process_job
+from app.services.leads import register_lead_hooks
 
 
 async def run_job(ctx: dict[str, Any], job_id: str) -> str:
@@ -20,6 +21,11 @@ async def run_job(ctx: dict[str, Any], job_id: str) -> str:
     return outcome
 
 
+async def on_startup(ctx: dict[str, Any]) -> None:
+    # Research finishes in the worker; its event moves leads (7B).
+    register_lead_hooks()
+
+
 async def on_shutdown(ctx: dict[str, Any]) -> None:
     await get_engine().dispose()
 
@@ -27,6 +33,7 @@ async def on_shutdown(ctx: dict[str, Any]) -> None:
 class WorkerSettings:
     functions = [run_job]
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
+    on_startup = on_startup
     on_shutdown = on_shutdown
     max_tries = 10  # the per-job limit in the jobs table is what actually decides
     job_timeout = 600

@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { BuilderPanel } from "@/features/builder/BuilderPanel";
+import { LeadTab } from "@/features/leads/LeadTab";
 import { ContactsTab } from "@/features/organizations/ContactsTab";
 import { DuplicatesPanel, MergedBanner, MergeHistory } from "@/features/organizations/MergePanel";
 import { OrganizationForm } from "@/features/organizations/OrganizationForm";
@@ -29,7 +30,7 @@ const TABS = [
     label: "Communications",
     stub: "Message history arrives in a later outreach subphase.",
   },
-  { id: "lead", label: "Lead", stub: "Lead stage and timeline arrive in subphase 7C." },
+  { id: "lead", label: "Lead" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -197,6 +198,7 @@ export function OrganizationProfile({ id }: { id: string }) {
         {tab === "contacts" && <ContactsTab orgId={id} archived={archived || merged} />}
         {tab === "research" && <ResearchTab orgId={id} readOnly={merged} />}
         {tab === "solutions" && <BuilderPanel orgId={id} readOnly={merged} />}
+        {tab === "lead" && <LeadTab orgId={id} readOnly={merged} />}
         {"stub" in current && (
           <div className="rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground">
             {current.stub}

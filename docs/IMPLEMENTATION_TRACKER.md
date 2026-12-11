@@ -4,9 +4,9 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Statuses:** `Pending`, `In Progress`, `Blocked`, `Partial`, `Done`, `Deferred`. Update the Status column only after the subphase completion criteria are all met. Splitting a subphase adds rows `<ID>.1`, `<ID>.2` and keeps the original row as the parent.
 
-**Progress:** 38 of 136 subphases done (104 MVP, 32 post-MVP).
+**Progress:** 40 of 136 subphases done (104 MVP, 32 post-MVP).
 
-**Next subphase:** 7A (2I, 3A, 4B, 4C, 4E, 6B, 6D, 6E, 6G, 6H, 6K and 6P need their manual real-provider runs; 4G, 5D, 6N and 6O need a browser check; 5E needs the owner's company knowledge)
+**Next subphase:** 8A (2I, 3A, 4B, 4C, 4E, 6B, 6D, 6E, 6G, 6H, 6K and 6P need their manual real-provider runs; 4G, 5D, 6N, 6O and 7C need a browser check; 5E needs the owner's company knowledge)
 
 ## Master checklist
 
@@ -67,9 +67,9 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 6N | 6 AI Software Solution Builder | Builder UI | Guide the owner through the builder. | 6M, 4G | Medium | Partial |
 | 6O | 6 AI Software Solution Builder | Proposal UI and approval | Review, edit and approve proposals. | 6N, 6L | Medium | Partial |
 | 6P | 6 AI Software Solution Builder | Builder evaluation suite | Measure builder quality before relying on it. | 6K, 3F | Medium | Partial |
-| 7A | 7 Basic Leads and CRM | Lead models and stage rules | Lead records with enforced stage transitions. | 2A | Small | Pending |
-| 7B | 7 Basic Leads and CRM | Lead API and automatic stage hooks | Manage leads and move them automatically where it is safe. | 7A, 2B, 4D | Medium | Pending |
-| 7C | 7 Basic Leads and CRM | Pipeline UI | Kanban and table views of the pipeline. | 7B, 2D | Medium | Pending |
+| 7A | 7 Basic Leads and CRM | Lead models and stage rules | Lead records with enforced stage transitions. | 2A | Small | Done |
+| 7B | 7 Basic Leads and CRM | Lead API and automatic stage hooks | Manage leads and move them automatically where it is safe. | 7A, 2B, 4D | Medium | Done |
+| 7C | 7 Basic Leads and CRM | Pipeline UI | Kanban and table views of the pipeline. | 7B, 2D | Medium | Partial |
 | 8A | 8 Outreach Foundation | Suppression and consent service | One authority on whether anyone may be contacted. | 2A, 1I | Medium | Pending |
 | 8B | 8 Outreach Foundation | Communication data model | Unified conversation and message records. | 2A, 7A | Medium | Pending |
 | 8C | 8 Outreach Foundation | Campaign model and API | Campaigns with eligibility-checked targets. | 8A, 8B, 2B | Medium | Pending |
@@ -159,7 +159,7 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | M4 | Organization intelligence | 4A, 4B, 4C, 4D, 4E, 4F, 4G | Pending |
 | M5 | Knowledge base and industry packs | 5A, 5B, 5C, 5D, 5E | Pending |
 | M6 | AI Software Solution Builder | 6A, 6B, 6C, 6D, 6E, 6F, 6G, 6H, 6I, 6J, 6K, 6L, 6M, 6N, 6O, 6P | In Progress |
-| M7 | Basic lead CRM | 7A, 7B, 7C | Pending |
+| M7 | Basic lead CRM | 7A, 7B, 7C | In Progress |
 | M8 | Discovery (optional before pilot) | 2H, 2I, 2J | Pending |
 | M9 | Outreach and channels | 8A, 8B, 8C, 8D, 8E, 8F, 8G, 9A, 9B, 9C, 9D, 9E, 9F, 9G, 9H, 10A, 10B, 10C, 10D | Pending |
 | M10 | Conversations and human intervention | 11A, 11B, 11C, 11D, 11E, 11F, 11G, 12A, 12B, 12C, 12D, 12E, 12F, 12G | Pending |
@@ -219,3 +219,6 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2026-12-11 | 6N | Builder UI (features/builder: BuilderPanel, Stepper, stages, BuilderPage; /builder?org=<id> and the organization's Solutions tab): stepper with status, version and stale marks, run and re-run with polling, certainty badges, confirm (with note), reject, reopen, edit and add workflows, accept/reject/order opportunities with rationale, blueprint, current versus proposed steps, impact with confirmed-value entry and owner-only price band. Proxy forwards query strings and PUT. Verified: `make check` green (Prettier, ESLint, typecheck, build). Status Partial: not yet walked through in a browser (needs a real LLM_PROVIDER and `make worker`). |
 | 2026-12-11 | 6O | Proposal UI (features/proposals/ProposalView.tsx): full and one-page views, lint findings highlighted in place, keep-with-reason, draft editing as a new version, approve (disabled while findings are open; API enforces), mark sent, back to draft, archive, PDF and HTML download; status transitions enforced by the API. Verified through API tests and `make check`. Status Partial: browser check pending. |
 | 2026-12-11 | 6P | Builder eval suite (evals/suites/builder_cases.py, docs/EVAL_NOTES.md): chain per sample organization plus a differentiation case; rubric specificity, groundedness, banned claims, differentiation; harness accepts callable canned replies. Fake run 20/20, 20/20, 20/20, 6/6. Status Partial: the real-model run is not done (no LLM_PROVIDER configured); weak areas listed in docs/EVAL_NOTES.md. |
+| 2026-12-11 | 7A | Lead models and stage rules (models/lead.py, services/lead_stages.py, migration 2433544dd529): leads with one active lead per organization (partial unique index), append-only lead_activities, eleven stages with a transition matrix (documented in ARCHITECTURE.md, since the product README that listed them is not in the repo), reasons required for Rejected and Do not contact and to leave Do not contact, merge handler (loser's active lead archived when the winner has one; revert restores). Verified: illegal transition raises, second active lead rejected by the service and the database, migration down and up, `alembic check` clean. Marked Done. |
+| 2026-12-11 | 7B | Lead API and hooks (api/leads.py, services/leads.py, scripts/backfill_leads.py, `make leads-backfill`): list with stage, owner, unassigned and text filters and per-stage counts, create, owner, stage moves, notes, timeline, stage matrix, owners, organization's lead; hooks on organization.created (lead at Discovered), research.completed (to Researched) and the new proposal.approved event (to Solution prepared), registered in the API and the worker, never moving a lead off their path. Timeline entries are stamped by the application clock (database now() is fixed per transaction and broke ordering). Verified: new organization gets a lead, completed research advances it once, timeline lists every change, backfill run twice on the dev database (2 then 0 created), 687 backend tests pass. Marked Done. |
+| 2026-12-11 | 7C | Pipeline UI (features/leads, /leads, organization Lead tab): board and table toggle, search, owner and stage filters with counts, drag a card to move (refused moves show the server message, reason dialog for Rejected and Do not contact), lead drawer and Lead tab with move, owner, note and timeline. Verified: `make check` green (Prettier, ESLint, typecheck, build). Status Partial: not yet checked in a browser (move a card and see the timeline entry, an illegal move's message). |

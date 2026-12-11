@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces worker job-demo discover llm-smoke fetch search eval test-record backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
+.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces leads-backfill worker job-demo discover llm-smoke fetch search eval test-record backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
 
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
@@ -78,6 +78,9 @@ create-user: ## Create the owner account (prompts for email and password)
 
 backfill-workspaces: ## Create a default workspace for users that have none
 	@cd backend && uv run python -m scripts.backfill_workspaces
+
+leads-backfill: ## Give organizations without a lead one (make leads-backfill [w=<workspace-id>])
+	@cd backend && uv run python -m scripts.backfill_leads $(if $(w),--workspace $(w),)
 
 worker: ## Run the background job worker (needs Redis from make infra-up)
 	@cd backend && uv run python -m scripts.run_worker
