@@ -61,6 +61,8 @@ export interface Contact {
   is_publicly_listed: boolean;
   is_decision_maker: boolean;
   email_validity: string;
+  email_validity_reason?: string | null;
+  email_role_account?: boolean;
 }
 
 export type OrganizationPayload = Record<string, string | null>;

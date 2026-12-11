@@ -52,6 +52,11 @@ jobs:
           QDRANT__TELEMETRY_DISABLED: "true"
         ports:
           - 6333:6333
+      mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
       APP_ENV: test
       DATABASE_URL: postgresql+asyncpg://clientos:clientos_ci_password@localhost:5432/clientos

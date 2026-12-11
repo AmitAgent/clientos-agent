@@ -3,6 +3,7 @@ sending channels.
 
 ``GET /organizations/{id}/communications`` merges all channels in time order (newest first).
 ``/channels`` lists, adds and pauses sending channels; a paused channel sends nothing (8G).
+``/communications/unmatched`` lists inbound mail no organization matched (9G).
 """
 
 import uuid
@@ -12,9 +13,12 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentWorkspace
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.db.session import get_session
+from app.jobs.ingest_email import INGEST_EMAIL_JOB
 from app.models.communication import CommunicationChannel
+from app.models.email import UnmatchedEmail
 from app.models.organization import Organization
 from app.schemas.communication import (
     ChannelCreate,
@@ -23,8 +27,10 @@ from app.schemas.communication import (
     ChannelUpdate,
     CommunicationPage,
     CommunicationRead,
+    UnmatchedEmailRead,
 )
 from app.services import communications
+from app.services.jobs import enqueue_job
 from app.services.tenancy import get_scoped, scoped_select
 
 router = APIRouter(tags=["communications"])
@@ -90,3 +96,30 @@ async def update_channel(
     await session.commit()
     await session.refresh(row)
     return ChannelRead.model_validate(row)
+
+
+# --- Inbound email (9G) -------------------------------------------------------------------------
+
+
+@router.get("/communications/unmatched", response_model=list[UnmatchedEmailRead])
+async def unmatched_emails(
+    workspace: CurrentWorkspace,
+    session: Session,
+    include_resolved: bool = False,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[UnmatchedEmailRead]:
+    """Inbound mail to our addresses that matched no organization, newest first."""
+    statement = scoped_select(UnmatchedEmail, workspace.id)
+    if not include_resolved:
+        statement = statement.where(UnmatchedEmail.resolved_at.is_(None))
+    rows = await session.scalars(statement.order_by(UnmatchedEmail.received_at.desc()).limit(limit))
+    return [UnmatchedEmailRead.model_validate(r) for r in rows]
+
+
+@router.post("/communications/ingest", status_code=202)
+async def ingest_mailpit(workspace: CurrentWorkspace, session: Session) -> dict[str, str]:
+    """Development: read replies waiting in Mailpit (same as ``make mail-ingest``)."""
+    if get_settings().app_env == "production":
+        raise AppError("not_available", "Mailpit ingestion is for development only.", 404)
+    job = await enqueue_job(session, workspace.id, INGEST_EMAIL_JOB, {"source": "mailpit"})
+    return {"job_id": str(job.id)}

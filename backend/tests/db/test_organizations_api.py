@@ -232,7 +232,7 @@ async def test_contact_crud_and_validation(client, tenant):
     contact = created.json()
     assert contact["email"] == "ann@acme.com"
     assert contact["phone"] == "+16502530000"
-    assert contact["email_validity"] == "unknown"
+    assert contact["email_validity"] == "valid"  # checked on save (9C)
     assert contact["is_decision_maker"] is True
 
     assert (await client.post(base, json={"email": "nope"}, headers=tenant.a)).status_code == 422

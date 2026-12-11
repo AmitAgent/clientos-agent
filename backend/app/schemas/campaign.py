@@ -59,6 +59,8 @@ class CampaignRead(BaseModel):
     started_at: datetime | None
     paused_at: datetime | None
     completed_at: datetime | None
+    pause_reason: str | None = None
+    complaint_count: int = 0
     created_at: datetime
     updated_at: datetime
     counts: dict[str, int]

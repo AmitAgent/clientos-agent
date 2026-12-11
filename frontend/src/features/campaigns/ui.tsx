@@ -35,6 +35,7 @@ const DRAFT_TONES: Record<DraftStatus, Tone> = {
   rejected: "red",
   queued: "violet",
   sent: "green",
+  cancelled: "muted",
 };
 
 export const CHANNEL_LABELS: Record<Channel, string> = {

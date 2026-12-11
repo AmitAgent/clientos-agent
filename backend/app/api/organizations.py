@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentWorkspace
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.events import ORGANIZATION_CREATED, ORGANIZATION_UPDATED, dispatcher
 from app.db.session import get_session
@@ -33,6 +34,7 @@ from app.schemas.organization import (
     OrganizationUpdate,
 )
 from app.services.duplicates import DuplicateConfig, Match, Probe, find_duplicates
+from app.services.email_validation import validate_contact
 from app.services.merge import domain_alias_owner, has_active_merges
 from app.services.normalization import (
     normalize_email,
@@ -455,6 +457,8 @@ async def create_contact(
     org = await _get_active_organization(session, org_id, workspace.id)
     columns = _contact_columns(body.model_dump(), region)
     contact = OrganizationContact(workspace_id=workspace.id, organization_id=org.id, **columns)
+    if contact.email:
+        await validate_contact(contact, get_settings())  # 9C
     session.add(contact)
     await session.commit()
     await session.refresh(contact)
@@ -484,9 +488,27 @@ async def update_contact(
     merged = {f: columns.get(f, getattr(contact, f)) for f in ("name", "email", "phone")}
     if not any(merged.values()):
         raise _invalid("A contact needs at least a name, email or phone.")
-    if _apply(contact, columns):
+    changed = _apply(contact, columns)
+    if "email" in changed:
+        await validate_contact(contact, get_settings())  # 9C
+    if changed:
         await session.commit()
         await session.refresh(contact)
+    return ContactRead.model_validate(contact)
+
+
+@router.post("/{org_id}/contacts/{contact_id}/validate-email", response_model=ContactRead)
+async def revalidate_email(
+    org_id: uuid.UUID, contact_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
+) -> ContactRead:
+    """Check the contact's email again: syntax, disposable domain, MX (9C)."""
+    org = await _get_organization(session, org_id, workspace.id)
+    contact = await _get_contact(session, org, contact_id)
+    if not contact.email:
+        raise _invalid("This contact has no email address.")
+    await validate_contact(contact, get_settings())
+    await session.commit()
+    await session.refresh(contact)
     return ContactRead.model_validate(contact)
 
 

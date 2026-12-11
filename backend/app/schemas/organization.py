@@ -161,6 +161,9 @@ class ContactRead(BaseModel):
     is_publicly_listed: bool
     is_decision_maker: bool
     email_validity: str
+    email_validity_reason: str | None = None
+    email_role_account: bool = False
+    email_checked_at: datetime | None = None
     consent_basis: str = "unknown"
     email_opt_in: bool | None = None
     whatsapp_opt_in: bool | None = None

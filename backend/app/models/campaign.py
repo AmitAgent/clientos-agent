@@ -56,6 +56,10 @@ class Campaign(TenantScopedMixin, Model):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    # Why it was paused when the system paused it (deliverability, 9H); cleared on resume.
+    pause_reason: Mapped[str | None] = mapped_column(Text, default=None)
+    # Spam complaints received for this campaign's messages (9E).
+    complaint_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class CampaignTarget(TenantScopedMixin, Model):

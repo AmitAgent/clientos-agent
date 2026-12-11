@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.db.session import get_session
 from app.integrations.channels.fake import FakeSender
+from app.integrations.email.fake import FakeEmailProvider
 from app.integrations.llm.fake import FakeLLMClient
 from app.main import create_app
 from app.models.campaign import Campaign, CampaignTarget
@@ -30,6 +31,7 @@ from app.services.security import create_access_token
 from app.services.send_policy import evaluate_send
 from app.services.tenancy import create_workspace
 from tests.helpers.builder import agent_of
+from tests.helpers.email import RecordedQueue
 
 PASSWORD = "correct horse battery"
 # 11:30 in India: inside the default campaign window (10-18) and outside quiet hours.
@@ -81,7 +83,9 @@ def sessions(db_session):
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch):
     FakeSender.reset()
+    FakeEmailProvider.reset()
     monkeypatch.setattr(dispatch, "clock", lambda: DAYTIME)
+    monkeypatch.setattr(get_settings(), "allowed_recipients", "@example.in")
 
     async def branding(session, workspace_id):
         return Branding(company="Acme Software", contact=["Call +91 98765 43210"])
@@ -89,6 +93,14 @@ def fakes(monkeypatch):
     monkeypatch.setattr(outreach, "company_branding", branding)
     yield
     FakeSender.reset()
+    FakeEmailProvider.reset()
+
+
+@pytest.fixture
+def jobs(monkeypatch):
+    queue = RecordedQueue()
+    monkeypatch.setattr("app.services.jobs._enqueue_with_arq", queue)
+    return queue
 
 
 async def org_with_contact(db_session, workspace_id, name="Sunrise Public School", **contact):
@@ -576,24 +588,25 @@ async def test_generation_needs_a_sender_company(client, tenant, db_session, ses
 # --- 8G: dispatch -------------------------------------------------------------------------------
 
 
-async def test_approved_draft_is_sent_through_dispatch(client, tenant, db_session, sessions):
+async def test_approved_draft_is_sent_through_dispatch(client, tenant, db_session, sessions, jobs):
     world = await drafted_campaign(client, tenant, db_session, sessions)
     draft_id = world.draft["id"]
     await client.post(f"/drafts/{draft_id}/approve", headers=tenant.a)
     resp = await client.post(f"/drafts/{draft_id}/queue", headers=tenant.a)
     assert resp.status_code == 200, resp.text
     result = resp.json()
-    assert result["outcome"] == "sent" and result["decision"]["allowed"]
-    assert result["draft"]["status"] == "sent"
-    (message,) = FakeSender.sent
+    assert result["outcome"] == "queued" and result["decision"]["allowed"]
+    assert result["draft"]["status"] == "queued"
+    assert await jobs.run(db_session) == ["succeeded"]
+    (message,) = FakeEmailProvider.sent
     assert message.to == "office@sunrise.example.in" and message.subject == world.draft["subject"]
+    assert (await client.get(f"/drafts/{draft_id}", headers=tenant.a)).json()["status"] == "sent"
 
     timeline = (
         await client.get(f"/organizations/{world.org.id}/communications", headers=tenant.a)
     ).json()["items"]
-    assert timeline[0]["status"] == "sent" and timeline[0]["provider_message_id"].startswith(
-        "fake-"
-    )
+    assert timeline[0]["status"] == "sent"
+    assert timeline[0]["provider_message_id"] == message.headers["Message-ID"]
     target = (
         await client.get(f"/campaigns/{world.campaign['id']}/targets", headers=tenant.a)
     ).json()["items"][0]
@@ -621,7 +634,9 @@ async def test_approved_draft_is_sent_through_dispatch(client, tenant, db_sessio
     assert await db_session.scalar(select(func.count()).select_from(SendDecision)) == 2
 
 
-async def test_without_a_provider_the_message_waits_queued(client, tenant, db_session, sessions):
+async def test_without_a_provider_the_message_waits_queued(
+    client, tenant, db_session, sessions, jobs
+):
     world = await drafted_campaign(client, tenant, db_session, sessions)
     row = await db_session.scalar(select(CommunicationChannel))
     row.provider = "none"
@@ -629,22 +644,27 @@ async def test_without_a_provider_the_message_waits_queued(client, tenant, db_se
     await client.post(f"/drafts/{world.draft['id']}/approve", headers=tenant.a)
     result = (await client.post(f"/drafts/{world.draft['id']}/queue", headers=tenant.a)).json()
     assert result["outcome"] == "queued" and result["draft"]["status"] == "queued"
-    assert FakeSender.sent == []
+    assert jobs.ids == [] and FakeEmailProvider.sent == []
 
 
-async def test_provider_failure_returns_the_draft_to_approved(client, tenant, db_session, sessions):
+async def test_provider_failure_returns_the_draft_to_approved(
+    client, tenant, db_session, sessions, jobs
+):
     world = await drafted_campaign(client, tenant, db_session, sessions)
-    FakeSender.fail_with = "mailbox unavailable"
+    FakeEmailProvider.fail_with = ("mailbox unavailable", True)
     await client.post(f"/drafts/{world.draft['id']}/approve", headers=tenant.a)
     result = (await client.post(f"/drafts/{world.draft['id']}/queue", headers=tenant.a)).json()
-    assert result["outcome"] == "failed" and result["draft"]["status"] == "approved"
+    assert result["outcome"] == "queued"
+    assert await jobs.run(db_session) == ["succeeded"]
+    draft = (await client.get(f"/drafts/{world.draft['id']}", headers=tenant.a)).json()
+    assert draft["status"] == "approved"
     log = (
         await client.get(f"/organizations/{world.org.id}/communications", headers=tenant.a)
     ).json()["items"][0]
     assert log["status"] == "failed" and log["error"] == "mailbox unavailable"
 
 
-async def test_campaign_send_stops_at_the_daily_cap(client, tenant, db_session, sessions):
+async def test_campaign_send_stops_at_the_daily_cap(client, tenant, db_session, sessions, jobs):
     await channel(db_session, tenant.ws_a)
     campaign = await create_campaign(client, tenant.a, daily_cap=1)
     ids = []
@@ -671,7 +691,7 @@ async def test_campaign_send_stops_at_the_daily_cap(client, tenant, db_session, 
     )
     assert all(r["ok"] for r in approved.json())
     sent = (await client.post(f"/campaigns/{campaign['id']}/send", headers=tenant.a)).json()
-    assert (sent["attempted"], sent["sent"], sent["denied"]) == (2, 1, 1)
+    assert (sent["attempted"], sent["queued"], sent["denied"]) == (2, 1, 1)
     last = [r["rule"] for r in sent["results"][-1]["decision"]["rules"] if not r["ok"]]
     assert last == ["campaign_daily_cap"]
 
@@ -849,7 +869,7 @@ async def test_rule_sender_health(db_session, ready):
     assert await failing(db_session, ready.draft) == ["sender_health"]
     row.status = "active"
 
-    async def unhealthy(session, workspace_id, channel_row):
+    async def unhealthy(session, workspace_id, channel_row, now):
         return False, "Bounce rate too high"
 
     from app.services.send_policy import register_health_check, unregister_health_check

@@ -45,6 +45,11 @@ class MessageStatus(StrEnum):
     FAILED = "failed"
     BOUNCED = "bounced"
     RECEIVED = "received"
+    # Email (9A-9E): handed to the provider but not confirmed (a retry must not send again), a
+    # spam complaint after delivery, and withdrawn before sending (unsubscribe, consent change).
+    SENDING = "sending"
+    COMPLAINED = "complained"
+    CANCELLED = "cancelled"
 
 
 class CommunicationChannel(TenantScopedMixin, Model):

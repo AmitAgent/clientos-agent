@@ -170,6 +170,47 @@ class Settings(BaseSettings):
     send_quiet_end_hour: int = Field(default=9, ge=0, le=23)
     send_timezone: str = "Asia/Kolkata"
 
+    # Email (9A-9H). A channel's provider picks the adapter: smtp (Mailpit in development, or any
+    # SMTP server), ses (Amazon SES, 9B) or fake (tests). Outside production every recipient must
+    # match ALLOWED_RECIPIENTS: comma-separated addresses or @domains (subdomains included).
+    allowed_recipients: str = ""
+    # Where unsubscribe links point: the backend's public URL (9D).
+    public_base_url: str = "http://127.0.0.1:8000"
+    # Postal address shown in every email footer (9D); required by anti-spam law in many places.
+    email_footer_address: str | None = None
+    smtp_host: str = "127.0.0.1"
+    smtp_port: int = Field(default=1025, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = False
+    smtp_ssl: bool = False
+    smtp_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
+    # Amazon SES (9B). Credentials come from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY or any
+    # other boto3 credential source; nothing here holds a secret.
+    ses_region: str = "ap-south-1"
+    ses_configuration_set: str | None = None
+    ses_max_send_rate: float = Field(default=1.0, gt=0, le=500)  # messages per second
+    # SNS topics allowed to post bounce, complaint, delivery and inbound events (9E, 9G). Empty:
+    # the webhook refuses everything.
+    ses_sns_topic_arns: str = ""
+    # Easy DKIM tokens from the SES console, comma-separated, for the DNS checker (9F).
+    ses_dkim_tokens: str = ""
+    # Bounces (9E): this many soft bounces for one address suppress it.
+    email_soft_bounce_limit: int = Field(default=3, ge=1, le=20)
+    # Address validation (9C): MX results are cached this long; DNS lookups time out after this.
+    email_mx_cache_ttl_seconds: int = Field(default=86400, ge=60)
+    email_dns_timeout_seconds: float = Field(default=3.0, gt=0, le=30)
+    # Inbound (9G): Mailpit's API, polled by `make mail-ingest` in development.
+    mailpit_api_url: str = "http://127.0.0.1:8025"
+    # Deliverability (9H): over the last N days per sending domain, at least min_sample sends,
+    # pause when the bounce or complaint rate is above these. Warm-up: daily caps by day of
+    # sending (the last value holds after that).
+    deliverability_window_days: int = Field(default=7, ge=1, le=90)
+    deliverability_min_sample: int = Field(default=20, ge=1)
+    deliverability_bounce_rate_max: float = Field(default=0.05, gt=0, le=1)
+    deliverability_complaint_rate_max: float = Field(default=0.001, gt=0, le=1)
+    email_warmup_caps: str = "20,40,80,150,300,500"
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str
@@ -183,6 +224,26 @@ class Settings(BaseSettings):
         if self.knowledge_chunk_overlap >= self.knowledge_chunk_chars // 2:
             raise ValueError("KNOWLEDGE_CHUNK_OVERLAP must be under half of KNOWLEDGE_CHUNK_CHARS")
         return self
+
+    @staticmethod
+    def _split(value: str) -> list[str]:
+        return [v.strip() for v in value.split(",") if v.strip()]
+
+    @property
+    def allowed_recipient_list(self) -> list[str]:
+        return [v.lower() for v in self._split(self.allowed_recipients)]
+
+    @property
+    def ses_topic_arn_list(self) -> list[str]:
+        return self._split(self.ses_sns_topic_arns)
+
+    @property
+    def ses_dkim_token_list(self) -> list[str]:
+        return self._split(self.ses_dkim_tokens)
+
+    @property
+    def warmup_cap_list(self) -> list[int]:
+        return [int(v) for v in self._split(self.email_warmup_caps)] or [500]
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -74,3 +74,18 @@ class ChannelRead(BaseModel):
     sender_name: str | None
     status: str
     created_at: datetime
+
+
+class UnmatchedEmailRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    message_id: str
+    from_address: str
+    to_address: str | None
+    subject: str | None
+    body: str
+    source: str
+    auto_reply: bool
+    received_at: datetime
+    resolved_at: datetime | None
