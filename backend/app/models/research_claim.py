@@ -9,9 +9,10 @@ status so a review can be reopened. The rules are also database CHECK constraint
 import uuid
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import CheckConstraint, DateTime, Float, ForeignKey, Index, String, Text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Model, TenantScopedMixin
@@ -73,9 +74,16 @@ class ResearchClaim(TenantScopedMixin, Model):
     execution_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("agent_executions.id", ondelete="SET NULL"), default=None, index=True
     )
+    # The research run (4D) that found the claim; None for claims from elsewhere.
+    research_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("organization_research.id", ondelete="SET NULL"), default=None, index=True
+    )
     reviewed_by_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), default=None
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     # True once a user changed the text or category; the source then no longer vouches for it.
     edited: Mapped[bool] = mapped_column(default=False)
+    # Problems found by research validation (4F): [{"code", "message", "related": [claim ids]}].
+    # Rewritten by each validation; a flag asks a user to look, it never changes the status.
+    flags: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)

@@ -46,10 +46,17 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      qdrant:
+        image: qdrant/qdrant:v1.15.4
+        env:
+          QDRANT__TELEMETRY_DISABLED: "true"
+        ports:
+          - 6333:6333
     env:
       APP_ENV: test
       DATABASE_URL: postgresql+asyncpg://clientos:clientos_ci_password@localhost:5432/clientos
       REDIS_URL: redis://localhost:6379/0
+      QDRANT_URL: http://localhost:6333
     defaults:
       run:
         working-directory: backend
@@ -60,6 +67,8 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --frozen
+      - name: Wait for Qdrant
+        run: for i in $(seq 1 30); do curl -sf http://localhost:6333/readyz && break; sleep 2; done
       - name: Lint
         run: uv run ruff check .
       - name: Format check

@@ -60,6 +60,14 @@ class ClaimList(BaseModel):
     claims: list[Claim]
 
 
+class ClaimFlag(BaseModel):
+    """A problem research validation (4F) found; it asks a user to look."""
+
+    code: str
+    message: str
+    related: list[uuid.UUID] = []
+
+
 class ClaimRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -74,9 +82,11 @@ class ClaimRead(BaseModel):
     source_url: str | None
     source_excerpt: str | None
     execution_id: uuid.UUID | None
+    research_id: uuid.UUID | None
     reviewed_by_id: uuid.UUID | None
     reviewed_at: datetime | None
     edited: bool
+    flags: list[ClaimFlag] = []
     created_at: datetime
     updated_at: datetime
 

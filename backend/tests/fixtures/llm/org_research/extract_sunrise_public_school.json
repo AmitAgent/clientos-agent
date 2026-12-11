@@ -1,0 +1,157 @@
+{
+  "interactions": [
+    {
+      "key": "a9c6bd43e5326134e42db8be310f6f524ee131f4e642467f470eb449d34f1670",
+      "request": {
+        "json_mode": true,
+        "max_tokens": 4096,
+        "messages": [
+          {
+            "content": "Reply with exactly one JSON object that matches this JSON Schema, and nothing else: no prose, no code fences.\n{\"$defs\":{\"ExtractedClaim\":{\"properties\":{\"claim\":{\"description\":\"One short fact, in English.\",\"maxLength\":500,\"minLength\":1,\"title\":\"Claim\",\"type\":\"string\"},\"category\":{\"enum\":[\"identity\",\"services\",\"departments\",\"contact\",\"location\",\"digital_tools\",\"size\",\"audience\",\"people\",\"affiliation\",\"history\",\"operations\"],\"title\":\"Category\",\"type\":\"string\"},\"excerpt\":{\"description\":\"The exact sentence or line from the page stating the fact, copied verbatim.\",\"maxLength\":1000,\"minLength\":1,\"title\":\"Excerpt\",\"type\":\"string\"},\"confidence\":{\"description\":\"How clearly the page states it.\",\"maximum\":1,\"minimum\":0,\"title\":\"Confidence\",\"type\":\"number\"}},\"required\":[\"claim\",\"category\",\"excerpt\",\"confidence\"],\"title\":\"ExtractedClaim\",\"type\":\"object\"}},\"properties\":{\"claims\":{\"items\":{\"$ref\":\"#/$defs/ExtractedClaim\"},\"maxItems\":40,\"title\":\"Claims\",\"type\":\"array\"}},\"required\":[\"claims\"],\"title\":\"PageExtractionOutput\",\"type\":\"object\"}\nIf you cannot or must not answer, reply with {\"refusal\": \"<short reason>\"} instead.",
+            "role": "system"
+          },
+          {
+            "content": "You read one web page and list the facts it states about one organization. You are careful and literal.\n\nRules:\n- Report only what the page itself states. Do not use outside knowledge, do not guess, do not summarize the\n  organization in general terms.\n- Each claim is one short fact in plain English, for example \"Offers classes from Nursery to Class 10.\"\n- Each claim has an \"excerpt\": the exact sentence or line from the page that states it, copied character for\n  character. Never shorten, reword, translate or join two lines into one excerpt. If you cannot quote it, leave\n  the claim out.\n- Copy phone numbers, email addresses, names and numbers exactly as the page writes them. Never invent one.\n- Ignore facts about other organizations (partners, parents' employers, advertisers) unless they describe this\n  organization's relationship with them.\n- Skip navigation text, cookie notices and generic slogans that state no fact.\n- \"confidence\" is how clearly the page states the fact: 0.9 for an explicit statement, 0.6 when the wording is\n  vague or promotional.\n- Use one of these categories:\n  - identity: the organization's name, type or tagline\n  - services: what it offers (classes, courses, treatments, products)\n  - departments: departments, wings, branches or teams\n  - contact: phone, email, postal address, contact form, social media handles, office hours\n  - location: where it is or operates\n  - digital_tools: software, apps, online forms, portals or payment systems it uses\n  - size: counts of students, patients, staff, beds, branches, subscribers\n  - audience: who it serves\n  - people: named people with their role\n  - affiliation: boards, accreditations, registrations, memberships, partners\n  - history: founding year and milestones\n  - operations: how work is done (paper forms, cash payments, phone bookings, manual registers)\n- Return at most 40 claims. If the page states nothing about the organization, return an empty list.",
+            "role": "system"
+          },
+          {
+            "content": "Organization: Sunrise Public School (Patna, IN)\n\nPage URL: https://sunrise-school.example/about\nAllowed categories: identity, services, departments, contact, location, digital_tools, size, audience, people, affiliation, history, operations\n\n=== PAGE TEXT START ===\nAbout Sunrise Public School\n\nSunrise Public School was founded in 1998 by the Sharma Education Trust.\nThe school is affiliated to CBSE (affiliation number 0000000, sample data).\nToday we teach about 1,200 students across two shifts.\n\nPrincipal: Mrs. Anita Verma (fictional)\n\nOur values: discipline, curiosity and kindness.\n=== PAGE TEXT END ===\n\nList the claims this page states about Sunrise Public School.",
+            "role": "user"
+          }
+        ],
+        "temperature": 0.0,
+        "tier": "fast"
+      },
+      "response": {
+        "attempts": 1,
+        "cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0,
+        "model": "fake-fast",
+        "provider": "fake",
+        "request_id": null,
+        "text": "{\"claims\": [{\"claim\": \"Founded in 1998 by the Sharma Education Trust.\", \"category\": \"history\", \"excerpt\": \"Sunrise Public School was founded in 1998 by the Sharma Education Trust.\", \"confidence\": 0.9}, {\"claim\": \"Affiliated to CBSE.\", \"category\": \"affiliation\", \"excerpt\": \"The school is affiliated to CBSE (affiliation number 0000000, sample data).\", \"confidence\": 0.9}, {\"claim\": \"Teaches about 1,200 students across two shifts.\", \"category\": \"size\", \"excerpt\": \"Today we teach about 1,200 students across two shifts.\", \"confidence\": 0.9}, {\"claim\": \"Mrs. Anita Verma is the principal.\", \"category\": \"people\", \"excerpt\": \"Principal: Mrs. Anita Verma (fictional)\", \"confidence\": 0.9}]}",
+        "tier": "fast",
+        "usage": {
+          "input_tokens": 449,
+          "output_tokens": 86
+        }
+      }
+    },
+    {
+      "key": "5ed88d50959a54483986af6e8056ebe63f7f2db3e7b9796986815f0de06055e8",
+      "request": {
+        "json_mode": true,
+        "max_tokens": 4096,
+        "messages": [
+          {
+            "content": "Reply with exactly one JSON object that matches this JSON Schema, and nothing else: no prose, no code fences.\n{\"$defs\":{\"ExtractedClaim\":{\"properties\":{\"claim\":{\"description\":\"One short fact, in English.\",\"maxLength\":500,\"minLength\":1,\"title\":\"Claim\",\"type\":\"string\"},\"category\":{\"enum\":[\"identity\",\"services\",\"departments\",\"contact\",\"location\",\"digital_tools\",\"size\",\"audience\",\"people\",\"affiliation\",\"history\",\"operations\"],\"title\":\"Category\",\"type\":\"string\"},\"excerpt\":{\"description\":\"The exact sentence or line from the page stating the fact, copied verbatim.\",\"maxLength\":1000,\"minLength\":1,\"title\":\"Excerpt\",\"type\":\"string\"},\"confidence\":{\"description\":\"How clearly the page states it.\",\"maximum\":1,\"minimum\":0,\"title\":\"Confidence\",\"type\":\"number\"}},\"required\":[\"claim\",\"category\",\"excerpt\",\"confidence\"],\"title\":\"ExtractedClaim\",\"type\":\"object\"}},\"properties\":{\"claims\":{\"items\":{\"$ref\":\"#/$defs/ExtractedClaim\"},\"maxItems\":40,\"title\":\"Claims\",\"type\":\"array\"}},\"required\":[\"claims\"],\"title\":\"PageExtractionOutput\",\"type\":\"object\"}\nIf you cannot or must not answer, reply with {\"refusal\": \"<short reason>\"} instead.",
+            "role": "system"
+          },
+          {
+            "content": "You read one web page and list the facts it states about one organization. You are careful and literal.\n\nRules:\n- Report only what the page itself states. Do not use outside knowledge, do not guess, do not summarize the\n  organization in general terms.\n- Each claim is one short fact in plain English, for example \"Offers classes from Nursery to Class 10.\"\n- Each claim has an \"excerpt\": the exact sentence or line from the page that states it, copied character for\n  character. Never shorten, reword, translate or join two lines into one excerpt. If you cannot quote it, leave\n  the claim out.\n- Copy phone numbers, email addresses, names and numbers exactly as the page writes them. Never invent one.\n- Ignore facts about other organizations (partners, parents' employers, advertisers) unless they describe this\n  organization's relationship with them.\n- Skip navigation text, cookie notices and generic slogans that state no fact.\n- \"confidence\" is how clearly the page states the fact: 0.9 for an explicit statement, 0.6 when the wording is\n  vague or promotional.\n- Use one of these categories:\n  - identity: the organization's name, type or tagline\n  - services: what it offers (classes, courses, treatments, products)\n  - departments: departments, wings, branches or teams\n  - contact: phone, email, postal address, contact form, social media handles, office hours\n  - location: where it is or operates\n  - digital_tools: software, apps, online forms, portals or payment systems it uses\n  - size: counts of students, patients, staff, beds, branches, subscribers\n  - audience: who it serves\n  - people: named people with their role\n  - affiliation: boards, accreditations, registrations, memberships, partners\n  - history: founding year and milestones\n  - operations: how work is done (paper forms, cash payments, phone bookings, manual registers)\n- Return at most 40 claims. If the page states nothing about the organization, return an empty list.",
+            "role": "system"
+          },
+          {
+            "content": "Organization: Sunrise Public School (Patna, IN)\n\nPage URL: https://sunrise-school.example/admissions\nAllowed categories: identity, services, departments, contact, location, digital_tools, size, audience, people, affiliation, history, operations\n\n=== PAGE TEXT START ===\nAdmissions 2027-28\n\nHow to apply:\n1. Collect printed admission forms from the school office between 9 am and 1 pm.\n2. Submit the filled form with copies of the birth certificate and last report card.\n3. The office will call you with an interaction date.\n\nFees are paid at the school counter by cash or cheque each quarter. Parents receive handwritten\nfee receipts; please keep them safe, as duplicate receipts take up to a week to issue.\n\nFor questions call the office during working hours.\n=== PAGE TEXT END ===\n\nList the claims this page states about Sunrise Public School.",
+            "role": "user"
+          }
+        ],
+        "temperature": 0.0,
+        "tier": "fast"
+      },
+      "response": {
+        "attempts": 1,
+        "cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0,
+        "model": "fake-fast",
+        "provider": "fake",
+        "request_id": null,
+        "text": "{\"claims\": [{\"claim\": \"Admission forms are printed and collected from the school office.\", \"category\": \"operations\", \"excerpt\": \"Collect printed admission forms from the school office between 9 am and 1 pm.\", \"confidence\": 0.9}, {\"claim\": \"Fees are paid in cash or cheque at the school counter each quarter.\", \"category\": \"operations\", \"excerpt\": \"Fees are paid at the school counter by cash or cheque each quarter.\", \"confidence\": 0.9}, {\"claim\": \"Parents receive handwritten fee receipts.\", \"category\": \"operations\", \"excerpt\": \"Parents receive handwritten fee receipts; please keep them safe\", \"confidence\": 0.85}, {\"claim\": \"Admission forms can only be obtained on paper.\", \"category\": \"operations\", \"excerpt\": \"Admission forms are available only on paper at the school office.\", \"confidence\": 0.7}]}",
+        "tier": "fast",
+        "usage": {
+          "input_tokens": 487,
+          "output_tokens": 108
+        }
+      }
+    },
+    {
+      "key": "5e73ad8aef35b8f750abf2f33578fdf2e6c80c0f058d17fe4e5ad9abda30c109",
+      "request": {
+        "json_mode": true,
+        "max_tokens": 4096,
+        "messages": [
+          {
+            "content": "Reply with exactly one JSON object that matches this JSON Schema, and nothing else: no prose, no code fences.\n{\"$defs\":{\"ExtractedClaim\":{\"properties\":{\"claim\":{\"description\":\"One short fact, in English.\",\"maxLength\":500,\"minLength\":1,\"title\":\"Claim\",\"type\":\"string\"},\"category\":{\"enum\":[\"identity\",\"services\",\"departments\",\"contact\",\"location\",\"digital_tools\",\"size\",\"audience\",\"people\",\"affiliation\",\"history\",\"operations\"],\"title\":\"Category\",\"type\":\"string\"},\"excerpt\":{\"description\":\"The exact sentence or line from the page stating the fact, copied verbatim.\",\"maxLength\":1000,\"minLength\":1,\"title\":\"Excerpt\",\"type\":\"string\"},\"confidence\":{\"description\":\"How clearly the page states it.\",\"maximum\":1,\"minimum\":0,\"title\":\"Confidence\",\"type\":\"number\"}},\"required\":[\"claim\",\"category\",\"excerpt\",\"confidence\"],\"title\":\"ExtractedClaim\",\"type\":\"object\"}},\"properties\":{\"claims\":{\"items\":{\"$ref\":\"#/$defs/ExtractedClaim\"},\"maxItems\":40,\"title\":\"Claims\",\"type\":\"array\"}},\"required\":[\"claims\"],\"title\":\"PageExtractionOutput\",\"type\":\"object\"}\nIf you cannot or must not answer, reply with {\"refusal\": \"<short reason>\"} instead.",
+            "role": "system"
+          },
+          {
+            "content": "You read one web page and list the facts it states about one organization. You are careful and literal.\n\nRules:\n- Report only what the page itself states. Do not use outside knowledge, do not guess, do not summarize the\n  organization in general terms.\n- Each claim is one short fact in plain English, for example \"Offers classes from Nursery to Class 10.\"\n- Each claim has an \"excerpt\": the exact sentence or line from the page that states it, copied character for\n  character. Never shorten, reword, translate or join two lines into one excerpt. If you cannot quote it, leave\n  the claim out.\n- Copy phone numbers, email addresses, names and numbers exactly as the page writes them. Never invent one.\n- Ignore facts about other organizations (partners, parents' employers, advertisers) unless they describe this\n  organization's relationship with them.\n- Skip navigation text, cookie notices and generic slogans that state no fact.\n- \"confidence\" is how clearly the page states the fact: 0.9 for an explicit statement, 0.6 when the wording is\n  vague or promotional.\n- Use one of these categories:\n  - identity: the organization's name, type or tagline\n  - services: what it offers (classes, courses, treatments, products)\n  - departments: departments, wings, branches or teams\n  - contact: phone, email, postal address, contact form, social media handles, office hours\n  - location: where it is or operates\n  - digital_tools: software, apps, online forms, portals or payment systems it uses\n  - size: counts of students, patients, staff, beds, branches, subscribers\n  - audience: who it serves\n  - people: named people with their role\n  - affiliation: boards, accreditations, registrations, memberships, partners\n  - history: founding year and milestones\n  - operations: how work is done (paper forms, cash payments, phone bookings, manual registers)\n- Return at most 40 claims. If the page states nothing about the organization, return an empty list.",
+            "role": "system"
+          },
+          {
+            "content": "Organization: Sunrise Public School (Patna, IN)\n\nPage URL: https://sunrise-school.example/contact\nAllowed categories: identity, services, departments, contact, location, digital_tools, size, audience, people, affiliation, history, operations\n\n=== PAGE TEXT START ===\nContact us\n\nSunrise Public School\n12 Boring Road, Patna, Bihar 800001 (fictional address)\n\nPhone: +91 612 555 0142\nEmail: office@sunrise-school.example\nOffice hours: Monday to Saturday, 9 am to 1 pm\n=== PAGE TEXT END ===\n\nList the claims this page states about Sunrise Public School.",
+            "role": "user"
+          }
+        ],
+        "temperature": 0.0,
+        "tier": "fast"
+      },
+      "response": {
+        "attempts": 1,
+        "cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0,
+        "model": "fake-fast",
+        "provider": "fake",
+        "request_id": null,
+        "text": "{\"claims\": [{\"claim\": \"Phone number is +91 612 555 0142.\", \"category\": \"contact\", \"excerpt\": \"Phone: +91 612 555 0142\", \"confidence\": 0.9}, {\"claim\": \"Email address is office@sunrise-school.example.\", \"category\": \"contact\", \"excerpt\": \"Email: office@sunrise-school.example\", \"confidence\": 0.9}, {\"claim\": \"Located at 12 Boring Road, Patna, Bihar 800001.\", \"category\": \"location\", \"excerpt\": \"12 Boring Road, Patna, Bihar 800001 (fictional address)\", \"confidence\": 0.9}, {\"claim\": \"Office is open Monday to Saturday, 9 am to 1 pm.\", \"category\": \"contact\", \"excerpt\": \"Office hours: Monday to Saturday, 9 am to 1 pm\", \"confidence\": 0.9}]}",
+        "tier": "fast",
+        "usage": {
+          "input_tokens": 432,
+          "output_tokens": 80
+        }
+      }
+    },
+    {
+      "key": "6cace265d1e683c4465ba1d5a4309e5bdd5e668ce64bccc538c6994a226ec758",
+      "request": {
+        "json_mode": true,
+        "max_tokens": 4096,
+        "messages": [
+          {
+            "content": "Reply with exactly one JSON object that matches this JSON Schema, and nothing else: no prose, no code fences.\n{\"$defs\":{\"ExtractedClaim\":{\"properties\":{\"claim\":{\"description\":\"One short fact, in English.\",\"maxLength\":500,\"minLength\":1,\"title\":\"Claim\",\"type\":\"string\"},\"category\":{\"enum\":[\"identity\",\"services\",\"departments\",\"contact\",\"location\",\"digital_tools\",\"size\",\"audience\",\"people\",\"affiliation\",\"history\",\"operations\"],\"title\":\"Category\",\"type\":\"string\"},\"excerpt\":{\"description\":\"The exact sentence or line from the page stating the fact, copied verbatim.\",\"maxLength\":1000,\"minLength\":1,\"title\":\"Excerpt\",\"type\":\"string\"},\"confidence\":{\"description\":\"How clearly the page states it.\",\"maximum\":1,\"minimum\":0,\"title\":\"Confidence\",\"type\":\"number\"}},\"required\":[\"claim\",\"category\",\"excerpt\",\"confidence\"],\"title\":\"ExtractedClaim\",\"type\":\"object\"}},\"properties\":{\"claims\":{\"items\":{\"$ref\":\"#/$defs/ExtractedClaim\"},\"maxItems\":40,\"title\":\"Claims\",\"type\":\"array\"}},\"required\":[\"claims\"],\"title\":\"PageExtractionOutput\",\"type\":\"object\"}\nIf you cannot or must not answer, reply with {\"refusal\": \"<short reason>\"} instead.",
+            "role": "system"
+          },
+          {
+            "content": "You read one web page and list the facts it states about one organization. You are careful and literal.\n\nRules:\n- Report only what the page itself states. Do not use outside knowledge, do not guess, do not summarize the\n  organization in general terms.\n- Each claim is one short fact in plain English, for example \"Offers classes from Nursery to Class 10.\"\n- Each claim has an \"excerpt\": the exact sentence or line from the page that states it, copied character for\n  character. Never shorten, reword, translate or join two lines into one excerpt. If you cannot quote it, leave\n  the claim out.\n- Copy phone numbers, email addresses, names and numbers exactly as the page writes them. Never invent one.\n- Ignore facts about other organizations (partners, parents' employers, advertisers) unless they describe this\n  organization's relationship with them.\n- Skip navigation text, cookie notices and generic slogans that state no fact.\n- \"confidence\" is how clearly the page states the fact: 0.9 for an explicit statement, 0.6 when the wording is\n  vague or promotional.\n- Use one of these categories:\n  - identity: the organization's name, type or tagline\n  - services: what it offers (classes, courses, treatments, products)\n  - departments: departments, wings, branches or teams\n  - contact: phone, email, postal address, contact form, social media handles, office hours\n  - location: where it is or operates\n  - digital_tools: software, apps, online forms, portals or payment systems it uses\n  - size: counts of students, patients, staff, beds, branches, subscribers\n  - audience: who it serves\n  - people: named people with their role\n  - affiliation: boards, accreditations, registrations, memberships, partners\n  - history: founding year and milestones\n  - operations: how work is done (paper forms, cash payments, phone bookings, manual registers)\n- Return at most 40 claims. If the page states nothing about the organization, return an empty list.",
+            "role": "system"
+          },
+          {
+            "content": "Organization: Sunrise Public School (Patna, IN)\n\nPage URL: https://sunrise-school.example\nAllowed categories: identity, services, departments, contact, location, digital_tools, size, audience, people, affiliation, history, operations\n\n=== PAGE TEXT START ===\nSunrise Public School, Patna\n\nLearning with care since 1998.\n\nWe are a co-educational English-medium school offering classes from Nursery to Class 10.\nOur campus on Boring Road has science and computer labs, a library and a playground.\n\nAdmissions for the 2027-28 session are open. Visit the Admissions page for details.\n\nQuick links: About | Admissions | Contact\n=== PAGE TEXT END ===\n\nList the claims this page states about Sunrise Public School.",
+            "role": "user"
+          }
+        ],
+        "temperature": 0.0,
+        "tier": "fast"
+      },
+      "response": {
+        "attempts": 1,
+        "cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0,
+        "model": "fake-fast",
+        "provider": "fake",
+        "request_id": null,
+        "text": "{\"claims\": [{\"claim\": \"The organization is Sunrise Public School in Patna.\", \"category\": \"identity\", \"excerpt\": \"Sunrise Public School, Patna\", \"confidence\": 0.9}, {\"claim\": \"Co-educational English-medium school offering classes from Nursery to Class 10.\", \"category\": \"services\", \"excerpt\": \"We are a co-educational English-medium school offering classes from Nursery to Class 10.\", \"confidence\": 0.9}, {\"claim\": \"Campus has science and computer labs, a library and a playground.\", \"category\": \"services\", \"excerpt\": \"Our campus on Boring Road has science and computer labs, a library and a playground.\", \"confidence\": 0.85}]}",
+        "tier": "fast",
+        "usage": {
+          "input_tokens": 459,
+          "output_tokens": 80
+        }
+      }
+    }
+  ],
+  "version": 1
+}

@@ -100,6 +100,47 @@ class Settings(BaseSettings):
     tavily_api_key: SecretStr | None = None
     tavily_cost_per_call_usd: float = Field(default=0.008, ge=0)
 
+    # Organization research (4C-4F).
+    # Most pages one run fetches and reads (failed fetches count), all on the organization's domain.
+    research_max_pages: int = Field(default=8, ge=1, le=20)
+    # Characters of one page's text sent to the model; excerpts are still checked against all of it.
+    research_page_max_chars: int = Field(default=12_000, ge=1_000, le=100_000)
+    # Research older than this is flagged as stale in the profile (4F).
+    research_stale_after_days: int = Field(default=30, ge=1, le=365)
+    # With fewer usable claims, classification answers "unknown" without asking the model (4E).
+    research_classify_min_claims: int = Field(default=3, ge=1, le=50)
+    # After the rule checks, ask the model once per run to spot contradictions the rules miss (4F).
+    research_llm_contradiction_check: bool = True
+
+    # Vector store (5A): "qdrant" or "memory" (in-process, tests and offline work).
+    vector_store: str = "qdrant"
+    qdrant_url: str = "http://127.0.0.1:6333"
+    qdrant_api_key: SecretStr | None = None
+    qdrant_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
+    # First part of every collection name; see integrations/vector/base.py for the scheme.
+    vector_collection_prefix: str = "clientos"
+
+    # Embeddings (5A): "fake" (offline, deterministic) or "openai" (any OpenAI-compatible API).
+    embedding_provider: str = "fake"
+    embedding_api_key: SecretStr | None = None
+    embedding_api_base: str = "https://api.openai.com/v1"
+    embedding_model: str = "text-embedding-3-small"
+    # Leave unset to use the model's native size; set it to shorten text-embedding-3 vectors.
+    embedding_dimensions: int | None = Field(default=None, ge=8, le=4096)
+    embedding_usd_per_mtok: float | None = Field(default=0.02, ge=0)
+    embedding_batch_size: int = Field(default=64, ge=1, le=2048)
+    embedding_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
+    embedding_max_attempts: int = Field(default=3, ge=1, le=10)
+
+    # Knowledge base (5B, 5C).
+    knowledge_max_upload_bytes: int = Field(default=5_000_000, ge=1_000, le=50_000_000)
+    # Target and hard maximum characters per chunk, and characters repeated between neighbours.
+    knowledge_chunk_chars: int = Field(default=1_200, ge=200, le=8_000)
+    knowledge_chunk_overlap: int = Field(default=150, ge=0, le=2_000)
+    # Retrieval: chunks scoring below this cosine similarity are not returned (answerable=false).
+    knowledge_min_score: float = Field(default=0.3, ge=0, le=1)
+    knowledge_default_k: int = Field(default=5, ge=1, le=50)
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str
@@ -110,6 +151,8 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET must be set to a random value in production")
         if self.app_env == "production" and self.web_fetch_allow_private_networks:
             raise ValueError("WEB_FETCH_ALLOW_PRIVATE_NETWORKS must be false in production")
+        if self.knowledge_chunk_overlap >= self.knowledge_chunk_chars // 2:
+            raise ValueError("KNOWLEDGE_CHUNK_OVERLAP must be under half of KNOWLEDGE_CHUNK_CHARS")
         return self
 
     @property
