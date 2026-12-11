@@ -100,6 +100,18 @@ class Settings(BaseSettings):
     tavily_api_key: SecretStr | None = None
     tavily_cost_per_call_usd: float = Field(default=0.008, ge=0)
 
+    # Organization research (4C-4F).
+    # Most pages one run fetches and reads (failed fetches count), all on the organization's domain.
+    research_max_pages: int = Field(default=8, ge=1, le=20)
+    # Characters of one page's text sent to the model; excerpts are still checked against all of it.
+    research_page_max_chars: int = Field(default=12_000, ge=1_000, le=100_000)
+    # Research older than this is flagged as stale in the profile (4F).
+    research_stale_after_days: int = Field(default=30, ge=1, le=365)
+    # With fewer usable claims, classification answers "unknown" without asking the model (4E).
+    research_classify_min_claims: int = Field(default=3, ge=1, le=50)
+    # After the rule checks, ask the model once per run to spot contradictions the rules miss (4F).
+    research_llm_contradiction_check: bool = True
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str

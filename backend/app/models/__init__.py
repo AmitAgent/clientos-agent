@@ -7,6 +7,8 @@ from app.models.job import Job
 from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
 from app.models.organization_merge import OrganizationDomainAlias, OrganizationMerge
+from app.models.organization_profile import OrganizationProfile
+from app.models.organization_research import OrganizationResearch
 from app.models.research_claim import ResearchClaim
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember
@@ -20,6 +22,8 @@ __all__ = [
     "OrganizationContact",
     "OrganizationDomainAlias",
     "OrganizationMerge",
+    "OrganizationProfile",
+    "OrganizationResearch",
     "ResearchClaim",
     "User",
     "Workspace",

@@ -48,6 +48,7 @@ def _load_builtin_handlers() -> None:
     if not _loaded:
         import app.jobs.discovery  # noqa: F401
         import app.jobs.import_organizations  # noqa: F401
+        import app.jobs.research_organization  # noqa: F401
         import app.jobs.samples  # noqa: F401
 
         _loaded = True

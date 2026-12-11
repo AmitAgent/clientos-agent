@@ -19,6 +19,7 @@ from app.api.imports import router as imports_router
 from app.api.jobs import router as jobs_router
 from app.api.merges import router as merges_router
 from app.api.organizations import router as organizations_router
+from app.api.research import router as research_router
 from app.api.workspaces import router as workspaces_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
@@ -51,4 +52,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(discovery_router)
     app.include_router(agent_executions_router)
     app.include_router(claims_router)
+    app.include_router(research_router)
     return app

@@ -15,12 +15,13 @@ import {
   getOrganization,
   unarchiveOrganization,
 } from "@/features/organizations/client";
+import { ResearchTab } from "@/features/research/ResearchTab";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "contacts", label: "Contacts" },
-  { id: "research", label: "Research", stub: "Research results arrive in subphase 4G." },
+  { id: "research", label: "Research" },
   { id: "solutions", label: "Solutions", stub: "Proposed solutions arrive in subphase 6N." },
   {
     id: "communications",
@@ -193,6 +194,7 @@ export function OrganizationProfile({ id }: { id: string }) {
           </div>
         )}
         {tab === "contacts" && <ContactsTab orgId={id} archived={archived || merged} />}
+        {tab === "research" && <ResearchTab orgId={id} readOnly={merged} />}
         {"stub" in current && (
           <div className="rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground">
             {current.stub}

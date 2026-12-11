@@ -1,0 +1,166 @@
+# Industry taxonomy (4E). The classifier picks one industry and, when it can, one sub-industry from
+# this file, or "unknown". Ids are lowercase letters, digits and underscores and are stored in
+# organization_profiles, so rename an id only together with a data migration. Labels and
+# descriptions can change freely; they are what the model reads.
+#
+# "unknown" is required and has no sub-industries: it is the answer whenever the claims do not
+# clearly show what the organization does.
+
+version: 1
+
+industries:
+  - id: education
+    label: Education
+    description: Teaches students or learners.
+    sub_industries:
+      - id: k12_school
+        label: School (K-12)
+        description: Primary, secondary or senior secondary school, private or public.
+      - id: preschool
+        label: Preschool
+        description: Play school, nursery, kindergarten or day care with teaching.
+      - id: coaching
+        label: Coaching and tuition
+        description: Coaching centre, tuition classes, test preparation.
+      - id: higher_education
+        label: Higher education
+        description: College, university or degree-granting institute.
+      - id: online_education
+        label: Online education
+        description: Courses, cohorts or tutoring delivered online, including education channels.
+      - id: vocational_training
+        label: Vocational training
+        description: Skills, trade or professional certification training.
+
+  - id: healthcare
+    label: Healthcare
+    description: Diagnoses, treats or cares for patients.
+    sub_industries:
+      - id: clinic
+        label: Clinic
+        description: General practice, family clinic or specialist outpatient clinic.
+      - id: hospital
+        label: Hospital
+        description: Hospital or nursing home with in-patient beds.
+      - id: dental
+        label: Dental
+        description: Dental clinic or practice.
+      - id: diagnostics
+        label: Diagnostics
+        description: Pathology lab, imaging or diagnostic centre.
+      - id: pharmacy
+        label: Pharmacy
+        description: Chemist or pharmacy.
+      - id: wellness
+        label: Wellness and therapy
+        description: Physiotherapy, counselling, Ayurveda, yoga therapy and similar.
+
+  - id: media_creator
+    label: Media and creators
+    description: Publishes content to an audience.
+    sub_industries:
+      - id: video_creator
+        label: Video creator
+        description: YouTube or other video channel run by a person or small team.
+      - id: podcast
+        label: Podcast
+        description: Audio show or podcast network.
+      - id: digital_publisher
+        label: Digital publisher
+        description: News site, blog, newsletter or magazine.
+
+  - id: retail
+    label: Retail and trade
+    description: Sells goods to customers or businesses.
+    sub_industries:
+      - id: store
+        label: Store
+        description: Physical shop or showroom.
+      - id: ecommerce
+        label: E-commerce
+        description: Sells mainly online.
+      - id: wholesale
+        label: Wholesale and distribution
+        description: Supplies goods to other businesses.
+
+  - id: hospitality
+    label: Hospitality and travel
+    description: Hosts, feeds or moves guests.
+    sub_industries:
+      - id: restaurant
+        label: Restaurant and food service
+        description: Restaurant, cafe, catering or cloud kitchen.
+      - id: hotel
+        label: Hotel and stay
+        description: Hotel, guest house, homestay or resort.
+      - id: travel
+        label: Travel
+        description: Travel agency or tour operator.
+
+  - id: professional_services
+    label: Professional services
+    description: Sells expertise to clients.
+    sub_industries:
+      - id: legal
+        label: Legal
+        description: Law firm or legal practice.
+      - id: accounting
+        label: Accounting and tax
+        description: Chartered accountants, bookkeeping, tax filing.
+      - id: consulting
+        label: Consulting
+        description: Management, HR or business consulting.
+      - id: real_estate
+        label: Real estate
+        description: Brokerage, property management or developers.
+      - id: it_services
+        label: IT and software services
+        description: Software development, IT support or digital agencies.
+
+  - id: fitness_beauty
+    label: Fitness and beauty
+    description: Gyms, studios, salons and spas.
+    sub_industries:
+      - id: gym
+        label: Gym and studio
+        description: Gym, fitness, dance or yoga studio.
+      - id: salon
+        label: Salon and spa
+        description: Hair, beauty or spa services.
+
+  - id: manufacturing
+    label: Manufacturing
+    description: Makes physical products.
+    sub_industries:
+      - id: factory
+        label: Factory
+        description: Production plant or workshop.
+
+  - id: nonprofit
+    label: Non-profit and community
+    description: Trusts, NGOs, religious and community organizations.
+    sub_industries:
+      - id: ngo
+        label: NGO and charity
+        description: Charitable trust, foundation or NGO.
+      - id: religious
+        label: Religious
+        description: Temple, church, mosque, gurdwara or religious trust.
+      - id: association
+        label: Association
+        description: Club, society, association or federation.
+
+  - id: government
+    label: Government and public sector
+    description: Government departments, bodies and public-sector undertakings.
+    sub_industries: []
+
+  - id: finance
+    label: Finance
+    description: Banks, lenders, insurance and investment firms.
+    sub_industries: []
+
+  - id: unknown
+    label: Unknown
+    description: The claims do not clearly show what the organization does.
+    sub_industries: []

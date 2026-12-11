@@ -482,3 +482,136 @@ raises `FetchError` with a stable `code`: `invalid_url`, `blocked_scheme`, `bloc
   to the database; the research pipeline (4D) records which run used which URLs.
 - `make search q="Name" c=City [w=site] [p=tavily]` runs it with the real settings and prints the candidates.
 - Tests: `tests/test_search.py` (fake, `SearchRun`, Tavily through a mocked transport, ranking and inference).
+
+## Page claim extraction (4C)
+
+`app/agents/org_research/extract.py` is the Org Research Agent's core: `extract_page_claims(llm, OrgBrief, PageInput)`
+turns the text of one page into `Claim`s (3E). Prompt `org_research` v1; output `PageExtractionOutput`, a list of
+`{claim, category, excerpt, confidence}` with one of twelve categories (identity, services, departments, contact,
+location, digital_tools, size, audience, people, affiliation, history, operations).
+
+- The model only quotes; the agent sets `source_url` (the page) and the status after a **post-check**: the excerpt must
+  literally appear in the page text (case, whitespace and typographic quotes and dashes ignored, nothing else) and be at
+  least 8 characters, and every email address and phone number in the claim text must be on the page (a phone matches
+  on its last 8 digits). A claim that passes is `sourced`; one that fails is kept as `unverified`, confidence capped at
+  0.3, with the invented excerpt dropped so it is never shown as a quote.
+- Only the first `RESEARCH_PAGE_MAX_CHARS` (12,000) characters go to the model; excerpts are checked against the whole
+  text. The same fact twice on one page is kept once. An empty page makes no call.
+- `run_page_extraction(...)` runs one page as a tracked execution (agent `org_research.extract`, 3D) and stores its
+  claims linked to the execution.
+- Tests: `tests/test_org_research_extract.py` (post-check rules with scripted replies, and a replay of the sample school,
+  cassette `tests/fixtures/llm/org_research/extract_sunrise_public_school.json`), `tests/db/test_org_research_extract_db.py`
+  (tracking). Eval suite `org_research_extract`. **The cassette was seeded from hand-written replies through the fake
+  provider** because no real model key was set; re-record it with `make test-record k=test_replayed_school` once
+  `LLM_PROVIDER` names a real provider, review the diff and commit it.
+
+## Research pipeline (4D)
+
+`app/services/research.py` runs one bounded research run for one organization; `jobs/research_organization.py` is its
+background job (`research_organization`, `max_tries=1` so a retry never pays twice). Tables: `organization_research`
+(one row per run, never overwritten) and `organization_profiles` (one per organization, pointing at the latest run).
+`research_claims.research_id` links each claim to the run that found it.
+
+- **Where**: the organization's website domain, or else one inferred by the search tool (4B), recorded as
+  `domain_source="search"` with a warning for the owner. No domain at all fails the run with a clear message.
+- **Which pages**: the start page first, then candidates from its internal links and the search tool's own-site results,
+  same domain only, scored by words in the path and link text (about and contact 50; services, courses, admissions 40;
+  departments, doctors, fees 30; news and blog 10; minus 10 per path level below two). Files, login, cart, legal and
+  feed pages are skipped. At most `RESEARCH_MAX_PAGES` (8) pages are tried; failed fetches count.
+- **Failures**: a page that cannot be fetched (any `FetchError`), redirects off the site, or fails extraction is recorded
+  on the run with its error and the run goes on. Running out of the daily AI budget stops the run with
+  `stop_reason="budget"`, keeping what was found. The run fails only when no page could be read, the domain is unknown,
+  or on an unexpected error (logged; the run shows a generic message).
+- **Merging**: claims from different pages are one claim when they share a contact value (email, or phone by its last 10
+  digits), or the same category and text, or the same category and excerpt; the kept copy is sourced before unverified,
+  then the higher confidence, then the earlier page. Counts are on the run (`claims_found`, `claims_merged`,
+  `claims_demoted`).
+- **Re-runs**: every run is a new row and older runs and their claims stay. A claim a user confirmed or rejected earlier is
+  not stored again when found again (`claims_kept_reviewed`), so reviews survive and rejected claims do not come back.
+  The organization's **current claims** are those of the latest successful run, every reviewed claim, and claims that
+  did not come from a run (`services.research.current_claims`).
+- **Steps** registered with `register_research_step` run after the claims are stored: validation (4F, order 10),
+  classification (4E, 20) and confidence (4F, 30). A step failing with an LLM error becomes a run warning.
+- **Tracking and cost**: the run is a parent agent execution (`org_research`); every page, classification and validation
+  call is a child execution. The run records pages tried, read and failed, search calls and cost, LLM calls and cost
+  (`cost_known=False` if a model had no price). On finishing, success or failure, it publishes `research.completed`
+  with workspace, organization, run id, status, claims and pages read.
+- **Merges**: runs follow the winner of an organization merge; the loser's profile moves only when the winner has none.
+  Both move back on undo.
+- **API** (`app/api/research.py`, all under `/organizations/{id}/research`): `POST` starts a run (409 while one is
+  active or for a merged organization; 400 when the LLM provider is not configured), `GET` is the overview (profile,
+  latest and active run with progress and a status message, counts), `GET /runs`, `GET /runs/{run_id}` (with pages),
+  `GET /claims` (current claims). A run whose job failed outside the handler shows as failed.
+- Tests: `tests/db/test_research_pipeline.py` against a fake site (`tests/helpers/research.SiteFetcher`) and scripted
+  extraction replies.
+
+## Industry classification and context summary (4E)
+
+`knowledge/taxonomy.yaml` lists industries and sub-industries (education, healthcare, media and creators, retail,
+hospitality, professional services, fitness and beauty, manufacturing, non-profit, government, finance, and the
+required `unknown`); `app/services/taxonomy.py` loads and checks it (unique lowercase ids, `unknown` present, no
+sub-industries under it). Ids are stored, so renaming one needs a data migration.
+
+`app/agents/org_research/classify.py` (prompt `org_research_classify` v1, agent `org_research.classify`) reads the
+organization's current claims that are sourced, inferred or confirmed and not flagged by validation, numbered, and
+returns an industry and sub-industry with confidence and cited claims, a size range with unit, digital-maturity signals
+(`digital` or `manual`, each cited) and maturity (low, medium, high, unknown), and a summary in two parts:
+
+- **Known**: points that cite claims. A point whose citations do not name a usable claim is moved to Assumed.
+- **Assumed**: points with the reason they are only assumptions. They are also stored as `assumption` claims
+  (category `context`) of the run, so they can be reviewed like any claim.
+
+Post-checks: an industry outside the taxonomy, without a cited claim, or below confidence 0.5 becomes `unknown`; a
+sub-industry must belong to the industry; a size range needs `min <= max`, and without a citation its basis is
+`assumed` and confidence at most 0.3; maturity without cited signals is `unknown`. With fewer than
+`RESEARCH_CLASSIFY_MIN_CLAIMS` (3) usable claims no model is called: the profile says `unknown` with a note. Results go to
+`organization_profiles` (industry, sub_industry, industry_confidence, size_min/max/unit/basis/confidence, evidence claim
+ids, digital_maturity and signals, summary_known, summary_assumed, classification_note, classified_at). The
+organization's own `industry` field is never overwritten.
+
+Tests: `tests/test_org_research_classify.py` (taxonomy, post-checks, insufficient data, and a replay of the sample school,
+cassette `tests/fixtures/llm/org_research/classify_sunrise_public_school.json`, **also seeded from a hand-written reply**;
+re-record with `make test-record k=test_replayed_school_classifies`), plus pipeline tests in
+`tests/db/test_research_validation.py`. Eval suite `org_research_classify`.
+
+## Research validation and uncertainty (4F)
+
+`app/services/research_validation.py` adds two pipeline steps and the review helpers.
+
+- **Flags** (`research_claims.flags`, a list of `{code, message, related}`) are written on the run's claims and never
+  change a status; they ask a person to look. Claims a user already reviewed are compared against but never flagged.
+  - Deterministic: `excerpt_missing` (a sourced excerpt is no longer in the cached page text), `invalid_email`,
+    `invalid_phone` (checked with `phonenumbers` in `DEFAULT_PHONE_REGION`).
+  - Contradiction rules: `conflicting_phone` (more than one phone number: all are flagged, each pointing at the others),
+    `differs_from_record` (the organization's saved phone is not among those found), `conflicting_year` (different
+    founding years), `conflicting_size` (counts of one unit more than 25% apart).
+  - Model check (when `RESEARCH_LLM_CONTRADICTION_CHECK` is on and there are at least two claims): one call per run,
+    prompt `org_research_validate` v1, agent `org_research.validate`, returns groups of claim numbers that cannot all be
+    true (`contradiction`). If it fails, the rule flags still stand and the run gets a warning.
+- **Profile issues and confidence**: `issues` lists `site_unreachable`, `domain_inferred`, `no_sourced_claims` and
+  `industry_unknown`. `confidence` (0 to 1) is `0.6 * evidence + 0.4 * coverage`: evidence is the mean weight of the
+  non-rejected claims (confirmed 1.0, sourced 0.8, inferred 0.4, assumption 0.15, unverified 0.1; sourced and inferred
+  scaled by their confidence; halved when flagged and unreviewed), coverage is sourced or confirmed claims out of 8;
+  then times 0.7, 0.8, 0.85 or 0.5 for the issues above and 0.95 per flagged claim (not below 0.75). It is recomputed
+  after every review.
+- **Needs confirmation**: current claims not yet reviewed that are flagged, unverified, an assumption, inferred, or below
+  60% confidence, flagged ones first, each with its reasons: `GET /organizations/{id}/research/needs-confirmation`.
+- **Review**: `PATCH /organizations/{id}/research/claims/{claim_id}` with `{"status": "confirmed" | "rejected" |
+  "reopen"}` and/or `{"claim_text": ...}` (the 3E rules: only a user confirms or rejects, editing marks `edited`).
+  Confirmed and rejected claims survive re-runs (4D). `POST /organizations/{id}/research` re-runs.
+- **Staleness**: the overview's `profile.stale` is true when research is older than `RESEARCH_STALE_AFTER_DAYS` (30).
+- Tests: `tests/db/test_research_validation.py`.
+
+## Research UI (4G)
+
+The organization profile's **Research** tab (`frontend/src/features/research/ResearchTab.tsx`, client in
+`research-client.ts`, through the existing `/api/organizations/...` proxy):
+
+- a run button (disabled while a run is active and for merged organizations) with live status and progress, polled every
+  1.5 s while a run is active (until 12D brings push updates); a failed last run, run warnings and a stale banner;
+- the profile: industry with sub-industry and confidence, size range (marked "estimate" when assumed), digital maturity
+  and its signals, research confidence, issues, and the Known and Assumed summary side by side;
+- claims grouped by status with badges (Sourced, Inferred, Assumption, Unverified, Confirmed, Rejected), category,
+  confidence, the source excerpt and a link to the page, the reasons a claim needs confirmation, and Confirm, Reject,
+  Reopen and Edit controls; a filter shows only claims needing confirmation;
+- run history, each run expandable to its pages (read, failed or skipped, with claims found or the error).
