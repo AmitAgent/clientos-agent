@@ -218,8 +218,12 @@ export function ContactsTab({ orgId, archived }: { orgId: string; archived: bool
                 {contact.email && (
                   <p>
                     {contact.email}{" "}
-                    <span className="text-xs text-muted-foreground">
-                      ({contact.email_validity})
+                    <span
+                      className="text-xs text-muted-foreground"
+                      title={contact.email_validity_reason ?? undefined}
+                    >
+                      ({contact.email_validity}
+                      {contact.email_role_account && ", shared mailbox"})
                     </span>
                   </p>
                 )}

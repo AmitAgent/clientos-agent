@@ -1,45 +1,74 @@
-"""Dispatch (8G): the only path from an approved draft to a provider.
+"""Dispatch (8G, 9A): the only path from an approved draft to a provider.
 
 ``dispatch_message`` evaluates the send policy, records the decision, and only when every rule
-passes records the outbound message (8B) and hands it to the channel's sender. No other module
-calls a sender (``tests/test_dispatch_only_path.py`` searches the code).
+passes records the outbound message (8B) and hands it on. No other module reaches a sender or an
+email provider (``tests/test_dispatch_only_path.py`` searches the code).
 
-Outcomes:
+Email (9A): the message is rendered (``services/email_render.py``: text and HTML, footer,
+unsubscribe, Message-ID, threading), stored on the log, and a ``send_email`` job is queued. The
+job calls ``deliver_email`` here, which:
+
+* skips a message already sent or cancelled (a retried job never sends twice);
+* refuses a message left ``sending`` by an interrupted attempt (it may have gone; sending again
+  could duplicate it) and marks it failed for the owner to check;
+* validates an address never checked (9C), then checks consent and the recipient allow-list again
+  just before sending (an unsubscribe may have
+  arrived meanwhile) and cancels the message when either says no;
+* marks the log ``sending`` and commits before calling the provider; a temporary failure puts it
+  back to ``queued`` and the job retries; a permanent one (or the last attempt) marks it failed.
+
+Other channels still call their channel sender directly (Phase 10 moves them to jobs).
+
+Outcomes of ``dispatch_message``:
 
 * denied: the draft stays as it was; the decision says why.
-* no sender for the channel's provider yet (Phase 9-10): the message is recorded as ``queued``
-  and the draft is ``queued``; nothing leaves the app.
+* queued: email waiting for its job, or a provider not set up yet.
 * sent: the message is ``sent`` with the provider's id, the draft and target are ``sent``, and a
   lead before Contacted moves to Contacted (7B); a missing lead is created first.
-* the provider fails: the message is ``failed`` with the error and the draft returns to
-  ``approved`` so it can be tried again.
+* failed: the provider refused; the draft returns to ``approved`` so it can be tried again.
 """
 
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+import uuid
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.errors import AppError
 from app.integrations.channels.base import OutboundMessage, SenderError, get_sender
+from app.integrations.email.base import EmailMessage, EmailSendError, get_email_provider
 from app.models.campaign import CampaignTarget, TargetStatus
-from app.models.communication import CommunicationLog, MessageStatus
+from app.models.communication import CommunicationChannel, CommunicationLog, MessageStatus
 from app.models.message_draft import DraftStatus, MessageDraft, SendDecision
 from app.models.organization import Organization
+from app.models.organization_contact import OrganizationContact
 from app.models.user import User
-from app.services import communications, leads
+from app.services import communications, consent, email_render, email_validation, leads
+from app.services.jobs import EnqueueFn, enqueue_job
 from app.services.lead_stages import LeadStage
-from app.services.send_policy import SendEvaluation, evaluate_send
+from app.services.send_policy import SendEvaluation, evaluate_send, recipient_allowed
+from app.services.tenancy import get_scoped
 
 logger = logging.getLogger(__name__)
+
+SEND_EMAIL_JOB = "send_email"
 
 BEFORE_CONTACT = {
     LeadStage.DISCOVERED.value,
     LeadStage.RESEARCHED.value,
     LeadStage.SOLUTION_PREPARED.value,
+}
+DONE = {
+    MessageStatus.SENT.value,
+    MessageStatus.DELIVERED.value,
+    MessageStatus.READ.value,
+    MessageStatus.BOUNCED.value,
+    MessageStatus.COMPLAINED.value,
 }
 
 
@@ -53,6 +82,7 @@ class DispatchResult:
     decision: SendDecision
     evaluation: SendEvaluation
     log: CommunicationLog | None = None
+    job_id: uuid.UUID | None = None
 
     @property
     def outcome(self) -> str:
@@ -75,6 +105,41 @@ async def _mark_contacted(session: AsyncSession, draft: MessageDraft) -> None:
     )
 
 
+async def _mark_sent(
+    session: AsyncSession,
+    log: CommunicationLog,
+    draft: MessageDraft | None,
+    *,
+    provider: str,
+    provider_message_id: str,
+    now: datetime,
+) -> None:
+    log.status = MessageStatus.SENT.value
+    log.error = None
+    log.provider = provider
+    log.provider_message_id = provider_message_id
+    log.sent_at = now
+    if draft is None:
+        await session.flush()
+        return
+    draft.status = DraftStatus.SENT.value
+    draft.sent_at = now
+    target = await session.get(CampaignTarget, draft.target_id) if draft.target_id else None
+    if target is not None:
+        target.status = TargetStatus.SENT.value
+        target.sent_at = now
+    await session.flush()
+    await _mark_contacted(session, draft)
+
+
+def _mark_failed(log: CommunicationLog, draft: MessageDraft | None, error: str) -> None:
+    log.status = MessageStatus.FAILED.value
+    log.error = error
+    if draft is not None and draft.status in (DraftStatus.QUEUED.value, DraftStatus.SENT.value):
+        draft.status = DraftStatus.APPROVED.value
+        draft.queued_at = None
+
+
 async def dispatch_message(
     session: AsyncSession,
     draft: MessageDraft,
@@ -82,8 +147,10 @@ async def dispatch_message(
     *,
     actor: User | None = None,
     now: datetime | None = None,
+    enqueue: EnqueueFn | None = None,
 ) -> DispatchResult:
-    """Send one draft if the policy allows it. Flushes; the caller commits."""
+    """Send one draft if the policy allows it. Flushes; the caller commits (queueing an email
+    job commits too)."""
     now = now or clock()
     evaluation = await evaluate_send(session, draft, settings, now=now)
     decision = SendDecision(
@@ -134,7 +201,9 @@ async def dispatch_message(
     draft.status = DraftStatus.QUEUED.value
     draft.queued_at = now
     draft.communication_log_id = log.id
-    target = await session.get(CampaignTarget, draft.target_id) if draft.target_id else None
+    if draft.channel == "email":
+        result = DispatchResult(decision, evaluation, log)
+        return await _queue_email(session, draft, log, channel, result, settings, enqueue)
 
     sender = get_sender(channel.provider)
     if sender is None:
@@ -154,21 +223,134 @@ async def dispatch_message(
             )
         )
     except SenderError as exc:
-        log.status = MessageStatus.FAILED.value
-        log.error = str(exc)
-        draft.status = DraftStatus.APPROVED.value
-        draft.queued_at = None
+        _mark_failed(log, draft, str(exc))
         await session.flush()
         return DispatchResult(decision, evaluation, log)
-    log.status = MessageStatus.SENT.value
-    log.provider = sent.provider
-    log.provider_message_id = sent.provider_message_id
-    log.sent_at = now
-    draft.status = DraftStatus.SENT.value
-    draft.sent_at = now
-    if target is not None:
-        target.status = TargetStatus.SENT.value
-        target.sent_at = now
-    await session.flush()
-    await _mark_contacted(session, draft)
+    await _mark_sent(
+        session,
+        log,
+        draft,
+        provider=sent.provider,
+        provider_message_id=sent.provider_message_id,
+        now=now,
+    )
     return DispatchResult(decision, evaluation, log)
+
+
+async def _queue_email(
+    session: AsyncSession,
+    draft: MessageDraft,
+    log: CommunicationLog,
+    channel: CommunicationChannel,
+    result: DispatchResult,
+    settings: Settings,
+    enqueue: EnqueueFn | None,
+) -> DispatchResult:
+    rendered = await email_render.render(session, draft, log, channel, settings)
+    log.data = {
+        **log.data,
+        "message_id": rendered.message_id,
+        "references": rendered.message.headers.get("References"),
+        "unsubscribe_url": rendered.unsubscribe_url,
+        "email": asdict(rendered.message),
+    }
+    if get_email_provider(channel.provider, settings) is None:
+        log.data = {**log.data, "waiting_for_provider": channel.provider}
+        await session.flush()
+        return result
+    try:
+        job = await enqueue_job(
+            session,
+            draft.workspace_id,
+            SEND_EMAIL_JOB,
+            {"log_id": str(log.id)},
+            enqueue=enqueue,
+        )
+    except AppError as exc:
+        _mark_failed(log, draft, exc.message)
+        await session.flush()
+        return result
+    log.data = {**log.data, "job_id": str(job.id)}
+    await session.flush()
+    result.job_id = job.id
+    return result
+
+
+async def deliver_email(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    log_id: uuid.UUID,
+    settings: Settings,
+    *,
+    last_attempt: bool = True,
+) -> dict[str, Any]:
+    """Send one queued email (the ``send_email`` job). Commits; raises EmailSendError to retry."""
+    log = await get_scoped(session, CommunicationLog, log_id, workspace_id)
+    if log is None:
+        return {"skipped": "missing"}
+    draft = await session.get(MessageDraft, log.draft_id) if log.draft_id else None
+    if log.status in DONE:
+        return {"skipped": "already sent"}
+    if log.status == MessageStatus.CANCELLED.value:
+        return {"skipped": "cancelled"}
+    if log.status == MessageStatus.SENDING.value:
+        _mark_failed(
+            log,
+            draft,
+            "An earlier attempt stopped after handing the message to the provider. It was not "
+            "sent again to avoid a duplicate; check the provider's log before retrying.",
+        )
+        await session.commit()
+        return {"failed": "interrupted"}
+    if log.status != MessageStatus.QUEUED.value:
+        return {"skipped": log.status}
+
+    # Checked again: an unsubscribe or a new suppression may have arrived since the decision.
+    org = await session.get(Organization, log.organization_id)
+    contact = await session.get(OrganizationContact, log.contact_id) if log.contact_id else None
+    assert org is not None
+    if contact is not None and contact.email and contact.email_checked_at is None:
+        await email_validation.validate_contact(contact, settings)  # 9C: never send unchecked
+    decision = await consent.can_contact(session, org, contact, "email")
+    problem = None
+    if not decision.allowed:
+        problem = decision.reason or "Consent no longer allows this message."
+    elif not recipient_allowed(log.address or "", settings):
+        problem = f"{log.address} is not in ALLOWED_RECIPIENTS."
+    if problem:
+        log.status = MessageStatus.CANCELLED.value
+        log.error = problem
+        if draft is not None:
+            draft.status = DraftStatus.CANCELLED.value
+        await session.commit()
+        return {"cancelled": problem}
+
+    channel = await session.get(CommunicationChannel, log.channel_id) if log.channel_id else None
+    provider = get_email_provider(channel.provider, settings) if channel else None
+    if provider is None:
+        return {"skipped": "no provider"}
+    message = EmailMessage(**log.data["email"])
+
+    log.status = MessageStatus.SENDING.value
+    await session.commit()
+    try:
+        sent = await provider.send(message)
+    except EmailSendError as exc:
+        if exc.permanent or last_attempt:
+            _mark_failed(log, draft, str(exc))
+            await session.commit()
+            return {"failed": str(exc)}
+        log.status = MessageStatus.QUEUED.value
+        log.error = str(exc)
+        await session.commit()
+        raise
+    await _mark_sent(
+        session,
+        log,
+        draft,
+        provider=sent.provider,
+        provider_message_id=sent.provider_message_id,
+        now=clock(),
+    )
+    await session.commit()
+    return {"sent": sent.provider_message_id}

@@ -25,6 +25,7 @@ class DraftStatus(StrEnum):
     REJECTED = "rejected"
     QUEUED = "queued"
     SENT = "sent"
+    CANCELLED = "cancelled"  # withdrawn while queued: the person unsubscribed (9D)
 
 
 class MessageKind(StrEnum):

@@ -1009,3 +1009,87 @@ if any other module imports the sender registry or a provider library. API:
 `POST /drafts/{id}/queue`, `POST /campaigns/{id}/send` (oldest approval first, stops at a cap or
 quiet hours), `GET /drafts/{id}/decisions`.
 
+
+## Email channel (9A-9H)
+
+Migration `3e9b54b9171a` adds `email_events` and `unmatched_emails`, `campaigns.pause_reason`
+and `complaint_count`, and contact email-validation fields. New message statuses: `sending`,
+`complained`, `cancelled`; new draft status `cancelled`. Provider choice: Amazon SES (setup in
+`docs/EMAIL_SETUP.md`).
+
+### Sending (9A, 9B)
+
+`integrations/email`: the `EmailProvider` contract (`EmailMessage` with text, HTML and headers;
+`EmailSendError(permanent=...)`), adapters `smtp` (Mailpit in development, any SMTP server) and
+`ses` (SES v2 `SendEmail` with the raw MIME message, a per-process rate limiter at
+`SES_MAX_SEND_RATE`), and a test-only `fake`. An email channel's `provider` picks the adapter.
+
+`dispatch_message` (8G) renders an allowed email (`services/email_render.py`: footer with sender,
+company and `EMAIL_FOOTER_ADDRESS`, unsubscribe link, `Message-ID`, `Reply-To`
+`sender+<log id>@domain`, `In-Reply-To`/`References` from the conversation, `List-Unsubscribe` and
+`List-Unsubscribe-Post`), stores it on the log and queues a `send_email` job keyed by the log id.
+The job calls `dispatch.deliver_email`, which sends at most once: a sent or cancelled log is
+skipped, a log left `sending` by an interrupted attempt is failed instead of resent, the address
+is validated if it never was (9C), and consent and the allow-list are checked again just before
+sending. A temporary provider error puts the log back to `queued` for the job's retry.
+
+Outside production every recipient must match `ALLOWED_RECIPIENTS` (send policy rule
+`allowed_recipient`). `tests/test_dispatch_only_path.py` now also fails if anything outside
+dispatch and the provider packages reaches an email provider or imports `boto3`/`smtplib`.
+
+### Address validation (9C)
+
+`services/email_validation.py`: syntax (`email-validator`), a disposable-domain list, MX lookup
+(`dnspython`, cached `EMAIL_MX_CACHE_TTL_SECONDS`), role mailbox flag. Runs on contact create and
+update, `POST /organizations/{id}/contacts/{cid}/validate-email`, and in the send job. `invalid`
+blocks sending through the consent gate; a DNS timeout leaves `unknown`.
+
+### Unsubscribe (9D)
+
+`services/unsubscribe.py`: HMAC-signed tokens (key derived from `JWT_SECRET`, no expiry).
+`GET /u/{token}` shows a confirmation page (opening a link must not unsubscribe: mail scanners
+open links); `POST /u/{token}` (the button and RFC 8058 one-click) suppresses the address on every
+channel, moves the lead to Do not contact, cancels queued messages and open drafts, and declines
+open campaign targets. No login; a changed token gets a 400 page.
+
+### Bounces and complaints (9E)
+
+`POST /webhooks/email/ses` takes SNS messages: the signature is verified against the AWS
+certificate (`integrations/email/sns.py`, SignatureVersion 1 and 2, certificate URL must be an
+AWS SNS host) and the topic must be in `SES_SNS_TOPIC_ARNS`, else 403. SES notifications become
+provider-neutral `DeliveryEvent`s applied by `services/email_events.py`, each stored once in
+`email_events` (unique per provider event and address). Hard bounce: log `bounced`, email
+suppression, contacts invalid. Soft bounce: counted; `EMAIL_SOFT_BOUNCE_LIMIT` suppress.
+Complaint: log `complained`, suppression on every channel, campaign `complaint_count`. Delivery:
+`delivered` unless already bounced or complained.
+
+### Authentication check (9F)
+
+`services/dns_check.py` reads SPF (on the MAIL FROM domain when given), the SES Easy DKIM CNAMEs
+(`SES_DKIM_TOKENS`), DMARC and the MAIL FROM MX. `GET /settings/email-auth[?domain=&mail_from=]`
+reports each record as ok, missing, invalid or unknown; the default domain is the active email
+channel's.
+
+### Inbound email (9G)
+
+`services/inbound_email.py` parses a raw message, cuts quoted history, flags automatic replies
+(`Auto-Submitted`, `X-Autoreply`, `Precedence`, out-of-office subjects) and matches it by
+`In-Reply-To`/`References`, then the plus-address tag, then (for mail to one of our channel
+addresses) a contact with the sender's address. Matched mail is an inbound log in the same
+conversation (Message-ID as provider id, so re-ingesting is a no-op); a human reply marks the
+campaign target `replied`; `message.received` is published after commit. Mail to our addresses
+that matches nothing goes to `unmatched_emails` (`GET /communications/unmatched`). Sources: SES
+receipt notifications on the same webhook, and Mailpit in development (`jobs/ingest_email.py`,
+`make mail-ingest`, `POST /communications/ingest`).
+
+### Deliverability (9H)
+
+`services/deliverability.py` counts sent, delivered, bounced and complained email per sending
+domain per local day. Over `DELIVERABILITY_WINDOW_DAYS`, once `DELIVERABILITY_MIN_SAMPLE` emails
+went out, a bounce rate above `DELIVERABILITY_BOUNCE_RATE_MAX` or a complaint rate above
+`DELIVERABILITY_COMPLAINT_RATE_MAX` makes the domain unhealthy; after each hard bounce or
+complaint `enforce` pauses the workspace's active email campaigns with `pause_reason` (shown on
+the campaign page, cleared on resume). Warm-up: day N of sending from a domain allows
+`EMAIL_WARMUP_CAPS[N-1]` emails. Both feed the send policy's `sender_health` rule through
+`register_health_check` (whose checks now receive the evaluation time). `GET /deliverability`
+returns the numbers, the verdict and the paused campaigns.

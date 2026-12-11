@@ -1,7 +1,8 @@
 import uuid
+from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Model, TenantScopedMixin
@@ -37,6 +38,11 @@ class OrganizationContact(TenantScopedMixin, Model):
     is_publicly_listed: Mapped[bool] = mapped_column(default=False)
     is_decision_maker: Mapped[bool] = mapped_column(default=False)
     email_validity: Mapped[str] = mapped_column(String(20), default=EmailValidity.UNKNOWN.value)
+    # Address validation (9C): why it is not valid, a shared role mailbox (info@, office@), when
+    # it was checked.
+    email_validity_reason: Mapped[str | None] = mapped_column(String(300), default=None)
+    email_role_account: Mapped[bool] = mapped_column(default=False, server_default="false")
+    email_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     # Consent (8A): the basis, and per channel True (opted in), False (opted out) or None (not
     # asked). An opt-out always wins; services/consent.py decides.
     consent_basis: Mapped[str] = mapped_column(

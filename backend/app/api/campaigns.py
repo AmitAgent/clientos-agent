@@ -56,6 +56,8 @@ def read_campaign(campaign: Campaign, counts: dict[str, int]) -> CampaignRead:
         started_at=campaign.started_at,
         paused_at=campaign.paused_at,
         completed_at=campaign.completed_at,
+        pause_reason=campaign.pause_reason,
+        complaint_count=campaign.complaint_count or 0,
         created_at=campaign.created_at,
         updated_at=campaign.updated_at,
         counts=counts,

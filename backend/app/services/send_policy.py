@@ -21,6 +21,8 @@ Rules (settings in parentheses):
 * ``ai_not_paused``: the conversation with this contact is not paused.
 * ``sender_health``: an active channel exists for the channel kind, and every registered health
   check (deliverability, 9H) passes.
+* ``allowed_recipient`` (email, 9A): outside production the address must match
+  ``ALLOWED_RECIPIENTS`` (an address, or ``@domain`` for the domain and its subdomains).
 """
 
 from __future__ import annotations
@@ -54,8 +56,9 @@ from app.services import consent
 
 NOT_SENT = (MessageStatus.FAILED.value, MessageStatus.BOUNCED.value)
 
+# (session, workspace, channel, now) -> (ok, why not)
 HealthCheck = Callable[
-    [AsyncSession, uuid.UUID, CommunicationChannel], Awaitable[tuple[bool, str | None]]
+    [AsyncSession, uuid.UUID, CommunicationChannel, datetime], Awaitable[tuple[bool, str | None]]
 ]
 _HEALTH_CHECKS: list[HealthCheck] = []
 
@@ -99,6 +102,22 @@ class SendEvaluation:
 
     def add(self, rule: str, ok: bool, message: str) -> None:
         self.rules.append(RuleResult(rule, ok, message))
+
+
+def recipient_allowed(address: str, settings: Settings) -> bool:
+    """Always true in production; elsewhere the address must be on the allow-list."""
+    if settings.app_env == "production":
+        return True
+    address = address.strip().lower()
+    domain = address.rsplit("@", 1)[-1]
+    for entry in settings.allowed_recipient_list:
+        if entry.startswith("@"):
+            allowed = entry[1:]
+            if domain == allowed or domain.endswith("." + allowed):
+                return True
+        elif address == entry:
+            return True
+    return False
 
 
 def local(now: datetime, settings: Settings) -> datetime:
@@ -285,6 +304,18 @@ async def evaluate_send(
         else f"The conversation is paused: {paused.ai_paused_reason or 'no reason given'}.",
     )
 
+    # recipient allow-list (outside production)
+    if draft.channel == "email" and settings.app_env != "production":
+        ok = bool(result.address) and recipient_allowed(result.address or "", settings)
+        result.add(
+            "allowed_recipient",
+            ok,
+            "The recipient is on the development allow-list."
+            if ok
+            else f"Outside production only ALLOWED_RECIPIENTS get email; "
+            f"{result.address or 'no address'} is not on it.",
+        )
+
     # sender health
     channel = await session.scalar(
         select(CommunicationChannel)
@@ -301,7 +332,7 @@ async def evaluate_send(
     else:
         problems = []
         for check in list(_HEALTH_CHECKS):
-            ok, message = await check(session, org.workspace_id, channel)
+            ok, message = await check(session, org.workspace_id, channel, now)
             if not ok:
                 problems.append(message or "A sender health check failed.")
         result.add(

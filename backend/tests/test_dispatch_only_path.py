@@ -1,8 +1,9 @@
-"""8G: ``services/dispatch.py`` is the only path from the app to a channel sender.
+"""8G, 9A: ``services/dispatch.py`` is the only path from the app to a channel sender or an email
+provider.
 
-A code search over ``app/``: no module outside the channel package and dispatch may import the
-sender registry or call a sender, and no module outside the channel package may import a provider
-library. A message can then only leave through ``dispatch_message``, which runs the send policy.
+A code search over ``app/``: no module outside the provider packages and dispatch may import the
+sender or provider registries or call them, and no module outside the provider packages may import
+a provider library. A message can then only leave through dispatch, which runs the send policy.
 """
 
 from __future__ import annotations
@@ -11,11 +12,21 @@ import ast
 from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1] / "app"
-CHANNELS = APP / "integrations" / "channels"
+PROVIDER_PACKAGES = (APP / "integrations" / "channels", APP / "integrations" / "email")
+CHANNEL_MODULES = ("app.integrations.channels", "app.integrations.email")
 DISPATCH = APP / "services" / "dispatch.py"
 
 # Names that hand out or are senders.
-SENDER_NAMES = {"get_sender", "ChannelSender", "SenderFactory", "_SENDERS"}
+SENDER_NAMES = {
+    "get_sender",
+    "ChannelSender",
+    "SenderFactory",
+    "_SENDERS",
+    "get_email_provider",
+    "EmailProvider",
+    "EmailProviderFactory",
+    "_EMAIL_PROVIDERS",
+}
 # Libraries that talk to a messaging provider. Add new ones here when a channel adapter lands.
 PROVIDER_MODULES = {
     "smtplib",
@@ -33,7 +44,9 @@ PROVIDER_MODULES = {
 
 
 def _python_files() -> list[Path]:
-    return sorted(p for p in APP.rglob("*.py") if CHANNELS not in p.parents)
+    return sorted(
+        p for p in APP.rglob("*.py") if not any(pkg in p.parents for pkg in PROVIDER_PACKAGES)
+    )
 
 
 def _violations(path: Path, source: str) -> list[str]:
@@ -45,7 +58,7 @@ def _violations(path: Path, source: str) -> list[str]:
             module = node.module or ""
             if any(module == m or module.startswith(m + ".") for m in PROVIDER_MODULES):
                 found.append(f"{path}:{node.lineno} imports provider library {module}")
-            if module.startswith("app.integrations.channels") and not allowed_sender:
+            if module.startswith(CHANNEL_MODULES[0]) and not allowed_sender:
                 found.append(f"{path}:{node.lineno} imports {module}")
             if not allowed_sender and any(a.name in SENDER_NAMES for a in node.names):
                 found.append(f"{path}:{node.lineno} imports a sender name from {module}")
@@ -53,7 +66,7 @@ def _violations(path: Path, source: str) -> list[str]:
             for alias in node.names:
                 if any(alias.name == m or alias.name.startswith(m + ".") for m in PROVIDER_MODULES):
                     found.append(f"{path}:{node.lineno} imports provider library {alias.name}")
-                if alias.name.startswith("app.integrations.channels") and not allowed_sender:
+                if alias.name.startswith(CHANNEL_MODULES) and not allowed_sender:
                     found.append(f"{path}:{node.lineno} imports {alias.name}")
         elif isinstance(node, ast.Name) and node.id in SENDER_NAMES and not allowed_sender:
             found.append(f"{path}:{node.lineno} uses {node.id}")
@@ -80,6 +93,9 @@ def test_the_search_catches_a_direct_call() -> None:
         "import smtplib\n",
         "from twilio.rest import Client\n",
         "sender = get_sender('smtp')\n",
+        "from app.integrations.email import get_email_provider\n",
+        "import app.integrations.email.ses\n",
+        "import boto3\n",
     ):
         assert _violations(elsewhere, source), source
     assert not _violations(DISPATCH, "from app.integrations.channels.base import get_sender\n")

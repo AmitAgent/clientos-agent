@@ -84,8 +84,10 @@ async def change_status(session: AsyncSession, campaign: Campaign, action: str) 
         campaign.started_at = stamp
     elif action == "pause":
         campaign.paused_at = stamp
+        campaign.pause_reason = None  # paused by the owner
     elif action == "resume":
         campaign.paused_at = None
+        campaign.pause_reason = None
     elif action == "complete":
         campaign.completed_at = stamp
     await session.flush()

@@ -21,6 +21,10 @@ dependencies = [
     "trafilatura>=2.0",
     "pyyaml>=6",
     "pypdf>=5",
+    "email-validator>=2.2",
+    "dnspython>=2.7",
+    "boto3>=1.35",
+    "cryptography>=44",
 ]
 
 [dependency-groups]
@@ -46,6 +50,11 @@ extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# These modules import the outreach test fixtures by name so pytest finds them; the tests then
+# take those fixtures as parameters, which ruff reads as redefinitions.
+"tests/db/test_email_*.py" = ["F811"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]

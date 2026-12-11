@@ -232,7 +232,14 @@ export function CampaignDetail({ id }: { id: string }) {
           role="status"
           className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
         >
-          This campaign is paused. Nothing is sent until you resume it.
+          {c.pause_reason ?? "This campaign is paused. Nothing is sent until you resume it."}
+          {c.pause_reason && " Check deliverability before resuming."}
+        </p>
+      )}
+      {c.complaint_count > 0 && (
+        <p role="status" className="text-sm text-red-700">
+          {c.complaint_count} {c.complaint_count === 1 ? "person" : "people"} marked this
+          campaign&apos;s email as spam. They will not be contacted again.
         </p>
       )}
 

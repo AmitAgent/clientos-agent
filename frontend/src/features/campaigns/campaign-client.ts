@@ -8,7 +8,7 @@ export type CampaignAction = "activate" | "pause" | "resume" | "complete" | "arc
 export type TargetStatus =
   "pending" | "drafted" | "approved" | "sent" | "replied" | "declined" | "skipped";
 export type DraftStatus =
-  "draft" | "pending_approval" | "approved" | "rejected" | "queued" | "sent";
+  "draft" | "pending_approval" | "approved" | "rejected" | "queued" | "sent" | "cancelled";
 
 export const TARGET_STATUSES: TargetStatus[] = [
   "pending",
@@ -34,6 +34,9 @@ export interface Campaign {
   started_at: string | null;
   paused_at: string | null;
   completed_at: string | null;
+  /** Set when the system paused it (deliverability, 9H). */
+  pause_reason: string | null;
+  complaint_count: number;
   created_at: string;
   updated_at: string;
   counts: Partial<Record<TargetStatus, number>>;

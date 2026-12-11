@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings, get_settings
 from app.integrations.llm import get_llm_client
 from app.main import create_app
+from app.services.email_validation import set_mx_lookup
 from tests.helpers.fake_llm import ReplayLLMClient
 
 CASSETTES = Path(__file__).parent / "fixtures" / "llm"
@@ -18,6 +19,21 @@ def pytest_addoption(parser):
         default=False,
         help="Record LLM cassettes with the real provider in LLM_PROVIDER (costs money).",
     )
+
+
+@pytest.fixture(autouse=True)
+def no_dns():
+    """Email validation (9C) never reaches DNS in tests: every domain has an MX record except
+    those with "nomx" in them or under .invalid."""
+
+    async def lookup(domain: str, timeout: float) -> list[str]:
+        if "nomx" in domain or domain.endswith(".invalid"):
+            return []
+        return [f"mx.{domain}"]
+
+    set_mx_lookup(lookup)
+    yield
+    set_mx_lookup(None)
 
 
 @pytest.fixture
