@@ -12,10 +12,11 @@ async function handle(request: Request, context: Context) {
       { status: 404 },
     );
   }
-  return forward(request, `/organizations/${path.join("/")}`);
+  return forward(request, `/organizations/${path.join("/")}`, new URL(request.url).search);
 }
 
 export const GET = handle;
 export const POST = handle;
 export const PATCH = handle;
+export const PUT = handle;
 export const DELETE = handle;

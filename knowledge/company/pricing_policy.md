@@ -13,6 +13,11 @@ TODO: The pricing model (per student, per month, one-time setup, and so on) and 
 
 TODO: Each plan with its price and what it includes. Mark prices that are only starting points.
 
+## Day rate
+
+TODO: One line in the form "Day rate: INR 6,000 to 9,000" (your real range). The builder's estimator uses it for an
+owner-only price band; it is never shown to clients.
+
 ## Discounts and exceptions
 
 TODO: Which discounts exist, who may approve them, and the largest discount allowed.

@@ -12,7 +12,8 @@ function fail(status: number, code: string, message: string) {
 /**
  * Forwards a request to FastAPI with the session cookie as a bearer token. Status codes and
  * error bodies pass through unchanged so the browser can show field-level errors. JSON and
- * multipart (file upload) bodies are supported; CSV downloads keep their file name.
+ * multipart (file upload) bodies are supported; downloads (CSV, PDF) pass through byte for byte
+ * and keep their file name.
  */
 export async function forward(request: Request, backendPath: string, search = "") {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
@@ -55,7 +56,7 @@ export async function forward(request: Request, backendPath: string, search = ""
   };
   const disposition = upstream.headers.get("content-disposition");
   if (disposition) responseHeaders["Content-Disposition"] = disposition;
-  return new NextResponse(await upstream.text(), {
+  return new NextResponse(await upstream.arrayBuffer(), {
     status: upstream.status,
     headers: responseHeaders,
   });

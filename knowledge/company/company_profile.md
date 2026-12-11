@@ -7,7 +7,9 @@ doc_type: company_profile
 
 ## Who we are
 
-TODO: Company name, founding year, city, and the team behind it in two or three sentences.
+Company name: TODO (shown on exported proposals)
+
+TODO: Founding year, city, and the team behind it in two or three sentences.
 
 ## Who we serve
 

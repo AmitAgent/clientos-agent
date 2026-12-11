@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8">
+<title>{{ proposal.title }}</title>
+<style>
+@font-face {
+  font-family: "Noto Sans";
+  src: url("data:font/ttf;base64,{{ fonts.NotoSans }}") format("truetype");
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  src: url("data:font/ttf;base64,{{ fonts.NotoSansDevanagari }}") format("truetype");
+  font-weight: 100 900;
+}
+@page { size: A4; margin: 18mm 16mm 20mm; }
+:root { --ink: #1f2328; --muted: #5b636e; --rule: #d9dde3; --accent: #1f4e79; }
+* { box-sizing: border-box; }
+html { font-size: 11pt; }
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Noto Sans", "Noto Sans Devanagari", sans-serif;
+  line-height: 1.55;
+  -webkit-print-color-adjust: exact;
+}
+:lang(hi) body, body:lang(hi) { font-family: "Noto Sans Devanagari", "Noto Sans", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 0; }
+header { border-bottom: 2px solid var(--accent); padding-bottom: 14px; margin-bottom: 22px; }
+.brand { color: var(--accent); font-weight: 700; letter-spacing: 0.02em; font-size: 0.95rem; }
+h1 { font-size: 1.65rem; line-height: 1.25; margin: 6px 0 8px; }
+.meta { color: var(--muted); font-size: 0.85rem; }
+h2 { font-size: 1.15rem; color: var(--accent); margin: 26px 0 8px; break-after: avoid; }
+p { margin: 0 0 10px; }
+ul, ol { margin: 0 0 10px; padding-left: 20px; }
+li { margin-bottom: 4px; }
+section { break-inside: auto; }
+.summary-page { break-after: page; }
+.summary-page .box {
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--accent);
+  padding: 14px 18px;
+  border-radius: 4px;
+}
+footer {
+  margin-top: 36px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+</style>
+</head>
+<body>
+<main>
+{% if one_page %}
+  <div class="summary-page" id="one-page">
+    <header>
+      {% if branding.company %}<div class="brand">{{ branding.company }}</div>{% endif %}
+      <div class="meta">{{ t.one_page }} · {{ t.prepared_for }} {{ organization.name }}</div>
+    </header>
+    <div class="box">
+    {% for section in one_page %}
+      <section data-key="{{ section.key }}">
+        <h2>{{ section.title }}</h2>
+        {% for block in section.body | paragraphs %}
+          {% if block.list %}<ul>{% for item in block.list %}<li>{{ item }}</li>{% endfor %}</ul>
+          {% elif block.steps %}<ol>{% for item in block.steps %}<li>{{ item }}</li>{% endfor %}</ol>
+          {% else %}<p>{{ block.text }}</p>{% endif %}
+        {% endfor %}
+      </section>
+    {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+  <header>
+    {% if branding.company %}<div class="brand">{{ branding.company }}</div>{% endif %}
+    <h1>{{ proposal.title }}</h1>
+    <div class="meta">
+      {{ t.prepared_for }} {{ organization.name }} · {{ t.version }} {{ proposal.version }}
+      · {{ generated_at.strftime("%d %b %Y") }}
+    </div>
+  </header>
+
+{% for section in sections %}
+  <section data-key="{{ section.key }}">
+    <h2>{{ section.title }}</h2>
+    {% for block in section.body | paragraphs %}
+      {% if block.list %}<ul>{% for item in block.list %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% elif block.steps %}<ol>{% for item in block.steps %}<li>{{ item }}</li>{% endfor %}</ol>
+      {% else %}<p>{{ block.text }}</p>{% endif %}
+    {% endfor %}
+  </section>
+{% endfor %}
+
+  <footer>
+    {% if branding.company %}<div>{{ branding.company }}</div>{% endif %}
+    {% for line in branding.contact %}<div>{{ line }}</div>{% endfor %}
+  </footer>
+</main>
+</body>
+</html>

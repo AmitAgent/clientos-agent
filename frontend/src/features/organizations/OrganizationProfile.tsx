@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
+import { BuilderPanel } from "@/features/builder/BuilderPanel";
 import { ContactsTab } from "@/features/organizations/ContactsTab";
 import { DuplicatesPanel, MergedBanner, MergeHistory } from "@/features/organizations/MergePanel";
 import { OrganizationForm } from "@/features/organizations/OrganizationForm";
@@ -22,7 +23,7 @@ const TABS = [
   { id: "overview", label: "Overview" },
   { id: "contacts", label: "Contacts" },
   { id: "research", label: "Research" },
-  { id: "solutions", label: "Solutions", stub: "Proposed solutions arrive in subphase 6N." },
+  { id: "solutions", label: "Solutions" },
   {
     id: "communications",
     label: "Communications",
@@ -195,6 +196,7 @@ export function OrganizationProfile({ id }: { id: string }) {
         )}
         {tab === "contacts" && <ContactsTab orgId={id} archived={archived || merged} />}
         {tab === "research" && <ResearchTab orgId={id} readOnly={merged} />}
+        {tab === "solutions" && <BuilderPanel orgId={id} readOnly={merged} />}
         {"stub" in current && (
           <div className="rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground">
             {current.stub}

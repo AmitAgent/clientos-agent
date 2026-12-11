@@ -123,7 +123,8 @@ async def test_eval_runs_with_the_fake_provider_and_writes_a_report(reports, cap
     (markdown,) = (reports / "reports").glob("*-fake.md")
     (report,) = (reports / "reports").glob("*-fake.json")
     results = json.loads(report.read_text())["results"]
-    assert {r["case"] for r in results} == set(org_slugs())
+    # One case per sample organization, plus cases that compare them (builder differentiation).
+    assert set(org_slugs()) <= {r["case"] for r in results}
     assert all(r["score"] == 1 and r["error"] is None for r in results)
     assert "| example_claims | lotus_family_clinic | 100% |" in markdown.read_text()
     assert "Report:" in capsys.readouterr().out
@@ -131,7 +132,7 @@ async def test_eval_runs_with_the_fake_provider_and_writes_a_report(reports, cap
 
 async def test_eval_record_then_replay(reports, monkeypatch):
     case = example_claims.SUITE.cases[0]
-    real = FakeLLMClient(case.fake_replies(load_org(case.org)))
+    real = FakeLLMClient(list(case.fake_replies(load_org(case.org))))
     monkeypatch.setattr(eval_run, "get_llm_client", lambda settings, provider=None: real)
 
     # Only the first case has a reply scripted, so the others fail; the first is recorded.
