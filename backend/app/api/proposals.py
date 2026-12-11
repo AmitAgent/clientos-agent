@@ -20,8 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, CurrentWorkspace
 from app.core.errors import AppError
+from app.core.events import PROPOSAL_APPROVED, dispatcher
 from app.db.session import get_session
-from app.models.builder import SolutionProposal
+from app.models.builder import ProposalStatus, SolutionProposal
 from app.models.organization import Organization
 from app.schemas.builder import (
     LintRead,
@@ -96,6 +97,16 @@ async def change_status(
     row = await review.transition_proposal(session, row, body.status, user)
     await session.commit()
     await session.refresh(row)
+    if row.status == ProposalStatus.APPROVED.value:
+        # Leads (7B) move to "Solution prepared" when they are still before it.
+        await dispatcher.publish(
+            PROPOSAL_APPROVED,
+            {
+                "workspace_id": str(row.workspace_id),
+                "organization_id": str(row.organization_id),
+                "proposal_id": str(row.id),
+            },
+        )
     return await read_proposal(session, row)
 
 

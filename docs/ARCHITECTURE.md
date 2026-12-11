@@ -859,3 +859,56 @@ results and weak areas in `docs/EVAL_NOTES.md`.
 Tests: `tests/test_builder_units.py` (post-checks, guardrail rules, estimator, scoring, blueprint schema) and
 `tests/db/test_builder_pipeline.py` (every stage through the API and the job with scripted model replies,
 prerequisites, reviews, versioning, staleness, approval and overrides, export, tenant isolation).
+
+## Leads and CRM (7A-7C)
+
+**Stages.** The product README that listed the eleven lead stages is not in the repository (REPO_AUDIT.md), and the
+roadmap names only some of them; `app/services/lead_stages.py` is now the source of truth:
+
+| Stage | Meaning | Can move to (plus Rejected and Do not contact from every open stage) |
+| --- | --- | --- |
+| Discovered | found or added, not researched | Researched, Contacted |
+| Researched | research succeeded | Solution prepared, Contacted |
+| Solution prepared | a proposal was approved (6O) | Researched, Contacted |
+| Contacted | first outreach sent | Replied, Interested, Human intervention required, Demo scheduled |
+| Replied | they answered | Contacted, Interested, Human intervention required, Demo scheduled |
+| Interested | they want to talk | Human intervention required, Demo scheduled, Converted |
+| Human intervention required | the owner must step in (12A) | Contacted, Interested, Demo scheduled, Converted |
+| Demo scheduled | a demo is booked (12G) | Interested, Human intervention required, Converted |
+| Converted | became a client; final here (18A) | none |
+| Rejected | not a fit or declined; needs a reason | Discovered, Researched |
+| Do not contact | opted out; needs a reason | Discovered, with a reason |
+
+A reason (5+ characters) is required to enter Rejected or Do not contact and to leave Do not contact (the send policy,
+8G, still checks suppression). `GET /leads/stages` serves this matrix to the UI.
+
+**Tables (7A, migration `2433544dd529`).** `leads` (organization, stage, owner, source, stage reason,
+`stage_changed_at`, `archived_at`) with a partial unique index: one lead per organization where `archived_at` is
+null. `lead_activities` is the append-only timeline (created, stage_changed, owner_changed, note, merged, archived,
+restored) with from/to stage, reason, actor (`user` or `system`) and data; its `created_at` comes from the
+application clock so several entries written in one transaction keep their order.
+
+**Automatic moves (7B)**, `services/leads.py`, subscribed to domain events in the API app and the worker:
+`organization.created` creates the lead at Discovered (owner: the workspace's only member); `research.completed`
+with status succeeded moves Discovered to Researched; `proposal.approved` (published by `POST /proposals/{id}/status`)
+moves Discovered or Researched to Solution prepared, through Researched. A hook creates a missing lead first and never
+moves a lead that is past or off its path. Hooks run after the publisher's commit in their own session; a failure is
+logged and never breaks the publisher. `make leads-backfill [w=<workspace>]` gives existing organizations a lead
+(Researched when they have a succeeded research run) and is safe to re-run.
+
+**Merges.** Leads move to the winner with their timelines; when both organizations had an active lead the loser's is
+archived (the winner's stays active). Revert moves it back and restores it.
+
+**API.** `GET /leads` (filters: `stage` repeatable, `owner_id`, `unassigned`, `q` on name and city,
+`include_archived`; sort and paging; `counts` per stage for board columns), `POST /leads` (409 `lead_exists`),
+`GET/PATCH /leads/{id}` (owner), `POST /leads/{id}/stage` (422 `illegal_transition` naming the allowed stages, 422
+`reason_required`), `POST /leads/{id}/notes`, `GET /leads/{id}/activities` (newest first), `GET /leads/stages`,
+`GET /leads/owners`, `GET /organizations/{id}/lead`.
+
+**UI (7C).** `/leads` (`features/leads/LeadsPage.tsx`): board and table views (`?view=table`), search, owner filter
+(including unassigned) and stage filter with counts; cards drag between columns, the server decides and a refused move
+shows its message; Rejected and Do not contact ask for a reason first; the drawer (`?lead=<id>`) and the
+organization's Lead tab share `LeadDetail` (stage, owner, move to an allowed stage, note, timeline).
+
+Tests: `tests/test_lead_stages.py` (matrix) and `tests/db/test_leads.py` (automatic lead, hooks, illegal moves,
+reasons, timeline, owners, filters, merge and revert, backfill, tenant isolation).

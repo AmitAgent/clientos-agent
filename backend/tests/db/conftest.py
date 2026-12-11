@@ -72,3 +72,16 @@ class ScopedWidget(TenantScopedMixin, Model):
 @pytest.fixture
 def scoped_widget_cls():
     return ScopedWidget
+
+
+@pytest.fixture(autouse=True)
+def lead_hook_sessions(db_session, monkeypatch):
+    """Lead event hooks (7B) open their own sessions; keep them inside the test's transaction."""
+    import app.services.leads as leads
+
+    def factory():
+        return AsyncSession(
+            bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
+        )
+
+    monkeypatch.setattr(leads, "session_factory", lambda: factory)
