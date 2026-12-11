@@ -1,5 +1,5 @@
 # ClientOS AI — local development infrastructure (subphase 1B).
-# Start with `make infra-up`. Qdrant is added in subphase 5A.
+# Start with `make infra-up`. Qdrant (vector store) was added in subphase 5A.
 # Values come from infra/.env (copy infra/.env.example). Dev-only credentials.
 
 name: clientos
@@ -54,6 +54,26 @@ services:
       timeout: 3s
       retries: 10
 
+  # Vector store for the knowledge base (5A). REST on 6333; gRPC is not used or exposed.
+  qdrant:
+    image: qdrant/qdrant:v1.15.4
+    container_name: clientos-qdrant
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    ports:
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
+    volumes:
+      - clientos_qdrant_data:/qdrant/storage
+    healthcheck:
+      # The image has no curl or wget; bash can open the port itself.
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   clientos_postgres_data:
   clientos_redis_data:
+  clientos_qdrant_data:

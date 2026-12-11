@@ -1,0 +1,115 @@
+# Industry pack: education (5E). Schools, coaching centres and other teaching organizations.
+# Pain points are hypotheses to confirm with the client, never facts about one organization.
+# Format and rules: docs/ARCHITECTURE.md, "Industry packs and company knowledge (5E)".
+
+version: 1
+industry: education
+name: Education
+summary: >-
+  Schools, coaching centres and colleges run on a yearly cycle of admissions, classes, exams and
+  fee collection, with parents as a second audience next to students. Much of the work is
+  repetitive coordination between the office, teachers and families, often on paper, in
+  spreadsheets and in WhatsApp groups.
+sub_industries: [k12_school, preschool, coaching, higher_education, vocational_training]
+
+departments:
+  - id: leadership
+    name: Principal and management
+    description: Principal, director or trustees. Decide on budgets, policies and new systems.
+  - id: admissions
+    name: Admissions
+    description: Handles enquiries, campus visits, entrance tests and enrolment for new students.
+  - id: academics
+    name: Academics
+    description: Teachers and coordinators who plan lessons, take attendance and run exams.
+  - id: accounts
+    name: Accounts and fees
+    description: Collects fees, issues receipts, follows up on dues and handles concessions.
+  - id: front_office
+    name: Front office
+    description: Answers parent calls and visits, issues certificates and keeps records.
+  - id: transport
+    name: Transport
+    description: Runs school buses or vans, routes and pickup schedules.
+
+workflows:
+  - id: admission_enquiries
+    name: Admission enquiries to enrolment
+    departments: [admissions, front_office]
+    description: An enquiry by phone, walk-in or website becomes a visit, a test and an admission.
+    steps:
+      - Record the enquiry and the student's class
+      - Call back and schedule a campus visit or test
+      - Collect forms and documents
+      - Confirm admission and the first fee payment
+  - id: fee_collection
+    name: Fee collection
+    departments: [accounts, front_office]
+    description: Term or monthly fees are announced, collected, receipted and followed up when late.
+    steps:
+      - Publish the fee schedule
+      - Collect payments at the counter, by bank transfer or online
+      - Issue receipts
+      - Remind parents with dues
+  - id: attendance
+    name: Daily attendance
+    departments: [academics]
+    description: Teachers mark attendance and absent students' parents are informed.
+  - id: exams_and_results
+    name: Exams and report cards
+    departments: [academics, leadership]
+    description: Exams are scheduled, marks entered and report cards shared with parents.
+  - id: parent_communication
+    name: Parent communication
+    departments: [front_office, academics, leadership]
+    description: Circulars, holidays, events and individual updates reach parents.
+
+pain_points:
+  - id: manual_fee_followups
+    statement: Fee dues are tracked in registers or spreadsheets and followed up by phone calls.
+    workflows: [fee_collection]
+    signals:
+      - Fees can only be paid at the school office
+      - No online payment option on the website
+      - Fee notices published as PDFs or images
+    questions:
+      - How do you know which parents have not paid this term?
+      - How much staff time goes into fee reminders each month?
+  - id: lost_admission_enquiries
+    statement: Admission enquiries from calls and walk-ins are not recorded, so follow-ups are missed.
+    workflows: [admission_enquiries]
+    signals:
+      - Admission forms only available on paper
+      - Website lists only a phone number for admissions
+    questions:
+      - Where do you record a new admission enquiry?
+      - How many enquiries became admissions last season?
+  - id: scattered_parent_messages
+    statement: Parent communication is spread across WhatsApp groups, notes in diaries and calls.
+    workflows: [parent_communication, attendance]
+    signals:
+      - Circulars posted as images on social media
+      - Several WhatsApp numbers listed for different classes
+    questions:
+      - How do parents hear about a holiday or a change in timing today?
+      - Do parents get told the same day when their child is absent?
+  - id: slow_report_cards
+    statement: Marks are entered twice (registers, then a spreadsheet) and report cards take weeks.
+    workflows: [exams_and_results]
+    signals:
+      - Results published as scanned sheets
+    questions:
+      - How do teachers enter marks, and who prepares report cards?
+      - How long after exams do parents receive report cards?
+
+terminology:
+  - term: PTM
+    meaning: Parent-teacher meeting.
+  - term: TC
+    meaning: Transfer certificate, issued when a student leaves the school.
+  - term: Session
+    meaning: The academic year, usually April to March in India.
+  - term: CBSE / ICSE / State board
+    meaning: The examination board a school is affiliated to.
+  - term: Concession
+    meaning: A fee discount for siblings, staff children or financial need.

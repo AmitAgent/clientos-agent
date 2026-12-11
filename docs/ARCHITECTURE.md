@@ -615,3 +615,145 @@ The organization profile's **Research** tab (`frontend/src/features/research/Res
   confidence, the source excerpt and a link to the page, the reasons a claim needs confirmation, and Confirm, Reject,
   Reopen and Edit controls; a filter shows only claims needing confirmation;
 - run history, each run expandable to its pages (read, failed or skipped, with claims found or the error).
+
+## Vector store and embeddings (5A)
+
+Two provider interfaces, each with a registry like the LLM and search layers (AD-11):
+
+- `app/integrations/embeddings/`: `EmbeddingProvider.embed(texts, kind="document"|"query")` returns one vector per text
+  of `dimensions` length, with tokens and an estimated cost; failures raise `EmbeddingError` with a safe message.
+  Adapters: `fake` (default; hashed bag of words, deterministic, offline) and `openai` (any OpenAI-compatible
+  `/embeddings` API; batches of `EMBEDDING_BATCH_SIZE`, retries 429 and 5xx with backoff and `Retry-After`, checks
+  every vector's length). Picked by `EMBEDDING_PROVIDER`.
+- `app/integrations/vector/`: `VectorStore` with `ensure_collection`, `upsert`, `search`, `count`, `delete` and
+  `set_payload`. Adapters: `qdrant` (default; REST via httpx, `QDRANT_URL`) and `memory` (in-process, tests). Picked by
+  `VECTOR_STORE`.
+- **Tenant filtering**: every call takes a `workspace_id` (a UUID, or `ValueError`). `upsert` writes it into each
+  payload, overwriting any value the caller set; `search`, `count`, `delete` and `set_payload` always add
+  `workspace_id == <id>` to the filter, refuse a caller filter on `workspace_id`, and `delete` and `set_payload` refuse
+  an empty filter. The Qdrant adapter also drops any hit whose payload names another workspace. In Qdrant,
+  `workspace_id` is a keyword index marked `is_tenant`, so each workspace's points are stored together.
+- **Filters** map a payload key to a value or a list (any of them); `None` in a list also matches a missing key.
+- **Collection naming**: `<VECTOR_COLLECTION_PREFIX>_<purpose>_<model>_<dimensions>`, lowercase with `_`, e.g.
+  `clientos_knowledge_text_embedding_3_small_1536`. One collection per purpose and embedding model holds every
+  workspace (filtered as above). A different model or size gives a different collection, so vectors from two models are
+  never compared; documents are then reindexed (5B). Collections use cosine distance and keyword indexes on
+  `document_id`, `doc_type` and `industry`, and a bool index on `approved`.
+- Local Qdrant: `infra/docker-compose.yml`, `mem_limit: 768m`; memory measured in `docs/KNOWLEDGE_SETUP.md`.
+- Tests: `tests/test_vector_store.py` runs every contract test on both the memory store and a real Qdrant (skipped
+  locally when Qdrant is down, required in CI, which runs Qdrant as a service), plus the OpenAI adapter against a
+  mocked transport.
+
+## Knowledge document ingestion (5B)
+
+Table `knowledge_documents` (`app/models/knowledge_document.py`): title, `doc_type` (company_profile, services,
+pricing_policy, security_privacy, faq, capabilities, case_study, industry_notes, other), optional taxonomy `industry`,
+source (`upload` or `company_file` with its `source_path`), file name and format, the **extracted text**, its sha256,
+`version`, indexing state (`status` pending, indexing, indexed or failed; `error`; `job_id`; `collection`,
+`embedding_model`, `chunk_count`, `indexed_version`, `indexed_at`, embedding tokens and cost) and approval (`approved`,
+`approved_by_id`, `approved_at`).
+
+- **Files** (`services/knowledge_files.py`): `.md`/`.markdown`, `.txt` (UTF-8, or UTF-16 with a BOM) and `.pdf` with a
+  text layer (pypdf, page by page, up to 300 pages). Scanned, encrypted, damaged, binary and empty files are refused
+  with a clear message. At most `KNOWLEDGE_MAX_UPLOAD_BYTES` (5 MB). Only the text is stored, so reindexing never needs
+  the file again.
+- **Chunking** (`services/chunking.py`): Markdown is cut into sections at headings (not inside code fences); each chunk
+  stays in one section and carries its heading path ("FAQ > How long does onboarding take?"). Paragraphs are packed up
+  to `KNOWLEDGE_CHUNK_CHARS` (1,200); longer ones split at sentences, then spaces; chunks after the first in a section
+  start with the previous chunk's last `KNOWLEDGE_CHUNK_OVERLAP` (150) characters. Text files are one section; PDFs one
+  section per page ("Page 3"). The embedded text is title, heading path and body. Deterministic.
+- **Ingestion** (`services/knowledge.ingest_document`, job `ingest_document`): chunk, embed, upsert. Point ids are
+  `uuid5(document id, chunk position)`, so ingesting again overwrites the same points; chunks beyond the new count, and
+  every point in a collection no longer used, are deleted. Re-ingesting is idempotent. Each payload has `document_id`,
+  `doc_type`, `industry`, `approved`, `version`, `ordinal`, `heading`, `title`, `text` and `content_hash`. After
+  indexing, `approved` in the payload is set again from Postgres, in case it changed meanwhile. Embedding or store
+  failures are retried by the job runner; after the last attempt, or when the providers are not configured, the
+  document is `failed` with the reason. A job whose document changed version since it was queued does nothing.
+- **Approval**: only approved documents are searchable. Approving writes the payload first, then Postgres, so a store
+  failure changes nothing (503). Replacing a document's text (company files) bumps `version` and clears the approval.
+- **Delete** removes the vectors first, then the row; if the store is down nothing is deleted (503).
+- **API** (`app/api/knowledge.py`, all workspace-scoped): `GET /knowledge/config` (provider, model, collection,
+  whether it is usable and why not, limits, document types, industries), `GET /knowledge/documents`, `POST
+  /knowledge/documents` (multipart `file`, `doc_type`, optional `title` and `industry`; 202, queues indexing; 400 when
+  the providers are not configured, 413 too large, 422 bad file, type or industry), `GET /knowledge/documents/{id}`
+  (with text), `POST /knowledge/documents/{id}/reindex` (409 while indexing), `POST /knowledge/documents/{id}/approval`
+  `{"approved": bool}`, `DELETE /knowledge/documents/{id}`. Each document reports `searchable` (approved and indexed at
+  its current version) and `needs_reindex` (indexed at an older version or with another embedding model). A document
+  whose job failed outside the handler shows as failed.
+- Tests: `tests/test_chunking.py`, `tests/db/test_knowledge.py` (service tests on the memory store and real Qdrant, API
+  tests on the memory store).
+
+## Retrieval API (5C)
+
+`app/services/retrieval.retrieve(session, workspace_id, query, deps, doc_type=, industry=, k=, min_score=)` and `POST
+/knowledge/search` `{query, doc_type?, industry?, k?, min_score?}`. Retrieval never generates text.
+
+- Embeds the question (`kind="query"`), searches the knowledge collection in the workspace with `approved: true`,
+  `doc_type` (one or a list) and, when `industry` is given, that industry or none (generic documents).
+- Every hit is checked against Postgres: the document exists in the workspace, is approved, and the hit's `version` is
+  the indexed version. A stale payload (for example text replaced but not yet reindexed) is never returned.
+- Returns up to `k` (`KNOWLEDGE_DEFAULT_K`, 5; at most 50) chunks scoring at least `min_score`
+  (`KNOWLEDGE_MIN_SCORE`, 0.3), each with chunk and document ids, title, type, industry, heading, position, text, score
+  and a citation ("Title > Heading path").
+- **No-answer signal**: `answerable` is false when no chunk passes, with `reason` `no_knowledge` (nothing approved and
+  indexed matches the filters) or `below_threshold` (with `best_score` and up to three `near_misses` for the test box).
+  Callers must say they do not know instead of guessing.
+- Errors: 422 `invalid_query` (empty, longer than 2,000 characters, bad `k`, unknown type or industry), 400 when the
+  providers are not configured, 503 when the embedding API or store fails.
+- Tests in `tests/db/test_knowledge.py`: a known FAQ question returns the right chunk first, an off-topic question is
+  not answerable, the threshold is tunable, filters by type and industry, and the **cross-tenant leak test**: the same
+  question in another workspace returns nothing (not even near misses), on the memory store and a real Qdrant.
+
+## Knowledge UI (5D)
+
+Agent Management (`/agents`) links to **Knowledge** (`/agents/knowledge`,
+`frontend/src/features/knowledge/KnowledgeManager.tsx`, client `knowledge-client.ts`, proxy
+`/api/knowledge/[...path]`):
+
+- the embedding provider, model, store and threshold in use, or why the knowledge base is unavailable;
+- an upload form (file, optional title, type, industry);
+- the documents with type, industry, indexing status ("Waiting to be indexed", "Indexing...", "Indexed · N chunks",
+  "Indexing failed" with the reason; polled every 1.5 s while any document is being indexed), "Searchable", "Approved"
+  or "Not approved", "Needs reindex", version, source and dates, and Approve or Unapprove, Reindex and Delete (with a
+  confirmation step);
+- a test box (question, optional type and industry) showing whether the question is answerable, the chunks with
+  citation and score, and the closest matches under the threshold.
+
+## Industry packs and company knowledge (5E)
+
+**Industry packs** are YAML files, one folder per industry: `knowledge/packs/<industry>/pack.yaml`, where `<industry>`
+is a taxonomy id (4E) or `generic`. Shipped: `education`, `media_creator` (YouTube and other creators) and `generic`
+(the fallback, required). A new industry needs only a new folder; no code names an industry.
+
+```yaml
+version: 1
+industry: education               # must equal the folder name; a taxonomy id or "generic"
+name: Education
+summary: ...
+sub_industries: [k12_school]      # optional, must be under the industry in the taxonomy
+departments: [{id, name, description}]
+workflows: [{id, name, description, departments: [department ids], steps: [...]}]
+pain_points: [{id, statement, workflows: [workflow ids], signals: [...], questions: [...]}]  # hypotheses
+terminology: [{term, meaning}]
+```
+
+`app/services/industry_packs.py` loads and validates them: unknown keys, wrong version, empty sections, malformed or
+duplicate ids, references to unknown departments or workflows, a folder that does not match, an industry or
+sub-industry not in the taxonomy, a missing generic pack, or bad YAML raise `PackError` naming the file.
+`pack_for(industry)` returns the industry's pack or the generic one. API (authenticated, the same for every workspace):
+`GET /industry-packs` (summaries) and `GET /industry-packs/{industry}` (404 unless `fallback=true`, which returns the
+generic pack with `fallback: true`). Every response has `kind: "hypotheses"` and a note, and every pain point
+`status: "hypothesis"`: packs describe an industry, never one organization. Agents that use packs (Phase 6) must keep
+that label.
+
+**Company knowledge** is `knowledge/company/*.md`: templates for company profile, services, pricing policy, security
+and privacy, FAQ, Institute OS capabilities and case studies, with front matter (`title`, `doc_type`) and `TODO:`
+markers for the owner. `make knowledge-import [approve=1] [w=<workspace-id>]` (`scripts/import_company_knowledge.py`,
+`services/company_knowledge.py`) imports them through 5B: files still containing `TODO` are skipped, each file is one
+document per workspace keyed by `source_path`, re-importing updates changed files in place (new version, approval
+cleared) and leaves unchanged ones alone, and indexing runs in the command itself. Setup and the manual check are in
+`docs/KNOWLEDGE_SETUP.md`.
+
+Tests: `tests/test_industry_packs.py` (shipped packs load, fallback, a new folder is enough, thirteen malformed cases)
+and `tests/db/test_knowledge.py` (company import: TODO skipping, idempotency, update and re-approval, templates parse;
+packs API labels hypotheses).

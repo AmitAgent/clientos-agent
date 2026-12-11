@@ -1,0 +1,89 @@
+# Industry pack: media and content creators (5E). YouTube channels, podcasts, small publishers.
+# Pain points are hypotheses to confirm with the client, never facts about one organization.
+
+version: 1
+industry: media_creator
+name: Content creators
+summary: >-
+  Creators and small media teams publish videos, podcasts or articles on a schedule and earn from
+  ads, sponsorships, memberships and their own courses or products. A few people juggle ideas,
+  production, publishing, community replies and brand deals, usually with a patchwork of tools.
+sub_industries: [video_creator, podcast, digital_publisher]
+
+departments:
+  - id: creator
+    name: Creator
+    description: The face of the channel. Decides topics, records and approves what goes out.
+  - id: production
+    name: Production
+    description: Scripting, editing, thumbnails and captions; often freelancers.
+  - id: community
+    name: Community
+    description: Replies to comments, runs the Discord or Telegram group and handles DMs.
+  - id: partnerships
+    name: Brand partnerships
+    description: Talks to sponsors, negotiates deals and tracks deliverables and payments.
+  - id: products
+    name: Products and courses
+    description: Sells courses, memberships, merchandise or consulting to the audience.
+
+workflows:
+  - id: content_pipeline
+    name: Idea to published video
+    departments: [creator, production]
+    description: Ideas are chosen, scripted, recorded, edited, packaged and published on schedule.
+    steps:
+      - Keep a list of ideas
+      - Script and record
+      - Edit, make the thumbnail and captions
+      - Publish and promote
+  - id: sponsorships
+    name: Sponsorship deals
+    departments: [partnerships, creator]
+    description: Brand enquiries become deals with briefs, approvals, publishing dates and invoices.
+  - id: audience_support
+    name: Audience questions and community
+    departments: [community]
+    description: Viewers ask questions in comments, DMs and email; repeat questions are common.
+  - id: course_sales
+    name: Course and product sales
+    departments: [products, community]
+    description: The audience buys courses or memberships and needs onboarding and support.
+
+pain_points:
+  - id: sponsor_deals_in_inbox
+    statement: Sponsorship enquiries, deliverables and payments are tracked in email and chat.
+    workflows: [sponsorships]
+    signals:
+      - A business email for brand enquiries in the channel description
+      - Regular sponsored segments
+    questions:
+      - How do you track which sponsor deliverables are due and which invoices are unpaid?
+      - Have you ever missed a sponsor's publishing date or a payment follow-up?
+  - id: repeat_audience_questions
+    statement: The same audience questions are answered by hand in comments, DMs and email.
+    workflows: [audience_support, course_sales]
+    signals:
+      - FAQ pinned in comments or a community post
+      - Course or membership on sale with a support email
+    questions:
+      - Which questions do you answer again and again?
+      - How long does it take to reply to a student of your course?
+  - id: unplanned_pipeline
+    statement: Upload schedules slip because ideas, scripts and edits are tracked informally.
+    workflows: [content_pipeline]
+    signals:
+      - Irregular gaps between uploads
+    questions:
+      - How do you and your editor know what is due this week?
+      - How often does a video go out later than planned?
+
+terminology:
+  - term: CTR
+    meaning: "Click-through rate: the share of impressions that turn into views."
+  - term: AVD
+    meaning: Average view duration of a video.
+  - term: Integration
+    meaning: A sponsored segment inside a video.
+  - term: Community tab
+    meaning: YouTube's feature for posts and polls to subscribers.

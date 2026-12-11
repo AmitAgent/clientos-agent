@@ -27,14 +27,15 @@ Per-service limits in `infra/docker-compose.yml`:
 | Postgres 16 | 512 MB | |
 | Redis 7 | 128 MB | `maxmemory` 96 MB, `noeviction` so queued jobs are never silently dropped |
 | Mailpit | 64 MB | fake SMTP inbox |
+| Qdrant 1.15 | 768 MB | vector store for the knowledge base (5A); about 160 MB idle |
 
-Qdrant (768 MB) joins in subphase 5A. The backend, worker and Next.js run on the host, not in containers.
+The backend, worker and Next.js run on the host, not in containers.
 
 ## Local infrastructure
 
 ```bash
 cp infra/.env.example infra/.env   # first time only
-make infra-up                       # start Postgres, Redis, Mailpit and wait until healthy
+make infra-up                       # start Postgres, Redis, Mailpit, Qdrant and wait until healthy
 make infra-down                     # stop; data is kept in named volumes
 make infra-reset                    # stop and DELETE all local data
 ```
@@ -45,6 +46,7 @@ make infra-reset                    # stop and DELETE all local data
 | Redis | `127.0.0.1:6379` |
 | Mailpit SMTP | `127.0.0.1:1025` |
 | Mailpit UI | http://127.0.0.1:8025 |
+| Qdrant REST | http://127.0.0.1:6333 (dashboard at /dashboard) |
 
 All ports bind to `127.0.0.1` only. Credentials in `.env.example` are dev-only.
 
@@ -142,7 +144,7 @@ make infra-up     # the backend tests need Postgres
 make check        # repo hygiene, ruff, mypy, backend tests, Prettier, ESLint, tsc, next build
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same checks on every push to `main` and on every pull request, with Postgres 16 and Redis 7 as service containers. Run `make check` before every commit.
+CI (`.github/workflows/ci.yml`) runs the same checks on every push to `main` and on every pull request, with Postgres 16, Redis 7 and Qdrant as service containers. Run `make check` before every commit.
 
 Fixing failures:
 

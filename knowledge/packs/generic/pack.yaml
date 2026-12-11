@@ -1,0 +1,65 @@
+# Industry pack: generic fallback (5E). Used for every industry without its own pack, and when the
+# industry is unknown. Keep it true of almost any small organization.
+# Pain points are hypotheses to confirm with the client, never facts about one organization.
+
+version: 1
+industry: generic
+name: General small organization
+summary: >-
+  Most small organizations share the same back office: enquiries come in through calls, walk-ins,
+  WhatsApp and the website; a few people handle sales, service, billing and records, often with
+  spreadsheets and chat apps rather than one system.
+
+departments:
+  - id: owner
+    name: Owner or management
+    description: Makes buying decisions and approves new tools and spending.
+  - id: sales
+    name: Sales and enquiries
+    description: Answers enquiries, sends quotes and follows up with prospects.
+  - id: operations
+    name: Operations and service
+    description: Delivers the product or service and schedules the work.
+  - id: accounts
+    name: Accounts
+    description: Invoices, collects payments and keeps the books.
+
+workflows:
+  - id: enquiry_handling
+    name: Enquiry to customer
+    departments: [sales, owner]
+    description: An enquiry is answered, followed up and turned into a customer or lost.
+  - id: billing
+    name: Billing and payment follow-up
+    departments: [accounts]
+    description: Invoices are sent, payments recorded and late payers reminded.
+  - id: service_delivery
+    name: Service delivery and scheduling
+    departments: [operations]
+    description: Work is scheduled, done and confirmed with the customer.
+
+pain_points:
+  - id: untracked_enquiries
+    statement: Enquiries arrive on several channels and some are never followed up.
+    workflows: [enquiry_handling]
+    signals:
+      - Several phone or WhatsApp numbers listed for enquiries
+      - No enquiry form on the website
+    questions:
+      - Where does a new enquiry get written down?
+      - How do you know which enquiries are still waiting for a reply?
+  - id: payment_followups
+    statement: Late payments are chased by hand from a spreadsheet or memory.
+    workflows: [billing]
+    questions:
+      - How do you find out who has not paid yet?
+      - How much time goes into payment reminders each month?
+  - id: owner_bottleneck
+    statement: Many decisions and answers depend on the owner, which slows everything down.
+    workflows: [enquiry_handling, service_delivery]
+    questions:
+      - Which questions from customers or staff only you can answer today?
+
+terminology:
+  - term: Lead
+    meaning: A person or organization that has shown interest but has not bought yet.

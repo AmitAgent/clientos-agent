@@ -28,7 +28,7 @@ infra/.env:
 	@cp infra/.env.example infra/.env
 	@echo "created infra/.env from infra/.env.example"
 
-infra-up: infra/.env ## Start Postgres, Redis, Mailpit (waits until healthy)
+infra-up: infra/.env ## Start Postgres, Redis, Mailpit, Qdrant (waits until healthy)
 	@$(COMPOSE) up -d --wait
 
 infra-down: infra/.env ## Stop local infrastructure (data kept)
@@ -37,10 +37,11 @@ infra-down: infra/.env ## Stop local infrastructure (data kept)
 infra-reset: infra/.env ## Stop local infrastructure and DELETE all local data
 	@$(COMPOSE) down -v
 
-infra-verify: ## Check Postgres, Redis and Mailpit respond
+infra-verify: ## Check Postgres, Redis, Mailpit and Qdrant respond
 	@test "$$(docker exec clientos-postgres psql -U clientos -d clientos -tAc 'SELECT 1')" = "1" && echo "postgres: ok"
 	@test "$$(docker exec clientos-redis redis-cli ping)" = "PONG" && echo "redis: ok"
 	@test "$$(curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:8025)" = "200" && echo "mailpit: ok"
+	@test "$$(curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:6333/readyz)" = "200" && echo "qdrant: ok"
 
 # --- Backend (1C) ----------------------------------------------------------
 backend-install: ## Install backend dependencies (needs uv)
@@ -103,6 +104,10 @@ search: ## Find an organization's own pages (make search q="Name" c=City w=site.
 eval: ## Run agent evals and write a report (make eval p=groq s=example_claims record=1)
 	@cd backend && PYTHONPATH=. uv run python -m evals.run --provider "$(or $(p),fake)" \
 		$(if $(s),--suite "$(s)") $(if $(record),--record) $(if $(min),--min-score $(min))
+
+knowledge-import: ## Import knowledge/company/*.md into the knowledge base (make knowledge-import approve=1 w=<workspace-id>)
+	@cd backend && uv run python -m scripts.import_company_knowledge $(if $(w),--workspace "$(w)") \
+		$(if $(approve),--approve) $(if $(todo),--allow-todo)
 
 test-record: ## Re-record LLM cassettes with the real LLM_PROVIDER (make test-record k=test_name)
 	@cd backend && uv run pytest --record $(if $(k),-k "$(k)")

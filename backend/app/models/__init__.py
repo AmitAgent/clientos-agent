@@ -4,6 +4,7 @@ from app.models.agent_execution import AgentExecution
 from app.models.discovery_run import DiscoveryRun
 from app.models.fetched_page import FetchedPage
 from app.models.job import Job
+from app.models.knowledge_document import KnowledgeDocument
 from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
 from app.models.organization_merge import OrganizationDomainAlias, OrganizationMerge
@@ -18,6 +19,7 @@ __all__ = [
     "DiscoveryRun",
     "FetchedPage",
     "Job",
+    "KnowledgeDocument",
     "Organization",
     "OrganizationContact",
     "OrganizationDomainAlias",
