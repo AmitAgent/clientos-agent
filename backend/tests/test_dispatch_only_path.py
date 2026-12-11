@@ -1,0 +1,85 @@
+"""8G: ``services/dispatch.py`` is the only path from the app to a channel sender.
+
+A code search over ``app/``: no module outside the channel package and dispatch may import the
+sender registry or call a sender, and no module outside the channel package may import a provider
+library. A message can then only leave through ``dispatch_message``, which runs the send policy.
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+APP = Path(__file__).resolve().parents[1] / "app"
+CHANNELS = APP / "integrations" / "channels"
+DISPATCH = APP / "services" / "dispatch.py"
+
+# Names that hand out or are senders.
+SENDER_NAMES = {"get_sender", "ChannelSender", "SenderFactory", "_SENDERS"}
+# Libraries that talk to a messaging provider. Add new ones here when a channel adapter lands.
+PROVIDER_MODULES = {
+    "smtplib",
+    "aiosmtplib",
+    "email.mime",
+    "twilio",
+    "sendgrid",
+    "postmarker",
+    "boto3",
+    "mailjet_rest",
+    "resend",
+    "vonage",
+    "plivo",
+}
+
+
+def _python_files() -> list[Path]:
+    return sorted(p for p in APP.rglob("*.py") if CHANNELS not in p.parents)
+
+
+def _violations(path: Path, source: str) -> list[str]:
+    found: list[str] = []
+    tree = ast.parse(source, filename=str(path))
+    allowed_sender = path == DISPATCH
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            if any(module == m or module.startswith(m + ".") for m in PROVIDER_MODULES):
+                found.append(f"{path}:{node.lineno} imports provider library {module}")
+            if module.startswith("app.integrations.channels") and not allowed_sender:
+                found.append(f"{path}:{node.lineno} imports {module}")
+            if not allowed_sender and any(a.name in SENDER_NAMES for a in node.names):
+                found.append(f"{path}:{node.lineno} imports a sender name from {module}")
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if any(alias.name == m or alias.name.startswith(m + ".") for m in PROVIDER_MODULES):
+                    found.append(f"{path}:{node.lineno} imports provider library {alias.name}")
+                if alias.name.startswith("app.integrations.channels") and not allowed_sender:
+                    found.append(f"{path}:{node.lineno} imports {alias.name}")
+        elif isinstance(node, ast.Name) and node.id in SENDER_NAMES and not allowed_sender:
+            found.append(f"{path}:{node.lineno} uses {node.id}")
+    return found
+
+
+def test_only_dispatch_reaches_a_sender() -> None:
+    problems: list[str] = []
+    for path in _python_files():
+        problems += _violations(path, path.read_text(encoding="utf-8"))
+    assert not problems, "Send only through app/services/dispatch.py:\n" + "\n".join(problems)
+
+
+def test_dispatch_is_the_path() -> None:
+    source = DISPATCH.read_text(encoding="utf-8")
+    assert "get_sender" in source and "evaluate_send" in source
+
+
+def test_the_search_catches_a_direct_call() -> None:
+    elsewhere = APP / "services" / "campaigns.py"
+    for source in (
+        "from app.integrations.channels.base import get_sender\n",
+        "import app.integrations.channels.fake\n",
+        "import smtplib\n",
+        "from twilio.rest import Client\n",
+        "sender = get_sender('smtp')\n",
+    ):
+        assert _violations(elsewhere, source), source
+    assert not _violations(DISPATCH, "from app.integrations.channels.base import get_sender\n")

@@ -52,7 +52,7 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/campaigns",
     icon: Megaphone,
     description: "Create and monitor outreach campaigns.",
-    arrivesIn: "8D",
+    arrivesIn: "8D, 8F",
   },
   {
     title: "Communications",

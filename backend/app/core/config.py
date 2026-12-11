@@ -153,6 +153,23 @@ class Settings(BaseSettings):
     # Proposal PDF export (6L): a Chromium or Chrome binary; empty means look in usual places.
     pdf_chromium_path: str | None = None
 
+    # Outreach (8E-8G). Drafts need the owner's approval before they can be queued (MVP: keep
+    # true). Messages longer than these limits (characters, whole message) are trimmed or refused.
+    require_approval: bool = True
+    outreach_email_max_chars: int = Field(default=1500, ge=300, le=10000)
+    outreach_short_max_chars: int = Field(default=700, ge=160, le=4000)
+    # Shown as the sender's company when the approved company profile has no "Company name:".
+    outreach_company_name: str | None = None
+    # Send policy (8G): one first touch per organization per this many days (all channels), at
+    # most this many follow-ups, a workspace-wide daily cap, and quiet hours in send_timezone
+    # (no sends from quiet_start to quiet_end, local hours).
+    send_first_touch_window_days: int = Field(default=30, ge=1, le=365)
+    send_max_follow_ups: int = Field(default=2, ge=0, le=10)
+    send_daily_cap: int = Field(default=50, ge=1, le=10000)
+    send_quiet_start_hour: int = Field(default=20, ge=0, le=23)
+    send_quiet_end_hour: int = Field(default=9, ge=0, le=23)
+    send_timezone: str = "Asia/Kolkata"
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str

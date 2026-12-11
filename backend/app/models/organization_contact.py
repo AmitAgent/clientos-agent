@@ -14,6 +14,15 @@ class EmailValidity(StrEnum):
     RISKY = "risky"
 
 
+class ConsentBasis(StrEnum):
+    """Why we may contact this person (8A)."""
+
+    UNKNOWN = "unknown"
+    CONSENT = "consent"  # they asked or agreed to hear from us
+    EXISTING_RELATIONSHIP = "existing_relationship"
+    LEGITIMATE_INTEREST = "legitimate_interest"  # a published business contact, B2B
+
+
 class OrganizationContact(TenantScopedMixin, Model):
     __tablename__ = "organization_contacts"
 
@@ -28,3 +37,12 @@ class OrganizationContact(TenantScopedMixin, Model):
     is_publicly_listed: Mapped[bool] = mapped_column(default=False)
     is_decision_maker: Mapped[bool] = mapped_column(default=False)
     email_validity: Mapped[str] = mapped_column(String(20), default=EmailValidity.UNKNOWN.value)
+    # Consent (8A): the basis, and per channel True (opted in), False (opted out) or None (not
+    # asked). An opt-out always wins; services/consent.py decides.
+    consent_basis: Mapped[str] = mapped_column(
+        String(30), default=ConsentBasis.UNKNOWN.value, server_default=ConsentBasis.UNKNOWN.value
+    )
+    email_opt_in: Mapped[bool | None] = mapped_column(default=None)
+    whatsapp_opt_in: Mapped[bool | None] = mapped_column(default=None)
+    sms_opt_in: Mapped[bool | None] = mapped_column(default=None)
+    voice_opt_in: Mapped[bool | None] = mapped_column(default=None)

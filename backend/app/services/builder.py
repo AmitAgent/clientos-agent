@@ -90,7 +90,7 @@ from app.services.guardrails import LintContext, LintResult, judge, lint
 from app.services.impact_estimator import AutomationInput, estimate
 from app.services.industry_packs import pack_for
 from app.services.knowledge import KnowledgeDeps
-from app.services.merge import MergeContext, register_merge_handler
+from app.services.merge import MoveRowsMergeHandler, register_merge_handler
 from app.services.opportunity_scoring import (
     LinkedFinding,
     ScoreInput,
@@ -1033,32 +1033,8 @@ async def finish(session: AsyncSession, run: BuilderRun, *, error: str | None = 
 # --- Merges --------------------------------------------------------------------------------------
 
 
-class BuilderRowsMergeHandler:
-    """The loser's builder rows of one table move to the winner, and back on revert."""
-
-    def __init__(self, model: Any) -> None:
-        self.model = model
-        self.table = model.__tablename__
-
-    async def merge(self, ctx: MergeContext) -> dict[str, Any]:
-        rows = await ctx.session.scalars(
-            scoped_select(self.model, ctx.workspace_id).where(
-                self.model.organization_id == ctx.loser.id
-            )
-        )
-        moved = []
-        for row in rows:
-            row.organization_id = ctx.winner.id
-            moved.append(str(row.id))
-        await ctx.session.flush()
-        return {"moved": moved}
-
-    async def revert(self, ctx: MergeContext, data: dict[str, Any]) -> None:
-        for row_id in data.get("moved", []):
-            row = await get_scoped(ctx.session, self.model, uuid.UUID(row_id), ctx.workspace_id)
-            if row is not None and row.organization_id == ctx.winner.id:
-                row.organization_id = ctx.loser.id
-        await ctx.session.flush()
+# The rows of every builder table simply follow the organization.
+BuilderRowsMergeHandler = MoveRowsMergeHandler
 
 
 for _model in (

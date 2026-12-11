@@ -13,8 +13,11 @@ from app.api import health
 from app.api.agent_executions import router as agent_executions_router
 from app.api.auth import router as auth_router
 from app.api.builder import router as builder_router
+from app.api.campaigns import router as campaigns_router
 from app.api.claims import router as claims_router
+from app.api.communications import router as communications_router
 from app.api.discovery import router as discovery_router
+from app.api.drafts import router as drafts_router
 from app.api.health_db import router as health_db_router
 from app.api.imports import router as imports_router
 from app.api.industry_packs import router as industry_packs_router
@@ -26,6 +29,7 @@ from app.api.merges import router as merges_router
 from app.api.organizations import router as organizations_router
 from app.api.proposals import router as proposals_router
 from app.api.research import router as research_router
+from app.api.suppressions import router as suppressions_router
 from app.api.workflows import router as workflows_router
 from app.api.workspaces import router as workspaces_router
 from app.core.config import Settings, get_settings
@@ -68,5 +72,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(proposals_router)
     app.include_router(leads_router)
     app.include_router(lead_org_router)
+    app.include_router(suppressions_router)
+    app.include_router(communications_router)
+    app.include_router(campaigns_router)
+    app.include_router(drafts_router)
     register_lead_hooks()
     return app

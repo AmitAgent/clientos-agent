@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
@@ -24,6 +24,7 @@ Opt500 = Annotated[Annotated[str, Field(max_length=500)] | None, BeforeValidator
 Opt1000 = Annotated[Annotated[str, Field(max_length=1000)] | None, BeforeValidator(_blank_to_none)]
 Opt5000 = Annotated[Annotated[str, Field(max_length=5000)] | None, BeforeValidator(_blank_to_none)]
 Req50 = Annotated[str, BeforeValidator(_blank_to_none), Field(min_length=1, max_length=50)]
+ConsentBasisName = Literal["unknown", "consent", "existing_relationship", "legitimate_interest"]
 Req300 = Annotated[str, BeforeValidator(_blank_to_none), Field(min_length=1, max_length=300)]
 
 
@@ -109,6 +110,11 @@ class ContactCreate(BaseModel):
     source: Req50 = "manual"
     is_publicly_listed: bool = False
     is_decision_maker: bool = False
+    consent_basis: ConsentBasisName = "unknown"
+    email_opt_in: bool | None = None
+    whatsapp_opt_in: bool | None = None
+    sms_opt_in: bool | None = None
+    voice_opt_in: bool | None = None
 
     @model_validator(mode="after")
     def _needs_a_way_to_identify(self) -> Self:
@@ -127,10 +133,16 @@ class ContactUpdate(BaseModel):
     source: Opt50 = None
     is_publicly_listed: bool | None = None
     is_decision_maker: bool | None = None
+    consent_basis: ConsentBasisName | None = None
+    # null clears an opt-in or opt-out (back to "not asked").
+    email_opt_in: bool | None = None
+    whatsapp_opt_in: bool | None = None
+    sms_opt_in: bool | None = None
+    voice_opt_in: bool | None = None
 
     @model_validator(mode="after")
     def _required_fields_not_null(self) -> Self:
-        for field in ("source", "is_publicly_listed", "is_decision_maker"):
+        for field in ("source", "is_publicly_listed", "is_decision_maker", "consent_basis"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be empty")
         return self
@@ -149,5 +161,10 @@ class ContactRead(BaseModel):
     is_publicly_listed: bool
     is_decision_maker: bool
     email_validity: str
+    consent_basis: str = "unknown"
+    email_opt_in: bool | None = None
+    whatsapp_opt_in: bool | None = None
+    sms_opt_in: bool | None = None
+    voice_opt_in: bool | None = None
     created_at: datetime
     updated_at: datetime

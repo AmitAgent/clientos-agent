@@ -820,7 +820,7 @@ section and character span. Rules:
 | `guaranteed_outcome` | "guaranteed", "risk-free", "100% accurate", "will definitely save", "promise" |
 | `employee_replacement` | software replacing, removing or cutting staff, "no longer need the clerk" |
 | `unlabelled_figure` | a percentage or multiplier in a sentence not marked as an estimate or assumption |
-| `unverified_fact` | an unconfirmed workflow named without hedging ("to be confirmed", "we understand", "may") or a suggestion ("we suggest", "would"); the proposed-workflow section is skipped |
+| `unverified_fact` | an unconfirmed workflow named without hedging ("to be confirmed", "we understand", "may") or a suggestion ("we suggest", "would"); the proposed-workflow section is skipped, and questions are never flagged. With `LintContext.about` set (outreach, 8E) only sentences about the reader ("you", "your", their name) count |
 | `pressure_language` | "act now", "limited time", "last chance", "urgent" |
 | `missing_section` | a required proposal section absent or empty |
 | `unsupported_claim` | the model judge (`guardrail_judge` v1, `GUARDRAIL_LLM_JUDGE`): kept only when its excerpt is literally in the text |
@@ -912,3 +912,100 @@ organization's Lead tab share `LeadDetail` (stage, owner, move to an allowed sta
 
 Tests: `tests/test_lead_stages.py` (matrix) and `tests/db/test_leads.py` (automatic lead, hooks, illegal moves,
 reasons, timeline, owners, filters, merge and revert, backfill, tenant isolation).
+
+## Outreach foundation (8A-8G)
+
+Migration `5b7d57cb200e` adds `suppression_records`, `communication_channels`,
+`conversation_sessions`, `communication_logs`, `campaigns`, `campaign_targets`, `message_drafts`
+and `send_decisions`, plus consent fields on `organization_contacts`. Every new table that points
+at an organization has a merge handler (rows follow the winner; a campaign target stays on the
+merged organization, which is never contacted, when the winner is already in that campaign).
+
+### Consent (8A)
+
+`services/consent.py` `can_contact(session, org, contact, channel)` is the only consent gate:
+campaign eligibility (8C) and the send policy (8G) call it and nothing else decides. It returns
+every blocking reason:
+
+1. The organization is merged, or its lead is at Do not contact.
+2. An active suppression on the organization (any channel or this one) blocks every contact.
+3. An active suppression on the contact's email address, email domain or phone (E.164), for this
+   channel or `any`.
+4. No address for the channel, or a known-invalid email.
+5. Consent: `<channel>_opt_in = false` always blocks. Email also needs an opt-in, a
+   `consent_basis` other than `unknown`, or a publicly listed business address (B2B legitimate
+   interest). WhatsApp, SMS and voice need an explicit opt-in or a basis of `consent` or
+   `existing_relationship`.
+
+Identifiers are normalized before storing and matching (emails lowercased, phones to E.164 with
+`DEFAULT_PHONE_REGION`), so `098765-43210` and `+91 98765 43210` are one value. Suppressions are
+never deleted: `POST /suppressions/{id}/remove` needs the signed-in owner and a reason, sets
+`removed_at`/`removed_by_id`, and logs a warning. API: `GET/POST /suppressions`,
+`POST /suppressions/check`, `GET /suppressions/{id}`.
+
+### Communications (8B)
+
+`communication_channels` (kind, provider, sender identity, active or paused),
+`conversation_sessions` (organization, contact, lead, status, `ai_paused` with reason, summary) and
+`communication_logs` (direction, channel, provider, `provider_message_id` unique per channel kind,
+status, subject, body, error, timestamps). `services/communications.record_message` is the only
+writer; a duplicate provider id raises `DuplicateMessage`. `GET /organizations/{id}/communications`
+is the timeline across channels in time order. `GET/POST/PATCH /channels` manage senders.
+
+### Campaigns (8C, 8D)
+
+A campaign has one channel, a language (`en`, `hi`), a daily cap, a send window (local hours) and
+status `draft -> active <-> paused -> completed`, or `archived`. Targets come from organization
+ids or from the organization filters (`q`, `state`, `city`, `industry`, `source`, `lead_stages`;
+`POST /campaigns/{id}/targets/preview` counts first). Each organization is in a campaign once
+(unique). The consent gate picks the best contact; a blocked organization becomes `skipped` with
+the gate's reasons. `.../targets/recheck` runs the gate again. Target statuses: pending, drafted,
+approved, sent, replied, declined, skipped.
+
+UI: `/campaigns` (list with counts), `/campaigns/new` (details, target picker, review),
+`/campaigns/{id}` (status controls, counts per status as filters, target picker, targets table with
+skip reasons and draft status, write drafts, bulk approve, send approved). The draft drawer
+(8F) shows the message, character count against the channel limit, lint findings, facts used,
+edit, approve, reject, send now, earlier versions and every send decision.
+
+### Outreach message agent (8E)
+
+`agents/outreach/first_touch.py`, prompt `outreach_first_touch` v1. The model writes an opening
+(which may cite numbered facts), a value line and one question; greeting, sender identity and the
+opt-out line are fixed text in English or Hindi. Only sourced or confirmed claims are offered as
+facts; unconfirmed workflows are offered only as things to ask about. Post-checks drop unknown
+fact numbers and extra questions and trim to `OUTREACH_EMAIL_MAX_CHARS` / `OUTREACH_SHORT_MAX_CHARS`
+(else the draft fails). `services/outreach.lint_draft` runs the 6J rules (with `about` set to the
+reader) plus `missing_opt_out` and `missing_sender`. Generation runs as the `outreach_drafts` job
+(`POST /campaigns/{id}/drafts/generate`).
+
+### Draft approval (8F)
+
+`message_drafts` keep versions in a lineage (`is_current`). Status: draft, pending_approval,
+approved, rejected, queued, sent. An edit (`PATCH /drafts/{id}`) inserts a new version at
+`pending_approval`, even from approved, and lints it again. `POST /drafts/{id}/approve` records
+`approved_by_id` and `approved_at` and is refused while lint findings remain;
+`POST /drafts/approve` approves many and reports each; reject needs a reason. `REQUIRE_APPROVAL`
+(default true) means only approved drafts can be queued.
+
+### Send policy and dispatch (8G)
+
+`services/send_policy.evaluate_send` runs every rule and returns each result; a message goes only
+when all pass. Rules (settings): `approved` (`REQUIRE_APPROVAL`), `consent` (8A),
+`first_touch_window` (no message to the organization on any channel in
+`SEND_FIRST_TOUCH_WINDOW_DAYS`), `max_follow_ups` (`SEND_MAX_FOLLOW_UPS`), `not_declined`,
+`campaign_active`, `campaign_daily_cap`, `daily_cap` (`SEND_DAILY_CAP`, per local day),
+`quiet_hours` (`SEND_QUIET_START_HOUR` to `SEND_QUIET_END_HOUR` in `SEND_TIMEZONE`, and the
+campaign window), `ai_not_paused`, `sender_health` (an active channel, plus checks registered with
+`register_health_check`, for 9H).
+
+`services/dispatch.dispatch_message` is the only path to a provider: it evaluates, stores a
+`send_decisions` row for every allow and deny with each rule's outcome, records the outbound log,
+and calls the channel's sender (`integrations/channels`). Without a registered sender (providers
+arrive in Phases 9-10) the message stays `queued`; on provider failure the log is `failed` and the
+draft returns to `approved`; on success the draft and target are `sent` and the lead moves to
+Contacted (created first if missing). `tests/test_dispatch_only_path.py` searches `app/` and fails
+if any other module imports the sender registry or a provider library. API:
+`POST /drafts/{id}/queue`, `POST /campaigns/{id}/send` (oldest approval first, stops at a cap or
+quiet hours), `GET /drafts/{id}/decisions`.
+
