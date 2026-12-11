@@ -1,0 +1,30 @@
+# Rate card for the workload and effort estimator (6I). Formulas: docs/ESTIMATION.md.
+# Every value is a range: low, base, high. Edit to match how you really work; the estimator reads this file
+# on every run, so a change applies to the next estimate (re-run the impact stage).
+# Prices are NOT here: the day rate comes from your pricing-policy knowledge and is shown to you only.
+
+version: 1
+
+# Person-days to build one blueprint module, by its size. A module's size counts the key screens, data
+# entities and automation triggers that belong to it: up to 3 is simple, up to 7 standard, more is complex.
+module_days:
+  simple: {low: 3, base: 5, high: 8}
+  standard: {low: 6, base: 10, high: 15}
+  complex: {low: 12, base: 20, high: 30}
+
+# Person-days per integration (payments, WhatsApp, email...) and per automation trigger.
+integration_days: {low: 2, base: 4, high: 7}
+trigger_days: {low: 0.5, base: 1, high: 2}
+
+# Project overhead (setup, testing, training, handover) as a share of the total above.
+overhead: {low: 0.15, base: 0.2, high: 0.3}
+
+# Used when no confirmed value or inefficiency assumption gives a figure for an automated workflow.
+default_assumptions:
+  frequency: {low: 20, base: 60, high: 150, unit: times per month}  # per person
+  minutes: {low: 3, base: 8, high: 15, unit: minutes}  # per task
+  people: {low: 1, base: 2, high: 3, unit: people}
+
+# A range never collapses to one figure: when low equals high (for example every input is confirmed), the
+# estimate is widened by this share either side.
+min_spread: 0.2

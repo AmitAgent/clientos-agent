@@ -757,3 +757,105 @@ cleared) and leaves unchanged ones alone, and indexing runs in the command itsel
 Tests: `tests/test_industry_packs.py` (shipped packs load, fallback, a new folder is enough, thirteen malformed cases)
 and `tests/db/test_knowledge.py` (company import: TODO skipping, idempotency, update and re-approval, templates parse;
 packs API labels hypotheses).
+
+## AI Software Solution Builder (6A-6P)
+
+Seven stages turn a researched organization into a proposal. Each stage is its own job and can be run, reviewed and
+re-run independently; each needs the one before:
+
+```
+workflows -> inefficiencies -> opportunities -> blueprint -> automation -> impact -> proposal
+```
+
+**Layout.** Agents (`app/agents/builder/*.py`, prompts `app/prompts/<agent>/v1.md`) are pure functions of a
+`BuilderContext` (organization, profile, usable research claims, industry pack) plus the earlier stages' artifacts;
+they never touch the database. `app/services/builder.py` loads inputs, runs one stage (`execute_stage`) and stores its
+artifacts; `app/services/builder_review.py` holds the owner's decisions and the per-stage overview;
+`app/jobs/builder_stage.py` is the job (`builder_stage`, `max_tries=1`). Model stages are tracked agent executions
+(3D) on the organization; the impact stage is arithmetic only.
+
+**Tables (6A, migration `b6a921bd6c25`).** `builder_runs` (one row per stage run: stage, job, execution, status,
+summary, error, the version produced), `organization_workflows`, `workflow_inefficiencies`, `software_opportunities`,
+`software_blueprints`, `automation_workflows`, `impact_estimates`, `solution_proposals` and the append-only
+`guardrail_overrides`. All are workspace-scoped and point at the organization (merge handlers move them on a merge).
+Nothing is overwritten:
+
+* Workflows and opportunities are *lineages*: an edit inserts version + 1 with the same `lineage_id` and marks the
+  old row `is_current=false`. Review decisions (confirm, reject, accept) change the current row's status and record
+  who, when and a note.
+* The other artifacts are *generations*: a re-run writes rows with the next `version` and marks the previous set
+  `is_current=false` (blueprints, automation and estimates also get `status=superseded`).
+
+**Certainty.** The agent only ever stores `hypothesized` workflows; `basis` is `sourced` when a cited claim is sourced
+or confirmed, else `hypothesis`. Only the owner confirms (with a required note saying how) or rejects. Rejected
+workflows never reach later stages; only accepted opportunities reach the blueprint. Every figure an agent writes is a
+labelled assumption (low, base, high, unit, basis); `label_numbers` turns any unlabelled number in free text into an
+explicit "unsourced figure" assumption. Findings on confirmed workflows rank above those on hypothesized ones.
+
+**Re-runs.** Workflows: confirmed, rejected and owner-added workflows are kept; a new hypothesis with the name of a
+reviewed one is skipped, one with the name of a superseded hypothesis continues its lineage. Opportunities: one with
+the title of a current one continues its lineage and keeps its accept or reject decision. Impact: owner-confirmed
+inputs are kept for automations that still exist. A failed stage records why on its run, rolls back its partial
+writes and leaves earlier artifacts untouched.
+
+**Opportunities (6E, 6F).** The generator retrieves what the company can build from approved `capabilities` and
+`services` knowledge (5C, `BUILDER_CAPABILITY_K` chunks per inefficiency); an opportunity citing no capability is
+dropped, and without any capability knowledge the stage fails with a message saying what to fill in. Scoring is
+deterministic (`services/opportunity_scoring.py`): components impact (linked inefficiency categories, confirmed
+workflows weigh more), ease (1 - effort), confidence (share of grounded findings) and fit (best capability match),
+combined with weights `BUILDER_WEIGHT_IMPACT`, `_EFFORT`, `_CONFIDENCE`, `_FIT` (any scale; normalized). Components
+and a plain-language rationale are stored. A manual order (`PUT .../opportunities/order`) overrides the score order.
+
+**Blueprint (6G)** follows `schemas.builder.Blueprint`: modules, key screens, data entities, user roles, integrations
+(may be empty), automation triggers, delivery phases, risks, out of scope. Post-checks drop references to opportunities
+that were not accepted and anything tied to a dropped module; a blueprint that loses a required section fails.
+**Automation (6H)**: every proposed step maps to current step keys or is marked `new`, and a human checkpoint is added
+when the model gave none. **Impact (6I)**: formulas in `docs/ESTIMATION.md`.
+
+**Guardrail linter (6J)**, `services/guardrails.py`, never rewrites text; it returns violations with rule, message,
+section and character span. Rules:
+
+| Rule | Flags |
+| --- | --- |
+| `guaranteed_outcome` | "guaranteed", "risk-free", "100% accurate", "will definitely save", "promise" |
+| `employee_replacement` | software replacing, removing or cutting staff, "no longer need the clerk" |
+| `unlabelled_figure` | a percentage or multiplier in a sentence not marked as an estimate or assumption |
+| `unverified_fact` | an unconfirmed workflow named without hedging ("to be confirmed", "we understand", "may") or a suggestion ("we suggest", "would"); the proposed-workflow section is skipped |
+| `pressure_language` | "act now", "limited time", "last chance", "urgent" |
+| `missing_section` | a required proposal section absent or empty |
+| `unsupported_claim` | the model judge (`guardrail_judge` v1, `GUARDRAIL_LLM_JUDGE`): kept only when its excerpt is literally in the text |
+
+An owner may keep a flagged passage with a reason of at least 10 characters (`guardrail_overrides`, append-only); an
+override applies to the same rule, section and excerpt in later versions of the organization's proposals.
+
+**Proposal (6K, 6O).** The model writes only the narrative (title, summary, intros, qualitative benefits, requirements,
+next steps, one-page text); workflow steps, hours as a range, assumptions and the "to be confirmed" wording are added
+from stored data (`compose`), in English or Hindi. The proposal stage always lints (rules and judge) and stores the
+result. Status: `draft -> approved -> sent`, `approved -> draft`, any -> `archived`, `archived -> draft`; only drafts
+are edited (an edit is a new version, linted again with the rules); approval is refused while a violation is not
+overridden. **Export (6L)**: `GET /proposals/{id}/export?format=html|pdf` renders `app/templates/proposal.html` with
+the bundled Noto Sans and Noto Sans Devanagari fonts (SIL OFL, embedded as data URLs) and the company name and contact
+from the approved `company_profile` knowledge ("Company name: ..." line); PDF is printed by headless Chromium
+(`PDF_CHROMIUM_PATH`, or Chrome/Chromium on PATH, in /Applications or in the Playwright cache). The owner-only price
+band is never part of a proposal or an export.
+
+**API.** `GET/POST /organizations/{id}/builder[/{stage}]` (overview with status, readiness, blocked reason and
+staleness per stage; start a stage, 409 when blocked or another stage is running), `/builder/runs`,
+`/builder/inefficiencies`, `/builder/opportunities` (+ `PATCH /{id}`, `PUT /order`, `POST /rescore`),
+`/builder/blueprint[?version=]`, `/builder/blueprints`, `/builder/automation`, `/builder/impact`
+(+ `PUT /impact/overrides`), `/builder/proposals`; `/organizations/{id}/workflows` (list, add, `PATCH` review or edit,
+`/history`); `/proposals/{id}` (`PATCH`, `POST /overrides`, `POST /status`, `GET /export`). A stage is *stale* when an
+earlier stage succeeded, or its items were reviewed or edited, after it last succeeded.
+
+**UI (6N, 6O).** `features/builder/BuilderPanel.tsx` (stepper, run and re-run with polling, per-stage review) is the
+organization's Solutions tab and the AI Software Builder page (`/builder?org=<id>`); `features/proposals/
+ProposalView.tsx` shows lint findings highlighted in place, keeps a passage with a reason, edits drafts, changes status
+and downloads PDF or HTML.
+
+**Evaluation (6P).** `evals/suites/builder_cases.py` runs the agent chain on the three sample organizations and a
+cross-industry case, scored on specificity, groundedness, banned claims and differentiation (`make eval s=builder`);
+results and weak areas in `docs/EVAL_NOTES.md`.
+
+Tests: `tests/test_builder_units.py` (post-checks, guardrail rules, estimator, scoring, blueprint schema) and
+`tests/db/test_builder_pipeline.py` (every stage through the API and the job with scripted model replies,
+prerequisites, reviews, versioning, staleness, approval and overrides, export, tenant isolation).

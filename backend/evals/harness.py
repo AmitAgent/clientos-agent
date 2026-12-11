@@ -8,11 +8,12 @@ and the scoring, not the model; with a real provider (or a recorded cassette) it
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from app.integrations.llm.base import LLMClient, Usage
+from app.integrations.llm.fake import ScriptItem
 from tests.helpers.orgs import SampleOrg
 
 
@@ -37,7 +38,8 @@ class EvalCase:
     org: str  # fixture slug in tests/fixtures/orgs
     run: Callable[[LLMClient, SampleOrg], Awaitable[CaseOutput]]
     score: Callable[[Any, SampleOrg], list[Check]]
-    fake_replies: Callable[[SampleOrg], list[str]]
+    # Canned replies in order; an item may also be a callable answering from the prompt.
+    fake_replies: Callable[[SampleOrg], Sequence[ScriptItem]]
 
 
 @dataclass

@@ -141,6 +141,18 @@ class Settings(BaseSettings):
     knowledge_min_score: float = Field(default=0.3, ge=0, le=1)
     knowledge_default_k: int = Field(default=5, ge=1, le=50)
 
+    # AI Software Solution Builder (6F, 6J, 6K): opportunity scoring weights (any scale; they are
+    # normalized), the guardrail model judge and the proposal language.
+    builder_weight_impact: float = Field(default=0.35, ge=0, le=10)
+    builder_weight_effort: float = Field(default=0.2, ge=0, le=10)
+    builder_weight_confidence: float = Field(default=0.25, ge=0, le=10)
+    builder_weight_fit: float = Field(default=0.2, ge=0, le=10)
+    # Capability chunks retrieved per inefficiency for the opportunity generator (5C).
+    builder_capability_k: int = Field(default=3, ge=1, le=10)
+    guardrail_llm_judge: bool = True
+    # Proposal PDF export (6L): a Chromium or Chrome binary; empty means look in usual places.
+    pdf_chromium_path: str | None = None
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str

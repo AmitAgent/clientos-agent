@@ -1,6 +1,17 @@
 """Import every model module here so Alembic autogenerate can see it."""
 
 from app.models.agent_execution import AgentExecution
+from app.models.builder import (
+    AutomationWorkflow,
+    BuilderRun,
+    GuardrailOverride,
+    ImpactEstimate,
+    OrganizationWorkflow,
+    SoftwareBlueprint,
+    SoftwareOpportunity,
+    SolutionProposal,
+    WorkflowInefficiency,
+)
 from app.models.discovery_run import DiscoveryRun
 from app.models.fetched_page import FetchedPage
 from app.models.job import Job
@@ -16,6 +27,15 @@ from app.models.workspace import Workspace, WorkspaceMember
 
 __all__ = [
     "AgentExecution",
+    "AutomationWorkflow",
+    "BuilderRun",
+    "GuardrailOverride",
+    "ImpactEstimate",
+    "OrganizationWorkflow",
+    "SoftwareBlueprint",
+    "SoftwareOpportunity",
+    "SolutionProposal",
+    "WorkflowInefficiency",
     "DiscoveryRun",
     "FetchedPage",
     "Job",
