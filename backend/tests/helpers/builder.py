@@ -26,6 +26,7 @@ MARKERS = {
     "automation": "You redesign an organization's workflows",
     "proposal": "You write the narrative parts",
     "judge": "You review a business proposal",
+    "first_touch": "You write the first message a small software company sends",
 }
 
 

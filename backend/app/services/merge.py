@@ -87,6 +87,35 @@ def register_merge_handler(handler: MergeHandler) -> MergeHandler:
     return handler
 
 
+class MoveRowsMergeHandler:
+    """The loser's rows of one table (by ``organization_id``) move to the winner, and back on
+    revert. For tables with no rule beyond "the rows follow the organization"."""
+
+    def __init__(self, model: Any) -> None:
+        self.model = model
+        self.table = model.__tablename__
+
+    async def merge(self, ctx: MergeContext) -> dict[str, Any]:
+        rows = await ctx.session.scalars(
+            scoped_select(self.model, ctx.workspace_id).where(
+                self.model.organization_id == ctx.loser.id
+            )
+        )
+        moved = []
+        for row in rows:
+            row.organization_id = ctx.winner.id
+            moved.append(str(row.id))
+        await ctx.session.flush()
+        return {"moved": moved}
+
+    async def revert(self, ctx: MergeContext, data: dict[str, Any]) -> None:
+        for row_id in data.get("moved", []):
+            row = await get_scoped(ctx.session, self.model, uuid.UUID(row_id), ctx.workspace_id)
+            if row is not None and row.organization_id == ctx.winner.id:
+                row.organization_id = ctx.loser.id
+        await ctx.session.flush()
+
+
 def merge_handlers() -> dict[str, MergeHandler]:
     return dict(_HANDLERS)
 
@@ -121,6 +150,11 @@ CONTACT_SNAPSHOT_FIELDS = (
     "is_publicly_listed",
     "is_decision_maker",
     "email_validity",
+    "consent_basis",
+    "email_opt_in",
+    "whatsapp_opt_in",
+    "sms_opt_in",
+    "voice_opt_in",
     "created_at",
 )
 

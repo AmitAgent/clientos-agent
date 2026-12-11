@@ -12,21 +12,33 @@ from app.models.builder import (
     SolutionProposal,
     WorkflowInefficiency,
 )
+from app.models.campaign import Campaign, CampaignTarget
+from app.models.communication import CommunicationChannel, CommunicationLog, ConversationSession
 from app.models.discovery_run import DiscoveryRun
 from app.models.fetched_page import FetchedPage
 from app.models.job import Job
 from app.models.knowledge_document import KnowledgeDocument
 from app.models.lead import Lead, LeadActivity
+from app.models.message_draft import MessageDraft, SendDecision
 from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
 from app.models.organization_merge import OrganizationDomainAlias, OrganizationMerge
 from app.models.organization_profile import OrganizationProfile
 from app.models.organization_research import OrganizationResearch
 from app.models.research_claim import ResearchClaim
+from app.models.suppression_record import SuppressionRecord
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember
 
 __all__ = [
+    "Campaign",
+    "CampaignTarget",
+    "CommunicationChannel",
+    "CommunicationLog",
+    "ConversationSession",
+    "MessageDraft",
+    "SendDecision",
+    "SuppressionRecord",
     "AgentExecution",
     "AutomationWorkflow",
     "BuilderRun",

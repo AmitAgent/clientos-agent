@@ -11,7 +11,8 @@ rewrites text. Rules (documented in ARCHITECTURE.md, "Guardrail linter (6J)"):
   is an estimate or an assumption ("estimated", "assume", "approximately", "range", "between").
 * ``unverified_fact``: a sentence naming something the context marks as unconfirmed (a hypothesized
   workflow, an unverified claim) without hedging ("to be confirmed", "we understand", "appears",
-  "may", "likely", "assume") or proposing ("we suggest", "propose", "would"). Sections the context
+  "may", "likely", "assume") or proposing ("we suggest", "propose", "would"). Questions are never
+  flagged: asking about a workflow states nothing. Sections the context
   lists as ``future_sections`` (the proposed workflow) describe the planned system and are skipped.
 * ``pressure_language``: urgency or pressure ("act now", "limited time", "last chance").
 * ``missing_section``: a required section is absent or empty.
@@ -118,6 +119,9 @@ class LintContext:
     # Sections that describe the proposed future system, not the client today: the
     # unverified_fact rule does not apply there.
     future_sections: Sequence[str] = ()
+    # When set, unverified_fact only flags sentences that are about the reader: they mention one
+    # of these words ("you", "your", the organization's name). "We build fee tools" is about us.
+    about: Sequence[str] = ()
 
 
 @dataclass
@@ -162,6 +166,21 @@ def _add(found: list[Violation], rule: str, section: str, text: str, start: int,
     found.append(Violation(rule, RULES[rule], section, text[start:end].strip(), start, end))
 
 
+def _about(lowered: str, words: Sequence[str]) -> bool:
+    if not words:
+        return True
+    for word in words:
+        w = word.lower().strip()
+        if not w:
+            continue
+        if w.isascii():
+            if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", lowered):
+                return True
+        elif w in lowered:
+            return True
+    return False
+
+
 def lint(sections: Sections, context: LintContext | None = None) -> LintResult:
     context = context or LintContext()
     items = _items(sections)
@@ -183,9 +202,15 @@ def lint(sections: Sections, context: LintContext | None = None) -> LintResult:
         for start, end, sentence in _sentences(text):
             if FIGURE.search(sentence) and not HEDGE_FIGURE.search(sentence):
                 _add(found, "unlabelled_figure", key, text, start, end)
-            if phrases and key not in context.future_sections and not HEDGE_FACT.search(sentence):
+            asks = sentence.rstrip().endswith("?")  # a question asserts nothing (8E)
+            if (
+                phrases
+                and not asks
+                and key not in context.future_sections
+                and not HEDGE_FACT.search(sentence)
+            ):
                 lowered = sentence.lower()
-                if any(p.lower() in lowered for p in phrases):
+                if any(p.lower() in lowered for p in phrases) and _about(lowered, context.about):
                     _add(found, "unverified_fact", key, text, start, end)
     return LintResult(violations=found)
 

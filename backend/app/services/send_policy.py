@@ -1,0 +1,312 @@
+"""Send policy (8G): the single place that decides whether a message may go out now.
+
+``evaluate_send`` runs every rule and returns each one's result; the message goes out only when
+all pass. ``services/dispatch.py`` calls it for every message and records the decision
+(``send_decisions``), allow or deny, with each rule's outcome.
+
+Rules (settings in parentheses):
+
+* ``approved``: the draft is the current version and approved (``REQUIRE_APPROVAL``; when it is
+  false, a draft pending approval may also go).
+* ``consent``: the consent gate (8A) allows this contact on this channel.
+* ``first_touch_window``: no message went to the organization on any channel in the last N days
+  (``SEND_FIRST_TOUCH_WINDOW_DAYS``) before a first touch.
+* ``max_follow_ups``: at most N follow-ups (``SEND_MAX_FOLLOW_UPS``).
+* ``not_declined``: the target did not decline and the lead is not Rejected.
+* ``campaign_active``: the draft's campaign is active.
+* ``campaign_daily_cap`` and ``daily_cap``: today's sends (local day) under the campaign's cap
+  and the workspace cap (``SEND_DAILY_CAP``).
+* ``quiet_hours``: not inside quiet hours (``SEND_QUIET_START_HOUR`` to ``SEND_QUIET_END_HOUR``,
+  ``SEND_TIMEZONE``), and inside the campaign's send window.
+* ``ai_not_paused``: the conversation with this contact is not paused.
+* ``sender_health``: an active channel exists for the channel kind, and every registered health
+  check (deliverability, 9H) passes.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.models.campaign import Campaign, CampaignStatus, CampaignTarget, TargetStatus
+from app.models.communication import (
+    ChannelStatus,
+    CommunicationChannel,
+    CommunicationLog,
+    ConversationSession,
+    Direction,
+    MessageStatus,
+    SessionStatus,
+)
+from app.models.lead import Lead
+from app.models.message_draft import DraftStatus, MessageDraft, MessageKind
+from app.models.organization import Organization
+from app.models.organization_contact import OrganizationContact
+from app.services import consent
+
+NOT_SENT = (MessageStatus.FAILED.value, MessageStatus.BOUNCED.value)
+
+HealthCheck = Callable[
+    [AsyncSession, uuid.UUID, CommunicationChannel], Awaitable[tuple[bool, str | None]]
+]
+_HEALTH_CHECKS: list[HealthCheck] = []
+
+
+def register_health_check(check: HealthCheck) -> None:
+    """Deliverability (9H) adds checks here; a failing check stops sends on that channel."""
+    if check not in _HEALTH_CHECKS:
+        _HEALTH_CHECKS.append(check)
+
+
+def unregister_health_check(check: HealthCheck) -> None:
+    if check in _HEALTH_CHECKS:
+        _HEALTH_CHECKS.remove(check)
+
+
+@dataclass
+class RuleResult:
+    rule: str
+    ok: bool
+    message: str
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"rule": self.rule, "ok": self.ok, "message": self.message}
+
+
+@dataclass
+class SendEvaluation:
+    rules: list[RuleResult] = field(default_factory=list)
+    channel: CommunicationChannel | None = None
+    contact: OrganizationContact | None = None
+    address: str | None = None
+
+    @property
+    def allowed(self) -> bool:
+        return all(r.ok for r in self.rules)
+
+    @property
+    def reason(self) -> str:
+        failed = [r.message for r in self.rules if not r.ok]
+        return "; ".join(failed) if failed else "All send rules passed."
+
+    def add(self, rule: str, ok: bool, message: str) -> None:
+        self.rules.append(RuleResult(rule, ok, message))
+
+
+def local(now: datetime, settings: Settings) -> datetime:
+    return now.astimezone(ZoneInfo(settings.send_timezone))
+
+
+def start_of_local_day(now: datetime, settings: Settings) -> datetime:
+    here = local(now, settings)
+    return here.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
+
+
+def in_quiet_hours(hour: int, start: int, end: int) -> bool:
+    if start == end:
+        return False
+    return start <= hour or hour < end if start > end else start <= hour < end
+
+
+async def _sent_count(session: AsyncSession, *where: Any) -> int:
+    return (
+        await session.scalar(
+            select(func.count())
+            .select_from(CommunicationLog)
+            .where(
+                CommunicationLog.direction == Direction.OUTBOUND.value,
+                CommunicationLog.status.not_in(NOT_SENT),
+                *where,
+            )
+        )
+        or 0
+    )
+
+
+async def evaluate_send(
+    session: AsyncSession,
+    draft: MessageDraft,
+    settings: Settings,
+    *,
+    now: datetime | None = None,
+) -> SendEvaluation:
+    now = now or datetime.now(UTC)
+    result = SendEvaluation()
+    org = await session.get(Organization, draft.organization_id)
+    assert org is not None
+    contact = await session.get(OrganizationContact, draft.contact_id) if draft.contact_id else None
+    result.contact = contact
+    campaign = await session.get(Campaign, draft.campaign_id) if draft.campaign_id else None
+    target = await session.get(CampaignTarget, draft.target_id) if draft.target_id else None
+
+    # approved
+    allowed_status = {DraftStatus.APPROVED.value}
+    if not settings.require_approval:
+        allowed_status.add(DraftStatus.PENDING_APPROVAL.value)
+    if not draft.is_current:
+        result.add("approved", False, "A newer version of this draft exists.")
+    elif draft.status not in allowed_status:
+        result.add("approved", False, f"The draft is {draft.status}, not approved.")
+    else:
+        result.add("approved", True, "The draft is approved.")
+
+    # consent
+    decision = await consent.can_contact(session, org, contact, draft.channel)
+    result.address = decision.address
+    result.add(
+        "consent",
+        decision.allowed,
+        "The contact may be contacted." if decision.allowed else (decision.reason or "Blocked."),
+    )
+
+    # first touch window / follow-ups
+    if draft.kind == MessageKind.FIRST_TOUCH.value:
+        since = now - timedelta(days=settings.send_first_touch_window_days)
+        recent = await _sent_count(
+            session,
+            CommunicationLog.workspace_id == org.workspace_id,
+            CommunicationLog.organization_id == org.id,
+            CommunicationLog.occurred_at >= since,
+        )
+        result.add(
+            "first_touch_window",
+            recent == 0,
+            "No recent message to this organization."
+            if recent == 0
+            else f"The organization was messaged in the last "
+            f"{settings.send_first_touch_window_days} days.",
+        )
+    elif draft.kind == MessageKind.FOLLOW_UP.value:
+        follow_ups = (
+            await session.scalar(
+                select(func.count())
+                .select_from(MessageDraft)
+                .where(
+                    MessageDraft.organization_id == org.id,
+                    MessageDraft.kind == MessageKind.FOLLOW_UP.value,
+                    MessageDraft.status.in_([DraftStatus.QUEUED.value, DraftStatus.SENT.value]),
+                    MessageDraft.id != draft.id,
+                )
+            )
+            or 0
+        )
+        ok = follow_ups < settings.send_max_follow_ups
+        result.add(
+            "max_follow_ups",
+            ok,
+            f"{follow_ups} follow-ups sent."
+            if ok
+            else f"Already {follow_ups} follow-ups (limit {settings.send_max_follow_ups}).",
+        )
+
+    # declined
+    lead = await session.scalar(
+        select(Lead).where(
+            Lead.workspace_id == org.workspace_id,
+            Lead.organization_id == org.id,
+            Lead.archived_at.is_(None),
+        )
+    )
+    declined = (target is not None and target.status == TargetStatus.DECLINED.value) or (
+        lead is not None and lead.stage == "rejected"
+    )
+    result.add(
+        "not_declined",
+        not declined,
+        "They have not declined." if not declined else "They declined; no more messages.",
+    )
+
+    # campaign state, caps and window
+    day_start = start_of_local_day(now, settings)
+    if campaign is not None:
+        active = campaign.status == CampaignStatus.ACTIVE.value
+        result.add(
+            "campaign_active",
+            active,
+            "The campaign is active." if active else f"The campaign is {campaign.status}.",
+        )
+        today = await _sent_count(
+            session,
+            CommunicationLog.campaign_id == campaign.id,
+            CommunicationLog.occurred_at >= day_start,
+        )
+        result.add(
+            "campaign_daily_cap",
+            today < campaign.daily_cap,
+            f"{today} of {campaign.daily_cap} sent today for this campaign.",
+        )
+    workspace_today = await _sent_count(
+        session,
+        CommunicationLog.workspace_id == org.workspace_id,
+        CommunicationLog.occurred_at >= day_start,
+    )
+    result.add(
+        "daily_cap",
+        workspace_today < settings.send_daily_cap,
+        f"{workspace_today} of {settings.send_daily_cap} sent today in this workspace.",
+    )
+    hour = local(now, settings).hour
+    quiet = in_quiet_hours(hour, settings.send_quiet_start_hour, settings.send_quiet_end_hour)
+    if campaign is not None and not (campaign.window_start_hour <= hour < campaign.window_end_hour):
+        quiet = True
+    result.add(
+        "quiet_hours",
+        not quiet,
+        f"{hour:02d}:00 local time is a sending hour."
+        if not quiet
+        else f"{hour:02d}:00 local time is outside sending hours.",
+    )
+
+    # conversation paused
+    paused = await session.scalar(
+        select(ConversationSession).where(
+            ConversationSession.workspace_id == org.workspace_id,
+            ConversationSession.organization_id == org.id,
+            ConversationSession.status == SessionStatus.OPEN.value,
+            ConversationSession.ai_paused.is_(True),
+            ConversationSession.contact_id == draft.contact_id
+            if draft.contact_id
+            else ConversationSession.contact_id.is_(None),
+        )
+    )
+    result.add(
+        "ai_not_paused",
+        paused is None,
+        "The conversation is not paused."
+        if paused is None
+        else f"The conversation is paused: {paused.ai_paused_reason or 'no reason given'}.",
+    )
+
+    # sender health
+    channel = await session.scalar(
+        select(CommunicationChannel)
+        .where(
+            CommunicationChannel.workspace_id == org.workspace_id,
+            CommunicationChannel.kind == draft.channel,
+            CommunicationChannel.status == ChannelStatus.ACTIVE.value,
+        )
+        .order_by(CommunicationChannel.created_at)
+    )
+    result.channel = channel
+    if channel is None:
+        result.add("sender_health", False, f"No active {draft.channel} channel is set up.")
+    else:
+        problems = []
+        for check in list(_HEALTH_CHECKS):
+            ok, message = await check(session, org.workspace_id, channel)
+            if not ok:
+                problems.append(message or "A sender health check failed.")
+        result.add(
+            "sender_health",
+            not problems,
+            "; ".join(problems) if problems else f"Sending through {channel.name}.",
+        )
+    return result
