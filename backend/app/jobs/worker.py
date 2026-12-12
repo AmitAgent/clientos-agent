@@ -9,6 +9,7 @@ from arq.connections import RedisSettings
 from app.core.config import get_settings
 from app.db.session import get_engine, get_sessionmaker
 from app.jobs.runner import process_job
+from app.services.identity_resolution import register_conversation_hooks
 from app.services.leads import register_lead_hooks
 
 
@@ -22,8 +23,10 @@ async def run_job(ctx: dict[str, Any], job_id: str) -> str:
 
 
 async def on_startup(ctx: dict[str, Any]) -> None:
-    # Research finishes in the worker; its event moves leads (7B).
+    # Research finishes in the worker; its event moves leads (7B). Inbound email ingested by a
+    # job publishes message.received, which queues the conversation pipeline (11A).
     register_lead_hooks()
+    register_conversation_hooks()
 
 
 async def on_shutdown(ctx: dict[str, Any]) -> None:

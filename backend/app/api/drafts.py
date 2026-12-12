@@ -127,6 +127,7 @@ async def list_drafts(
     session: Session,
     campaign_id: uuid.UUID | None = None,
     organization_id: uuid.UUID | None = None,
+    session_id: uuid.UUID | None = None,
     status: Annotated[str | None, Query(max_length=20)] = None,
     include_history: bool = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -139,6 +140,8 @@ async def list_drafts(
         statement = statement.where(MessageDraft.campaign_id == campaign_id)
     if organization_id:
         statement = statement.where(MessageDraft.organization_id == organization_id)
+    if session_id:
+        statement = statement.where(MessageDraft.session_id == session_id)
     if status:
         DraftStatus(status)
         statement = statement.where(MessageDraft.status == status)

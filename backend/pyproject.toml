@@ -56,6 +56,8 @@ select = ["E", "F", "I", "B", "UP"]
 # take those fixtures as parameters, which ruff reads as redefinitions.
 "tests/db/test_email_*.py" = ["F811"]
 "tests/db/test_whatsapp.py" = ["F811"]
+"tests/db/test_conversations.py" = ["F811"]
+"tests/db/test_intervention.py" = ["F811"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]

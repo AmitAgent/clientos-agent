@@ -226,6 +226,18 @@ class Settings(BaseSettings):
     # Free-form messages only within this many hours of the contact's last message (10C).
     whatsapp_service_window_hours: int = Field(default=24, ge=1, le=24)
 
+    # Conversation intelligence (11A-11G). Classifications below the confidence threshold are
+    # marked for review (and, unless they are an opt-out, decline or complaint, treated as a
+    # question). The rolling summary is rewritten every N new messages. The reply agent's context
+    # fits this many tokens and shows the last K messages and up to k knowledge chunks. Autonomy
+    # is draft_only in the MVP: every reply waits for the owner's approval.
+    conversation_classify_min_confidence: float = Field(default=0.6, ge=0, le=1)
+    conversation_summary_every: int = Field(default=6, ge=1, le=100)
+    conversation_context_tokens: int = Field(default=3000, ge=500, le=32000)
+    conversation_context_messages: int = Field(default=8, ge=1, le=50)
+    conversation_knowledge_k: int = Field(default=4, ge=0, le=10)
+    conversation_autonomy: Literal["draft_only"] = "draft_only"
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str

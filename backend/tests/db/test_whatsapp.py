@@ -566,7 +566,9 @@ async def test_stop_suppresses_the_number_and_cancels_queued_messages(
     assert not (await consent.can_contact(db_session, world.org, world.contact, "whatsapp")).allowed
     assert (await consent.can_contact(db_session, world.org, world.contact, "email")).allowed
 
-    assert await jobs.run(db_session) == ["succeeded"]
+    # The send job and the conversation pipeline (11A); a keyword STOP stays WhatsApp-only.
+    assert await jobs.run(db_session) == ["succeeded", "succeeded"]
+    assert (await consent.can_contact(db_session, world.org, world.contact, "email")).allowed
     assert FakeWhatsApp.sent == []  # the queued message never left
     log = await db_session.scalar(
         select(CommunicationLog).where(CommunicationLog.direction == "outbound")

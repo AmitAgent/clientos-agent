@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { BuilderPanel } from "@/features/builder/BuilderPanel";
+import { ConversationsTab } from "@/features/communications/ConversationsTab";
 import { LeadTab } from "@/features/leads/LeadTab";
 import { ContactsTab } from "@/features/organizations/ContactsTab";
 import { DuplicatesPanel, MergedBanner, MergeHistory } from "@/features/organizations/MergePanel";
@@ -25,11 +26,7 @@ const TABS = [
   { id: "contacts", label: "Contacts" },
   { id: "research", label: "Research" },
   { id: "solutions", label: "Solutions" },
-  {
-    id: "communications",
-    label: "Communications",
-    stub: "Message history arrives in a later outreach subphase.",
-  },
+  { id: "communications", label: "Communications" },
   { id: "lead", label: "Lead" },
 ] as const;
 
@@ -116,7 +113,6 @@ export function OrganizationProfile({ id }: { id: string }) {
   const org = query.data;
   const archived = org.archived_at !== null;
   const merged = org.merged_into_id !== null;
-  const current = TABS.find((t) => t.id === tab) ?? TABS[0];
 
   return (
     <div className="space-y-6">
@@ -198,12 +194,8 @@ export function OrganizationProfile({ id }: { id: string }) {
         {tab === "contacts" && <ContactsTab orgId={id} archived={archived || merged} />}
         {tab === "research" && <ResearchTab orgId={id} readOnly={merged} />}
         {tab === "solutions" && <BuilderPanel orgId={id} readOnly={merged} />}
+        {tab === "communications" && <ConversationsTab orgId={id} />}
         {tab === "lead" && <LeadTab orgId={id} readOnly={merged} />}
-        {"stub" in current && (
-          <div className="rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground">
-            {current.stub}
-          </div>
-        )}
       </div>
     </div>
   );

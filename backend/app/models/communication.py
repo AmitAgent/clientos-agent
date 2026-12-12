@@ -15,7 +15,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text, text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -94,6 +94,17 @@ class ConversationSession(TenantScopedMixin, Model):
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     # The contact's latest message in: WhatsApp's 24-hour service window runs from here (10D).
     last_inbound_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    # Conversation intelligence (11C-11E): something a person must look at (an ambiguous decline,
+    # a question the AI may not answer), and the rolling memory (11D): requirements, objections
+    # and contact preferences, each with the messages it came from, plus how many messages the
+    # summary covers.
+    needs_attention: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
+    attention_reason: Mapped[str | None] = mapped_column(Text, default=None)
+    memory: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    summarized_messages: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    summarized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
 
 class CommunicationLog(TenantScopedMixin, Model):

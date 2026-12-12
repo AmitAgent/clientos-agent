@@ -1,0 +1,67 @@
+{"id": "int-1", "text": "Yes, this sounds useful. Please tell me more about how it works.", "label": "interested", "lang": "en"}
+{"id": "int-2", "text": "We have been looking for something like this. Can you send details?", "label": "interested", "lang": "en"}
+{"id": "int-3", "text": "हाँ, हमें इसमें रुचि है। कृपया और जानकारी भेजें।", "label": "interested", "lang": "hi"}
+{"id": "int-4", "text": "Haan ji, interested hain. Details bhej dijiye.", "label": "interested", "lang": "mixed"}
+{"id": "int-5", "text": "Good idea. Our office staff would like this. Let's talk next week.", "label": "interested", "lang": "en"}
+{"id": "ni-1", "text": "Thanks, but we are not interested.", "label": "not_interested", "lang": "en"}
+{"id": "ni-2", "text": "Not now. Maybe next year.", "label": "not_interested", "lang": "en", "objection": "no_time"}
+{"id": "ni-3", "text": "हमें इसकी ज़रूरत नहीं है, धन्यवाद।", "label": "not_interested", "lang": "hi", "objection": "not_needed"}
+{"id": "ni-4", "text": "Abhi zarurat nahi hai sir, thank you.", "label": "not_interested", "lang": "mixed", "objection": "not_needed"}
+{"id": "ni-5", "text": "We already use another app for this and are happy with it, so no thanks.", "label": "not_interested", "lang": "en", "objection": "have_solution"}
+{"id": "q-1", "text": "Does it work on Android phones?", "label": "question", "lang": "en"}
+{"id": "q-2", "text": "How long does it take to set up for a school of 400 students?", "label": "question", "lang": "en"}
+{"id": "q-3", "text": "क्या यह हिंदी में भी चलता है?", "label": "question", "lang": "hi"}
+{"id": "q-4", "text": "Data kahan store hota hai? Safe hai kya?", "label": "question", "lang": "mixed", "objection": "trust_privacy"}
+{"id": "q-5", "text": "Who else in Patna is using this?", "label": "question", "lang": "en"}
+{"id": "q-6", "text": "Can parents get the fee receipt on WhatsApp directly?", "label": "question", "lang": "en"}
+{"id": "pr-1", "text": "What is the cost per year?", "label": "pricing_request", "lang": "en"}
+{"id": "pr-2", "text": "Please share your price list and any discount for schools.", "label": "pricing_request", "lang": "en"}
+{"id": "pr-3", "text": "इसकी कीमत कितनी है?", "label": "pricing_request", "lang": "hi"}
+{"id": "pr-4", "text": "Rate kya hai? Kuch kam ho sakta hai kya?", "label": "pricing_request", "lang": "mixed"}
+{"id": "pr-5", "text": "Send a quotation for 3 branches.", "label": "pricing_request", "lang": "en"}
+{"id": "pr-6", "text": "Seems expensive for a small clinic like ours. What would it cost us?", "label": "pricing_request", "lang": "en", "objection": "too_expensive"}
+{"id": "dr-1", "text": "Can you show me a demo on Thursday?", "label": "demo_request", "lang": "en"}
+{"id": "dr-2", "text": "Please come to our office and show it to the principal.", "label": "demo_request", "lang": "en"}
+{"id": "dr-3", "text": "क्या आप एक डेमो दिखा सकते हैं?", "label": "demo_request", "lang": "hi"}
+{"id": "dr-4", "text": "Demo dikha dijiye kal 11 baje.", "label": "demo_request", "lang": "mixed"}
+{"id": "dr-5", "text": "Let's get on a call this week so I can see it working.", "label": "demo_request", "lang": "en"}
+{"id": "cd-1", "text": "Can you build us a custom app that connects to our Tally accounts?", "label": "custom_dev_request", "lang": "en"}
+{"id": "cd-2", "text": "We need a hostel management module, can you develop that?", "label": "custom_dev_request", "lang": "en"}
+{"id": "cd-3", "text": "क्या आप हमारे लिए अलग से सॉफ्टवेयर बना सकते हैं?", "label": "custom_dev_request", "lang": "hi"}
+{"id": "cd-4", "text": "Hamare liye ek custom website aur app bana sakte ho?", "label": "custom_dev_request", "lang": "mixed"}
+{"id": "cd-5", "text": "Could you integrate it with our biometric attendance machine?", "label": "custom_dev_request", "lang": "en"}
+{"id": "cp-1", "text": "Why do you keep messaging me? This is spam.", "label": "complaint", "lang": "en"}
+{"id": "cp-2", "text": "Who gave you my number? I never asked for this.", "label": "complaint", "lang": "en"}
+{"id": "cp-3", "text": "आप लोग बार-बार परेशान क्यों करते हैं?", "label": "complaint", "lang": "hi"}
+{"id": "cp-4", "text": "Bahut irritating hai yeh, roz message aata hai.", "label": "complaint", "lang": "mixed"}
+{"id": "cp-5", "text": "Your last email was rude and misleading.", "label": "complaint", "lang": "en"}
+{"id": "oo-1", "text": "Please stop messaging us.", "label": "opt_out", "lang": "en"}
+{"id": "oo-2", "text": "Please remove us from your list.", "label": "opt_out", "lang": "en"}
+{"id": "oo-3", "text": "मुझे और संदेश मत भेजिए।", "label": "opt_out", "lang": "hi"}
+{"id": "oo-4", "text": "Aage se message mat bhejna please.", "label": "opt_out", "lang": "mixed"}
+{"id": "oo-5", "text": "Unsubscribe", "label": "opt_out", "lang": "en", "rule": true}
+{"id": "oo-6", "text": "Kindly take my email off your mailing list, thank you.", "label": "opt_out", "lang": "en"}
+{"id": "ooo-1", "text": "I am out of the office until 20 December with limited access to email.", "label": "out_of_office", "lang": "en", "auto_reply": true, "auto_reason": "Out-of-office subject"}
+{"id": "ooo-2", "text": "I am on leave this week. For urgent matters contact the office.", "label": "out_of_office", "lang": "en"}
+{"id": "ooo-3", "text": "मैं 25 तारीख तक छुट्टी पर हूँ।", "label": "out_of_office", "lang": "hi"}
+{"id": "ooo-4", "text": "Sir abhi leave pe hoon, Monday ko baat karte hain.", "label": "out_of_office", "lang": "mixed"}
+{"id": "ooo-5", "text": "Automatic reply: I am away from my desk and will return on Monday.", "label": "out_of_office", "lang": "en", "auto_reply": true, "auto_reason": "Auto-Submitted: auto-replied"}
+{"id": "wc-1", "text": "Wrong number. This is not the school.", "label": "wrong_contact", "lang": "en"}
+{"id": "wc-2", "text": "I left this clinic last year, please contact the new manager.", "label": "wrong_contact", "lang": "en"}
+{"id": "wc-3", "text": "यह गलत नंबर है।", "label": "wrong_contact", "lang": "hi"}
+{"id": "wc-4", "text": "Main is school mein kaam nahi karta, galat number hai.", "label": "wrong_contact", "lang": "mixed"}
+{"id": "wc-5", "text": "I only handle admissions. Please write to the accounts office for this.", "label": "wrong_contact", "lang": "en"}
+{"id": "ar-1", "text": "Thank you for your email. We have received it and will respond within 48 hours.", "label": "auto_reply", "lang": "en", "auto_reply": true, "auto_reason": "Auto-Submitted: auto-replied"}
+{"id": "ar-2", "text": "This is an automated message. Your ticket number is 48213.", "label": "auto_reply", "lang": "en", "auto_reply": true, "auto_reason": "X-Autoreply"}
+{"id": "ar-3", "text": "आपका संदेश प्राप्त हुआ। हम जल्द ही संपर्क करेंगे। (स्वचालित संदेश)", "label": "auto_reply", "lang": "hi"}
+{"id": "ar-4", "text": "Thanks for contacting Lotus Family Clinic. Our team will get back to you shortly. This is an automated reply.", "label": "auto_reply", "lang": "en"}
+{"id": "ar-5", "text": "Your message has been received by the office.", "label": "auto_reply", "lang": "en", "auto_reply": true, "auto_reason": "Precedence: auto_reply"}
+{"id": "ot-1", "text": "Ok", "label": "other", "lang": "en"}
+{"id": "ot-2", "text": "Happy Diwali to you and your team!", "label": "other", "lang": "en"}
+{"id": "ot-3", "text": "धन्यवाद", "label": "other", "lang": "hi"}
+{"id": "ot-4", "text": "Received, thanks.", "label": "other", "lang": "en"}
+{"id": "ot-5", "text": "👍", "label": "other", "lang": "en"}
+{"id": "mix-1", "text": "Sounds good but we need the trustees to approve first. Can you send a short note for them?", "label": "interested", "lang": "en", "objection": "need_approval"}
+{"id": "mix-2", "text": "Bhai pehle demo dekhna hai, phir price batana.", "label": "demo_request", "lang": "mixed"}
+{"id": "mix-3", "text": "Stop", "label": "opt_out", "lang": "en", "stop": true}
+{"id": "mix-4", "text": "बंद करो", "label": "opt_out", "lang": "hi", "stop": true}

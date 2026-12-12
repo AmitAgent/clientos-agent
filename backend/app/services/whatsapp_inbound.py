@@ -49,7 +49,7 @@ from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
 from app.models.suppression_record import SuppressionChannel, SuppressionSource
 from app.models.whatsapp import UnmatchedWhatsApp
-from app.services import communications, consent
+from app.services import communications, consent, identity_resolution
 
 logger = logging.getLogger(__name__)
 
@@ -172,32 +172,8 @@ async def channel_for(
 async def _contact(
     session: AsyncSession, workspace_id: uuid.UUID, phone: str
 ) -> OrganizationContact | None:
-    """A contact with this number: the one we last messaged on WhatsApp, else the oldest."""
-    messaged = await session.scalar(
-        select(OrganizationContact)
-        .join(CommunicationLog, CommunicationLog.contact_id == OrganizationContact.id)
-        .join(Organization, Organization.id == OrganizationContact.organization_id)
-        .where(
-            OrganizationContact.workspace_id == workspace_id,
-            OrganizationContact.phone == phone,
-            CommunicationLog.channel == "whatsapp",
-            CommunicationLog.direction == Direction.OUTBOUND.value,
-            Organization.merged_into_id.is_(None),
-        )
-        .order_by(CommunicationLog.occurred_at.desc())
-    )
-    if messaged is not None:
-        return messaged
-    return await session.scalar(
-        select(OrganizationContact)
-        .join(Organization, Organization.id == OrganizationContact.organization_id)
-        .where(
-            OrganizationContact.workspace_id == workspace_id,
-            OrganizationContact.phone == phone,
-            Organization.merged_into_id.is_(None),
-        )
-        .order_by(OrganizationContact.created_at)
-    )
+    """A contact with this number (11A): the one we last messaged on WhatsApp, else the oldest."""
+    return await identity_resolution.find_contact(session, workspace_id, "whatsapp", phone)
 
 
 async def _parent(

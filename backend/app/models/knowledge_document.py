@@ -26,6 +26,7 @@ class DocType(StrEnum):
     CAPABILITIES = "capabilities"
     CASE_STUDY = "case_study"
     INDUSTRY_NOTES = "industry_notes"
+    OBJECTIONS = "objections"  # approved answers to common objections (11F)
     OTHER = "other"
 
 
