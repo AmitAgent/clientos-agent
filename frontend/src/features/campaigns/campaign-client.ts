@@ -125,7 +125,7 @@ export interface Draft {
   subject: string | null;
   body: string;
   question: string | null;
-  facts: { id: string | null; text: string }[];
+  facts: { id: string | null; text: string; kind?: string; excerpt?: string }[];
   lint: {
     passed?: boolean;
     violations?: LintViolation[];
@@ -142,6 +142,10 @@ export interface Draft {
   communication_log_id: string | null;
   whatsapp_template_id?: string | null;
   template_params?: string[];
+  /** Conversation replies (11E, 12F). */
+  session_id?: string | null;
+  reply_to_log_id?: string | null;
+  origin?: "ai" | "human";
   created_at: string;
   max_chars: number;
 }

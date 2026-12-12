@@ -18,7 +18,8 @@ Rules (settings in parentheses):
   and the workspace cap (``SEND_DAILY_CAP``).
 * ``quiet_hours``: not inside quiet hours (``SEND_QUIET_START_HOUR`` to ``SEND_QUIET_END_HOUR``,
   ``SEND_TIMEZONE``), and inside the campaign's send window.
-* ``ai_not_paused``: the conversation with this contact is not paused.
+* ``ai_not_paused``: the conversation with this contact is not paused, unless the owner wrote the
+  message (``origin = human``, 12F: taking over pauses the AI, not the owner).
 * ``sender_health``: an active channel exists for the channel kind, and every registered health
   check (deliverability, 9H) passes.
 * ``allowed_recipient`` (email 9A, WhatsApp 10C): outside production the address must match
@@ -55,7 +56,7 @@ from app.models.communication import (
     SessionStatus,
 )
 from app.models.lead import Lead
-from app.models.message_draft import DraftStatus, MessageDraft, MessageKind
+from app.models.message_draft import DraftOrigin, DraftStatus, MessageDraft, MessageKind
 from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
 from app.models.whatsapp import WhatsAppTemplate
@@ -314,13 +315,19 @@ async def evaluate_send(
             else ConversationSession.contact_id.is_(None),
         )
     )
-    result.add(
-        "ai_not_paused",
-        paused is None,
-        "The conversation is not paused."
-        if paused is None
-        else f"The conversation is paused: {paused.ai_paused_reason or 'no reason given'}.",
-    )
+    human = draft.origin == DraftOrigin.HUMAN.value
+    if paused is None:
+        result.add("ai_not_paused", True, "The conversation is not paused.")
+    elif human:
+        result.add(
+            "ai_not_paused", True, "The conversation is paused, but the owner wrote this message."
+        )
+    else:
+        result.add(
+            "ai_not_paused",
+            False,
+            f"The conversation is paused: {paused.ai_paused_reason or 'no reason given'}.",
+        )
 
     # recipient allow-list (outside production)
     if draft.channel in ("email", "whatsapp") and settings.app_env != "production":

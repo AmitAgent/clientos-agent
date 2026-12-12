@@ -1159,3 +1159,78 @@ phrases in English, Hindi and Hinglish, plus opt-out buttons) suppress the numbe
 dismiss open WhatsApp tasks and decline the campaign target. Other human replies mark the target
 `replied`; `message.received` is published after commit. Unknown numbers go to
 `unmatched_whatsapp` (`GET /whatsapp/unmatched`); a stop request from one still suppresses it.
+
+## Conversation intelligence (11A-11G)
+
+Migration `6bf6af191cdf` adds `message_classifications`, the conversation's `needs_attention`, `attention_reason`,
+`memory`, `summarized_messages` and `summarized_at`, and reply fields on `message_drafts` (`session_id`,
+`reply_to_log_id`, `origin`: `ai` or `human`). Settings: `CONVERSATION_*`.
+
+### Pipeline
+
+`message.received` (published after commit by the email and WhatsApp ingesters, by the unmatched-queue assignment and by
+the development simulator) is handled by `identity_resolution.on_message_received`, which queues a `process_inbound`
+job. The job runs `services/conversation_pipeline.process_inbound` for the message: lead link and Contacted to
+Replied, classification, objection memory, decline handler, escalation hooks (12A), rolling summary, reply draft or
+handover. Every step's outcome is stored in the classification's `actions`; the classification row is unique per
+message, so a repeated job does nothing. Without an LLM provider the rules still run and anything they cannot settle
+is flagged for a person.
+
+### Identity and threading (11A)
+
+`services/identity_resolution.find_contact` maps an email address (lower case) or phone number (E.164) to a contact of
+a live organization in the workspace, preferring the contact last written to on that channel; both ingesters use it. A
+conversation is per organization and contact, not per channel, so email and WhatsApp from one contact share one
+timeline (`GET /conversations/{id}`). Unknown senders wait in `unmatched_emails` / `unmatched_whatsapp` until the owner
+assigns them (`POST /communications/unmatched/{kind}/{id}/assign`), which records the message in that contact's
+conversation and runs the pipeline.
+
+### Classification (11B)
+
+`agents/conversation/classify.py`, prompt `conversation_classify` v1. Twelve labels (`models/conversation.Label`) plus
+an objection type (`Objection`). Rules first: automatic replies flagged at ingest (`auto_reply`, `out_of_office`), a
+WhatsApp stop keyword or a short "unsubscribe" (`opt_out`). Post-checks: evidence must be copied from the message (else
+confidence is capped at 0.5); below `CONVERSATION_CLASSIFY_MIN_CONFIDENCE` the row is `needs_review` and, unless the
+label is opt-out, not interested or complaint, the label becomes `question`. The owner can correct a label
+(`PATCH /classifications/{id}`); a corrected opt-out or decline runs the decline handler. Eval: docs/EVAL_NOTES.md.
+
+### Declines (11C)
+
+`services/decline_handler.handle`: confident `opt_out` suppresses the contact's email and phone on every channel
+(source `reply`), clears opt-ins, moves the lead to Do not contact and withdraws everything waiting (queued messages,
+open drafts, targets, tasks); a WhatsApp stop keyword stays WhatsApp-only (10D). Confident `not_interested` withdraws
+the same things and moves the lead to Rejected without suppressing anyone. A low-confidence stop label or a complaint
+pauses the conversation and flags a person. Each path is logged and stored.
+
+### Memory and context (11D)
+
+`services/conversation_memory.py`. Every `CONVERSATION_SUMMARY_EVERY` new messages the summary agent (prompt
+`conversation_summary` v1) rewrites the summary from the previous one plus the new messages and adds requirements,
+objections and preferences, each tied to the inbound message that states it; the merge never drops an item.
+`build_context` assembles organization, approved proposal one-pager, summary, memory, the last
+`CONVERSATION_CONTEXT_MESSAGES` messages and retrieved knowledge, then trims to `CONVERSATION_CONTEXT_TOKENS` (weakest
+knowledge first, then older messages, then the proposal), estimating tokens conservatively.
+
+### Replies (11E, 11F)
+
+`services/replies.draft_reply`: no reply for opt-outs, declines, automatic replies and wrong contacts, nor while the
+conversation is paused. Objections: the first gets the owner's approved answer from the objection library
+(`knowledge/company/objections.md`, doc type `objections`, `services/objections.py`) as written; later ones only a fixed
+message asking permission to follow up or close. Pricing, demo requests, custom development and complaints raise a
+handover flag. Anything else goes to the reply agent (`agents/conversation/respond.py`, prompt `conversation_reply`
+v1) with numbered sources (approved proposal, approved knowledge chunks); it must cite one or hand over. Greeting,
+signature and the AI disclosure (when the person asks whether they are talking to a bot) are fixed text. Drafts are
+`kind=reply`, `origin=ai`, linted without the outreach-only rules, `pending_approval`, and supersede the
+conversation's earlier waiting AI reply. `CONVERSATION_AUTONOMY` only allows `draft_only`.
+
+Handover flags go through `services/conversations.flag_attention`, which marks the conversation and runs the
+registered escalation hooks (12B opens an intervention). The send policy's `ai_not_paused` rule now stops only
+`origin=ai` drafts, so the owner's own replies (`POST /conversations/{id}/reply`, sent through dispatch) still go.
+
+### Inbox (11G)
+
+`api/conversations.py`: `GET /conversations` (filters: channel, status, attention, paused, drafts waiting,
+organization, search), conversation detail with messages, labels, memory and drafts, pause and resume, clear
+attention, owner reply, label correction, and `POST /communications/simulate` (not in production) to try the pipeline
+without a provider. Frontend: `/communications` (`features/communications`: inbox, conversation view reusing the 8F
+draft panel for edit, approve and send) and the organization's Communications tab.

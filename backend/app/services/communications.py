@@ -24,6 +24,7 @@ from app.models.communication import (
     MessageStatus,
     SessionStatus,
 )
+from app.models.conversation import MessageClassification
 from app.models.lead import Lead
 from app.models.message_draft import MessageDraft, SendDecision
 from app.models.organization import Organization
@@ -212,6 +213,12 @@ class CampaignTargetsMergeHandler:
         await ctx.session.flush()
 
 
-for _model in (ConversationSession, CommunicationLog, MessageDraft, SendDecision):
+for _model in (
+    ConversationSession,
+    CommunicationLog,
+    MessageDraft,
+    SendDecision,
+    MessageClassification,
+):
     register_merge_handler(MoveRowsMergeHandler(_model))
 register_merge_handler(CampaignTargetsMergeHandler())

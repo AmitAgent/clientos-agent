@@ -55,3 +55,32 @@ These are risks to check first in the real-model run, from reading the prompts a
    score is not meaningful. Check the ranking on real embeddings and real capability knowledge (5E).
 5. **Replay cassettes.** Builder tests use scripted replies, not recorded real-model output; re-record once a provider
    is configured so the replay tests pin real behaviour.
+
+## Response classification (11B)
+
+Suite `conversation_classify` (`backend/evals/suites/conversation_classify.py`) runs the classifier exactly as the
+pipeline does (rules first, then the model) on `backend/tests/fixtures/messages.jsonl`: 67 hand-labelled replies,
+every one of the 12 labels (5 to 8 each), 43 English, 13 Hindi (Devanagari), 11 Hinglish. 15 are settled by rules
+(stop keywords, short "unsubscribe", automatic-reply headers); the rest need the model.
+
+**Target thresholds.** Overall label accuracy at least 85%. Recall on `opt_out` and `complaint` at least 95%: a missed
+opt-out is the costly error, so the low-confidence mapping never hides these labels (the decline handler pauses and asks
+a person instead). Evidence must be copied from the message in every case where it is given.
+
+### 2026-12-12, fake provider (baseline of the harness, not of the model)
+
+`make eval s=conversation_classify`: 67/67 cases pass (the canned reply is the expected label). This checks the suite,
+the rules (all 15 rule cases correct) and the post-checks, not the model.
+
+### Real-model run: still to do
+
+Needs `LLM_PROVIDER` (docs/LLM_SETUP.md): `make eval p=groq s=conversation_classify record=1`. Record accuracy per
+label and language here, then **review opt-out and complaint recall by hand**: read every opt-out and complaint
+fixture the model missed or labelled with confidence below 0.6, and add the misses as new fixtures.
+
+### Weak areas to follow up
+
+1. **Hinglish refusals** ("abhi zarurat nahi hai") may read as `other`; check `not_interested` recall in mixed text.
+2. **Soft opt-outs** ("take my email off your list") without the word stop or unsubscribe rely on the model alone.
+3. **Objection versus refusal.** "We already use an app, so no thanks" is a refusal; "we already use an app, how is
+   yours different?" is a question with an objection. The prompt states the rule; check the boundary on real output.

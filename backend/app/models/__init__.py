@@ -15,6 +15,7 @@ from app.models.builder import (
 )
 from app.models.campaign import Campaign, CampaignTarget
 from app.models.communication import CommunicationChannel, CommunicationLog, ConversationSession
+from app.models.conversation import MessageClassification
 from app.models.discovery_run import DiscoveryRun
 from app.models.email import EmailEvent, UnmatchedEmail
 from app.models.fetched_page import FetchedPage
@@ -56,6 +57,7 @@ __all__ = [
     "SolutionProposal",
     "WorkflowInefficiency",
     "DiscoveryRun",
+    "MessageClassification",
     "EmailEvent",
     "UnmatchedEmail",
     "FetchedPage",

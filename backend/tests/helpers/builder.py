@@ -27,6 +27,9 @@ MARKERS = {
     "proposal": "You write the narrative parts",
     "judge": "You review a business proposal",
     "first_touch": "You write the first message a small software company sends",
+    "classify": "You sort replies a small software company receives",
+    "summary": "You keep the notes for a sales conversation",
+    "reply": "You draft replies for a small software company",
 }
 
 

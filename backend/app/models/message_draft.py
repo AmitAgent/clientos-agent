@@ -28,6 +28,11 @@ class DraftStatus(StrEnum):
     CANCELLED = "cancelled"  # withdrawn while queued: the person unsubscribed (9D)
 
 
+class DraftOrigin(StrEnum):
+    AI = "ai"
+    HUMAN = "human"
+
+
 class MessageKind(StrEnum):
     FIRST_TOUCH = "first_touch"
     FOLLOW_UP = "follow_up"
@@ -84,6 +89,13 @@ class MessageDraft(TenantScopedMixin, Model):
     # WhatsApp (10B): the approved template this message is sent as, and its {{n}} values.
     whatsapp_template_id: Mapped[uuid.UUID | None] = _set_null("whatsapp_templates")
     template_params: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Conversation replies (11E, 12F): the conversation and the message answered, and who wrote it.
+    # ``ai`` drafts stop while the conversation is paused (taken over); ``human`` ones do not.
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("conversation_sessions.id", ondelete="SET NULL"), default=None, index=True
+    )
+    reply_to_log_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), default=None)
+    origin: Mapped[str] = mapped_column(String(10), default="ai", server_default="ai")
 
 
 class SendDecision(TenantScopedMixin, Model):

@@ -85,3 +85,6 @@ def lead_hook_sessions(db_session, monkeypatch):
         )
 
     monkeypatch.setattr(leads, "session_factory", lambda: factory)
+    import app.services.identity_resolution as identity_resolution
+
+    monkeypatch.setattr(identity_resolution, "session_factory", lambda: factory)

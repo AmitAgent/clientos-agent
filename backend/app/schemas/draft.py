@@ -38,6 +38,9 @@ class DraftRead(BaseModel):
     communication_log_id: uuid.UUID | None
     whatsapp_template_id: uuid.UUID | None = None
     template_params: list[str] = []
+    session_id: uuid.UUID | None = None
+    reply_to_log_id: uuid.UUID | None = None
+    origin: str = "ai"
     created_at: datetime
     max_chars: int
 
