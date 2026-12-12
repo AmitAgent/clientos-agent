@@ -14,6 +14,8 @@ from app.integrations.discovery.base import DiscoveryError, get_provider
 from app.jobs.registry import JobContext, job
 from app.jobs.runner import PermanentJobError
 from app.models.discovery_run import DiscoveryRun, DiscoveryRunStatus
+from app.services import agent_config
+from app.services.agent_tracking import AgentDisabled
 from app.services.discovery import execute_run
 from app.services.duplicates import DuplicateConfig
 from app.services.tenancy import get_scoped
@@ -49,6 +51,7 @@ async def discover_organizations(ctx: JobContext, payload: dict[str, Any]) -> di
 
     settings = get_settings()
     try:
+        agent_config.require_enabled("lead_discovery")  # 14C
         provider = get_provider(run.provider, settings)
         await execute_run(
             session,
@@ -61,7 +64,7 @@ async def discover_organizations(ctx: JobContext, payload: dict[str, Any]) -> di
     except Exception as exc:
         await session.rollback()
         await session.refresh(run)
-        if isinstance(exc, DiscoveryError):
+        if isinstance(exc, DiscoveryError | AgentDisabled):
             message = str(exc)
         else:
             logger.exception("discovery run %s failed", run.id)

@@ -25,6 +25,9 @@ dependencies = [
     "dnspython>=2.7",
     "boto3>=1.35",
     "cryptography>=44",
+    "langgraph>=1.3.3",
+    "langgraph-checkpoint-postgres>=3.3.0",
+    "psycopg[binary]>=3.3.10",
 ]
 
 [dependency-groups]
@@ -58,6 +61,10 @@ select = ["E", "F", "I", "B", "UP"]
 "tests/db/test_whatsapp.py" = ["F811"]
 "tests/db/test_conversations.py" = ["F811"]
 "tests/db/test_intervention.py" = ["F811"]
+"tests/db/test_orchestration*.py" = ["F811"]
+"tests/db/test_release_*.py" = ["F811"]
+"tests/e2e/*.py" = ["F811"]
+"tests/security/*.py" = ["F811"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]

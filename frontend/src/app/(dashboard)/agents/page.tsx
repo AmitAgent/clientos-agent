@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { BookOpen, Construction } from "lucide-react";
+import { Activity, BookOpen } from "lucide-react";
+
+import { AgentControls } from "@/features/agents/AgentControls";
 
 export const metadata = { title: "Agent Management · ClientOS AI" };
 
@@ -21,11 +23,19 @@ export default function Page() {
             Upload, approve and test the company knowledge agents answer from.
           </p>
         </Link>
-        <div className="rounded-lg border border-dashed p-5 text-muted-foreground">
-          <Construction className="mb-3 size-6" aria-hidden />
-          <p className="font-medium text-foreground">Agent runs and controls</p>
-          <p className="mt-1 text-sm">Built in subphases 13F and 14C.</p>
-        </div>
+        <Link
+          href="/agents/executions"
+          className="rounded-lg border p-5 transition-colors hover:bg-accent/60"
+        >
+          <Activity className="mb-3 size-6 text-muted-foreground" aria-hidden />
+          <p className="font-medium">Agent runs</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Watch pipeline runs live, answer their reviews, and pause, cancel or retry them.
+          </p>
+        </Link>
+      </div>
+      <div className="mt-10">
+        <AgentControls />
       </div>
     </div>
   );

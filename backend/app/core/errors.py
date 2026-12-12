@@ -26,11 +26,18 @@ _STATUS_CODES = {
 class AppError(Exception):
     """Raise this for expected, user-facing errors."""
 
-    def __init__(self, code: str, message: str, status_code: int = 400) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        status_code: int = 400,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.status_code = status_code
+        self.headers = headers
 
 
 def error_response(status_code: int, code: str, message: str) -> JSONResponse:
@@ -40,7 +47,10 @@ def error_response(status_code: int, code: str, message: str) -> JSONResponse:
 
 
 async def _app_error_handler(_: Request, exc: AppError) -> JSONResponse:
-    return error_response(exc.status_code, exc.code, exc.message)
+    response = error_response(exc.status_code, exc.code, exc.message)
+    if exc.headers:
+        response.headers.update(exc.headers)
+    return response
 
 
 async def _http_error_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:

@@ -47,11 +47,13 @@ def _load_builtin_handlers() -> None:
     global _loaded
     if not _loaded:
         import app.jobs.builder_stage  # noqa: F401
+        import app.jobs.deliver_notifications  # noqa: F401
         import app.jobs.discovery  # noqa: F401
         import app.jobs.import_organizations  # noqa: F401
         import app.jobs.ingest_document  # noqa: F401
         import app.jobs.ingest_email  # noqa: F401
         import app.jobs.outreach_drafts  # noqa: F401
+        import app.jobs.pipeline_run  # noqa: F401
         import app.jobs.process_inbound  # noqa: F401
         import app.jobs.research_organization  # noqa: F401
         import app.jobs.samples  # noqa: F401

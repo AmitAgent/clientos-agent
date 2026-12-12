@@ -226,4 +226,8 @@ def default_registry() -> PromptRegistry:
 
 
 def get_prompt(name: str, version: int) -> Prompt:
-    return default_registry().get(name, version)
+    """Prompt ``name`` at ``version``, unless Agent Management pins another version for the
+    current job (14C, ``core/agent_overrides.py``)."""
+    from app.core.agent_overrides import prompt_version
+
+    return default_registry().get(name, prompt_version(name, version))
