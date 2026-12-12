@@ -238,6 +238,26 @@ class Settings(BaseSettings):
     conversation_knowledge_k: int = Field(default=4, ge=0, le=10)
     conversation_autonomy: Literal["draft_only"] = "draft_only"
 
+    # Human intervention (12A-12G). Owner notification emails go through this email provider
+    # (smtp: Mailpit in development; ses; fake in tests) from this address; they are not outreach,
+    # so prospect suppression and the send policy do not apply. Links in them point at the
+    # dashboard (app_base_url). Realtime tickets (WebSocket sign-in) last this many seconds. Demo
+    # reminders arrive this many hours before the demo.
+    notify_email_provider: str = "smtp"
+    notify_from_address: str = "clientos@localhost"
+    notify_from_name: str = "ClientOS AI"
+    app_base_url: str = "http://localhost:3000"
+    realtime_ticket_seconds: int = Field(default=60, ge=10, le=600)
+    demo_reminder_hours: int = Field(default=24, ge=1, le=168)
+
+    # Orchestration (13A-13E). Pipeline runs checkpoint their graph state to Postgres (the
+    # DATABASE_URL database; LangGraph keeps its own checkpoint tables). At most this many runs of
+    # a workspace are queued or running at once. Research below this profile confidence, or
+    # with fewer claims backed by a source than the minimum, waits for a person.
+    pipeline_max_concurrent_runs: int = Field(default=2, ge=1, le=5)
+    pipeline_min_research_confidence: float = Field(default=0.3, ge=0, le=1)
+    pipeline_min_backed_claims: int = Field(default=1, ge=0, le=50)
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str

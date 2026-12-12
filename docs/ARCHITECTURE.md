@@ -1223,8 +1223,8 @@ signature and the AI disclosure (when the person asks whether they are talking t
 `kind=reply`, `origin=ai`, linted without the outreach-only rules, `pending_approval`, and supersede the
 conversation's earlier waiting AI reply. `CONVERSATION_AUTONOMY` only allows `draft_only`.
 
-Handover flags go through `services/conversations.flag_attention`, which marks the conversation and runs the
-registered escalation hooks (12B opens an intervention). The send policy's `ai_not_paused` rule now stops only
+Handover flags go through `services/conversations.flag_attention`, which marks the conversation and opens or
+refreshes the intervention for that reason (12B). The send policy's `ai_not_paused` rule now stops only
 `origin=ai` drafts, so the owner's own replies (`POST /conversations/{id}/reply`, sent through dispatch) still go.
 
 ### Inbox (11G)
@@ -1234,3 +1234,162 @@ organization, search), conversation detail with messages, labels, memory and dra
 attention, owner reply, label correction, and `POST /communications/simulate` (not in production) to try the pipeline
 without a provider. Frontend: `/communications` (`features/communications`: inbox, conversation view reusing the 8F
 draft panel for edit, approve and send) and the organization's Communications tab.
+
+## Human intervention (12A-12G)
+
+### Qualification (12A)
+
+After classification and the decline handler, the pipeline runs `services/qualification.after_classification`
+(registered by `conversation_pipeline` itself). Rules first (`services/escalation_rules.py`): the label maps to a
+trigger (interested → `interest`, demo request, pricing request → `pricing`, custom development, complaint), and
+phrases add `meeting_request` (in person, English and Hindi) and `pricing` (discounts, negotiation). A classification
+marked for review escalates as `needs_review`; declines and automatic replies never escalate; an unclassified message
+is already flagged once as `unclassified`. Only when no rule fired does the lead qualification agent
+(`agents/conversation/qualify.py`, prompt `conversation_qualify` v1) look; it is told to escalate when in doubt, and
+a failure escalates as `needs_review`. The decision is stored in `message_classifications.qualification`. Interest
+moves the lead to Interested (from Contacted or Replied); any other trigger to Human intervention required (from
+Contacted, Replied or Interested). A label corrected by the owner to an escalating label runs the rules again.
+
+### Interventions and notifications (12B)
+
+`human_interventions`: one active row per conversation and reason (partial unique index on `(session_id, reason)`
+while open, acknowledged or in progress). The same trigger again adds the message to `data.log_ids`, counts it
+(`trigger_count`) and can raise the urgency, but does not notify again; the same message raising it twice (rules and
+the reply agent's handover) counts once. Lifecycle (`services/interventions.py`, `api/interventions.py`): acknowledge,
+take over (status `in_progress`, the conversation's AI is paused, so the send policy stops AI drafts while the
+owner's replies go), resolve with an outcome, optional lead stage and optional resume, or dismiss. Closing the last
+active intervention clears the conversation's attention flag.
+
+`notifications`: one row per workspace member and event, shown from `deliver_after`. `notification_preferences`:
+one row per user (defaults when missing). Interventions, handover packets, notifications and demos follow
+organization merges (`MoveRowsMergeHandler`).
+
+### Handover packets (12C)
+
+`services/handover.py` assembles, from stored facts, the organization, up to five contacts, the lead stage, the
+trigger and its message, the conversation summary, requirements, objections and preferences (11D), the approved
+proposal's one page (6K), research claims still inferred, assumed or unverified (claims to confirm), the last eight
+messages and the transcript link (`/communications?c=<conversation>`). The handover agent
+(`agents/conversation/handover.py`, prompt `conversation_handover` v1) writes only `summary` and `next_action` from
+those facts; without a model or on failure the conversation summary and the trigger's recommended action stand in.
+Each build is a new `handover_packets` version. The pipeline builds them once at its end (after the summary update)
+for every active intervention of the conversation, so a new message regenerates the packet; a build with nothing new
+is skipped. `POST /interventions/{id}/packet` forces one.
+
+### Realtime (12D)
+
+`services/realtime.py`: events go through Redis pub/sub on `rt:ws:<workspace>` (`job.updated` from the job runner,
+`agent_execution.updated` from execution tracking, `message.received` from the event dispatcher) and `rt:user:<user>`
+(`notification.created`). Payloads carry ids and a few fields, never message bodies. Publishing never raises.
+Browsers cannot set headers on a WebSocket, so `POST /realtime/ticket` (signed in as usual) returns a ticket signed with
+a key derived from, but different from, the JWT secret (so it is not an API token), valid for
+`REALTIME_TICKET_SECONDS`. `WS /ws?ticket=` subscribes to the user's channel and the ticket's workspace only; a bad
+ticket closes with 4401. Frontend: `src/lib/realtime.tsx` (`RealtimeProvider` in the dashboard providers) gets a
+ticket through the Next proxy, reconnects with exponential backoff and jitter, pings every 25 s and invalidates the
+react-query keys each event touches; `useLive()` is false while disconnected and pages poll (`pollWhenOffline`).
+
+### Notification delivery (12E)
+
+`services/notify.py`: `notify()` creates a row per member; inside the user's quiet hours (their time zone) anything
+below high urgency is deferred to the end of quiet hours, in the app and by email. Email goes to the preference
+address or the account email when email is on and the urgency reaches `email_min_urgency`. After the commit,
+`flush_pending()` pushes due notifications and queues the `deliver_notifications` job; the worker's cron runs
+`deliver()` every five minutes for deferred ones and sends several due together as one digest. Owner emails go
+through `dispatch.send_owner_email` (provider `NOTIFY_EMAIL_PROVIDER`, from `NOTIFY_FROM_ADDRESS`): they are not
+outreach, so the send policy, suppression and the recipient allow-list do not apply, and dispatch stays the only
+module that reaches a provider. Preferences: `GET/PUT /notification-preferences`, and a form under Settings.
+
+### Intervention UI (12F)
+
+`/intervention` (`features/intervention/InterventionPage.tsx`): the queue (most urgent first; resolved and
+dismissed views), the selected item's handover packet (briefing, their message, organization, contacts,
+requirements, objections, claims to confirm, proposal, latest messages, transcript link), acknowledge, take over,
+schedule a demo, resolve with outcome and lead stage (only the stages the lead may move to), dismiss. The notification
+bell in the app header shows the unread count and the latest items.
+
+### Demos (12G)
+
+`demos` (`services/demos.py`, `POST /organizations/{id}/demos`, `GET /demos`, `PATCH /demos/{id}`,
+`GET /demos/{id}/ics`): scheduling moves the lead to Demo scheduled, resolves the intervention it came from (outcome
+`demo_scheduled`) and sets a high-urgency reminder `DEMO_REMINDER_HOURS` before the demo (right away when sooner).
+Rescheduling or cancelling replaces the pending reminder and bumps the ICS `SEQUENCE`. The ICS file (RFC 5545, one
+VEVENT with a stable UID, UTC times, escaped text, lines folded at 75 octets, `METHOD:CANCEL` once cancelled) is for
+the owner's calendar; nothing is sent to the organization. The form is in the lead drawer, the Lead tab and the
+intervention view.
+
+## Orchestration (13A-13F)
+
+LangGraph graphs in `backend/app/graphs/` decide the order, branches and human gates of work the
+services already do; they hold no business rules of their own. The pattern (`graphs/runtime.py`):
+
+* **State is ids and statuses** (`graphs/state.py`), checkpointed after every node. Nodes load rows
+  by id and call service functions only.
+* **Run-time objects travel in the config**, never the state: `config_for(GraphContext(...),
+  thread_id)` carries the database session, the providers (`GraphDeps`) and an observer.
+* **One thread per run** (`pipeline:<run id>`). Checkpoints live in Postgres through
+  `langgraph-checkpoint-postgres` (psycopg, the same database, LangGraph's own `checkpoint*`
+  tables, created on first use and ignored by Alembic). A run resumes from its checkpoint after a
+  worker restart.
+* **Human gates are `interrupt()` calls**; `Command(resume=answer)` continues them and the gate node
+  re-checks its condition (asking again with `gate_error` when it is not met).
+* **`node(name, fn)` wraps every node**: the observer may stop the run before it (cancel, pause,
+  budget) and records the outcome after it. A node that raises leaves no checkpoint, so invoking
+  the thread again with no input runs that node again (retry) without repeating earlier nodes.
+  Transient connection errors are retried in place (`RetryPolicy`); model and rule failures are
+  recorded and retried by a person.
+
+`graphs/demo.py` is the two-node proof (13A): its test interrupts, closes the checkpointer, opens a
+new one and resumes.
+
+### Research subgraph (13B)
+
+`research → classify → validate → [research_review]`. `research` runs (or reuses) a research run
+through `services.research.execute_research`; `classify` and `validate` re-run a post-extraction
+step that failed on the run (`research.rerun_step`) without fetching again; `validate` decides
+sufficiency (`PIPELINE_MIN_RESEARCH_CONFIDENCE`, `PIPELINE_MIN_BACKED_CLAIMS`, and a failed run is
+always insufficient). Insufficient data stops at `research_review`: continue as it is, or retry.
+
+### Builder subgraph (13C)
+
+The seven stages in order, each a builder run executed by `services.builder.execute_stage`, with
+gates after workflows (keep at least one; rejected ones are excluded downstream), opportunities
+(accept at least one; the answer may carry accept and reject ids) and proposal (approved, with the
+usual guardrail rules; the answer may approve). A failed stage fails the node; retry runs that
+stage only.
+
+### Conversation subgraph (13D)
+
+`process_inbound` (queued by the `message.received` dispatcher hook) runs
+`intake → route → [decline] → qualify → remember → [reply] → finish`. The branch table is in
+`graphs/conversation.py`: suppress (opt_out), stop (not_interested), review (complaint, or an
+opt-out or decline below the confidence threshold), escalate (interested, pricing, demo, custom
+development), answer (question, other, unclassified), automatic (auto-reply, out of office, wrong
+contact). Each classification's `actions` starts with a `route` entry naming the branch. This graph
+has no checkpointer: one message is one job, and the classification row makes it idempotent.
+
+### Pipeline runs and controls (13E)
+
+`graphs/pipeline.py`: research subgraph → builder subgraph → (with a campaign) `outreach_draft` →
+`draft_approval` gate → `send`. The send node only takes an approved, current draft (whatever
+`REQUIRE_APPROVAL` says) and goes through `dispatch_message`, so the send policy (8G) decides; a
+refusal fails the node with the policy's reason.
+
+`pipeline_runs` (one row per run: status, control, current node, gate, options, ids-only state,
+history, error, cost, job) and `services/pipeline.py` provide start, resume (answer a gate), pause,
+cancel and retry, through `POST /organizations/{id}/pipeline` and `/pipeline/runs[/{id}[/resume|
+/pause|/cancel|/retry]]`. Every invocation runs in a `pipeline_run` job (`max_tries=1`). Before each
+node the observer applies a requested cancel or pause and checks the workspace's daily AI budget
+(3D): the run becomes `cancelled`, `paused` or `budget_exceeded`. At most
+`PIPELINE_MAX_CONCURRENT_RUNS` runs per workspace are queued or running, and an organization has one
+unfinished run at a time. Cost per run is the LLM spend recorded for the organization since the run
+was created. Restarts are idempotent: a job that runs again continues from the last checkpoint and
+nodes skip work their run already finished. A run marked running whose job is gone can be retried
+or cancelled.
+
+### Monitor (13F)
+
+`/agents/executions`: runs with status, current node and cost; a run's progress strip, gate panel
+(continue, accept opportunities, approve, research again), pause, cancel and retry, history, and the
+agent calls counted in its cost (errors with email addresses and phone numbers hidden). Pages update
+from the `pipeline.updated` realtime event (published at every node and status change) and poll
+while realtime is down. Organizations start a run from their Overview tab.
