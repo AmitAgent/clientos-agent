@@ -4,8 +4,8 @@
   ``ai_not_paused``) stops every AI-written message to that contact; messages the owner writes
   (``origin = human``) still go.
 * ``flag_attention``: something a person must look at (an ambiguous decline, a question the AI
-  may not answer, an escalation). It marks the conversation and calls every registered escalation
-  hook; human intervention (12B) registers one that opens an intervention.
+  may not answer, an escalation). It marks the conversation and opens or refreshes the
+  intervention for that reason (12B), which notifies the owner (12E).
 * ``move_lead``: move the conversation's lead when the stage matrix allows it, else leave it (the
   owner may have taken it elsewhere); returns what happened, for the action log.
 """
@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -54,20 +54,6 @@ class Attention:
     data: dict[str, Any] | None = None
 
 
-EscalationHook = Callable[[AsyncSession, ConversationSession, Attention], Awaitable[Any]]
-_HOOKS: list[EscalationHook] = []
-
-
-def register_escalation_hook(hook: EscalationHook) -> None:
-    if hook not in _HOOKS:
-        _HOOKS.append(hook)
-
-
-def unregister_escalation_hook(hook: EscalationHook) -> None:
-    if hook in _HOOKS:
-        _HOOKS.remove(hook)
-
-
 async def pause(session: AsyncSession, conversation: ConversationSession, reason: str) -> None:
     conversation.ai_paused = True
     conversation.ai_paused_reason = reason.strip() or "Paused"
@@ -82,8 +68,11 @@ async def resume(session: AsyncSession, conversation: ConversationSession) -> No
 
 async def flag_attention(
     session: AsyncSession, conversation: ConversationSession, attention: Attention
-) -> list[Any]:
-    """Mark the conversation and run the escalation hooks. Returns what the hooks returned."""
+) -> Any:
+    """Mark the conversation and open (or refresh) the intervention for this reason (12B), which
+    notifies the owner. Returns the intervention."""
+    from app.services import interventions
+
     conversation.needs_attention = True
     conversation.attention_reason = attention.detail[:2000]
     await session.flush()
@@ -91,7 +80,7 @@ async def flag_attention(
         "conversation needs attention",
         extra={"session_id": str(conversation.id), "reason": attention.reason},
     )
-    return [await hook(session, conversation, attention) for hook in list(_HOOKS)]
+    return await interventions.open_for(session, conversation, attention)
 
 
 async def clear_attention(session: AsyncSession, conversation: ConversationSession) -> None:

@@ -28,6 +28,9 @@ declines, approval and the first-touch window still deny.
 
 SMS and voice still call their channel sender directly.
 
+Owner notifications (12E) also leave through here (``send_owner_email``), but they are mail to
+the workspace owner, not outreach: no send policy, suppression or allow-list applies.
+
 Outcomes of ``dispatch_message``:
 
 * denied: the draft stays as it was; the decision says why.
@@ -621,3 +624,42 @@ async def dismiss_task(session: AsyncSession, task: AssistedTask, user: User) ->
 
 
 register_merge_handler(MoveRowsMergeHandler(AssistedTask))
+
+
+# --- Owner notifications (12E) -------------------------------------------------------------------
+
+
+async def send_owner_email(
+    *,
+    to: str,
+    subject: str,
+    text: str,
+    html: str,
+    settings: Settings,
+) -> str:
+    """Email the workspace owner (escalations, digests, demo reminders). Not outreach: the owner
+    is not a prospect, so no send policy, suppression or allow-list applies; it goes through the
+    provider named by NOTIFY_EMAIL_PROVIDER. Returns the provider's message id; raises
+    EmailSendError on failure and AppError when no such provider exists."""
+    provider = get_email_provider(settings.notify_email_provider, settings)
+    if provider is None:
+        raise AppError(
+            "notify_provider_missing",
+            f"NOTIFY_EMAIL_PROVIDER '{settings.notify_email_provider}' is not an email provider.",
+            500,
+        )
+    sent = await provider.send(
+        EmailMessage(
+            to=to,
+            from_address=settings.notify_from_address,
+            from_name=settings.notify_from_name,
+            subject=subject,
+            text=text,
+            html=html,
+            headers={
+                "Message-ID": email_render.new_message_id(settings.notify_from_address),
+                "Auto-Submitted": "auto-generated",
+            },
+        )
+    )
+    return sent.provider_message_id

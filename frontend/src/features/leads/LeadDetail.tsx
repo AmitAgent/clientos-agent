@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { textareaClass } from "@/components/ui/field";
 import { Badge, ErrorNote, Loading, type Tone } from "@/features/builder/ui";
+import { DemoPanel } from "@/features/intervention/DemoPanel";
 import {
   addNote,
   getOwners,
@@ -285,6 +286,7 @@ export function LeadDetail({
       </div>
       <MoveForm lead={lead} readOnly={readOnly} />
       {!readOnly && <NoteForm lead={lead} />}
+      <DemoPanel organizationId={lead.organization_id} readOnly={readOnly} />
       <div className="space-y-2">
         <h3 className="text-sm font-medium">Timeline</h3>
         <Timeline leadId={lead.id} />

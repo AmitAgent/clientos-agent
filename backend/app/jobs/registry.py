@@ -47,6 +47,7 @@ def _load_builtin_handlers() -> None:
     global _loaded
     if not _loaded:
         import app.jobs.builder_stage  # noqa: F401
+        import app.jobs.deliver_notifications  # noqa: F401
         import app.jobs.discovery  # noqa: F401
         import app.jobs.import_organizations  # noqa: F401
         import app.jobs.ingest_document  # noqa: F401

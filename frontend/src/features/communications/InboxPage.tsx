@@ -13,6 +13,7 @@ import {
   type ConversationFilters,
   type ConversationSummary,
 } from "@/features/communications/conversation-client";
+import { pollWhenOffline, useLive } from "@/lib/realtime";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 50;
@@ -45,10 +46,11 @@ export function InboxPage() {
     limit: PAGE_SIZE,
     offset: page * PAGE_SIZE,
   };
+  const live = useLive();
   const list = useQuery({
     queryKey: ["conversations", filters],
     queryFn: () => listConversations(filters),
-    refetchInterval: 20000,
+    refetchInterval: pollWhenOffline(live, 20000),
   });
 
   const open = (id: string | null) => {

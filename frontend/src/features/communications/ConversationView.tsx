@@ -22,6 +22,7 @@ import {
   type ConversationDetail,
   type Message,
 } from "@/features/communications/conversation-client";
+import { pollWhenOffline, useLive } from "@/lib/realtime";
 import { cn } from "@/lib/utils";
 
 const STATUS_TONES: Record<string, Tone> = {
@@ -74,10 +75,11 @@ export function useConversationRefresh() {
 /** One conversation (11G): every channel's messages with status and labels, the memory, reply
  * drafts to edit, approve and send, the AI pause, and the owner's own reply. */
 export function ConversationView({ id, compact = false }: { id: string; compact?: boolean }) {
+  const live = useLive();
   const conversation = useQuery({
     queryKey: ["conversation", id],
     queryFn: () => getConversation(id),
-    refetchInterval: 15000,
+    refetchInterval: pollWhenOffline(live, 15000),
   });
   if (conversation.isPending) return <Loading label="Loading conversation" />;
   if (conversation.isError) return <ErrorNote error={conversation.error} />;

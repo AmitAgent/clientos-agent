@@ -23,6 +23,7 @@ from app.api.drafts import router as drafts_router
 from app.api.health_db import router as health_db_router
 from app.api.imports import router as imports_router
 from app.api.industry_packs import router as industry_packs_router
+from app.api.interventions import router as interventions_router
 from app.api.jobs import router as jobs_router
 from app.api.knowledge import router as knowledge_router
 from app.api.leads import org_router as lead_org_router
@@ -40,11 +41,13 @@ from app.api.webhooks.whatsapp import router as whatsapp_webhook_router
 from app.api.whatsapp import router as whatsapp_router
 from app.api.workflows import router as workflows_router
 from app.api.workspaces import router as workspaces_router
+from app.api.ws import router as ws_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.services.identity_resolution import register_conversation_hooks
 from app.services.leads import register_lead_hooks
+from app.services.realtime import register_realtime_hooks
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -93,6 +96,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(whatsapp_webhook_router)
     app.include_router(tasks_router)
     app.include_router(conversations_router)
+    app.include_router(interventions_router)
+    app.include_router(ws_router)
     register_lead_hooks()
     register_conversation_hooks()
+    register_realtime_hooks()
     return app
