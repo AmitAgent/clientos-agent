@@ -39,6 +39,7 @@ from app.schemas.draft import (
     QueueResult,
     SendDecisionRead,
 )
+from app.schemas.whatsapp import AssistedTaskRead
 from app.services import campaigns, outreach
 from app.services.dispatch import dispatch_message
 from app.services.jobs import enqueue_job
@@ -241,10 +242,13 @@ async def _queue(session: AsyncSession, draft: MessageDraft, user: User) -> Queu
     result = await dispatch_message(session, draft, get_settings(), actor=user)
     await session.commit()
     await session.refresh(result.decision)
+    if result.task is not None:
+        await session.refresh(result.task)
     return QueueResult(
         draft=await read_draft(session, draft),
         outcome=result.outcome,
         decision=SendDecisionRead.model_validate(result.decision),
+        task=AssistedTaskRead.model_validate(result.task) if result.task else None,
     )
 
 
@@ -292,10 +296,11 @@ async def send_campaign(
                 "sender_health",
             }
         }
-        if capped:
+        if capped and outcome.outcome != "task":
             break  # the same answer for every remaining draft today
     counts = {
-        k: sum(1 for r in results if r.outcome == k) for k in ("sent", "queued", "denied", "failed")
+        k: sum(1 for r in results if r.outcome == k)
+        for k in ("sent", "queued", "denied", "failed", "task")
     }
     return CampaignSendResult(attempted=len(results), results=results, **counts)
 

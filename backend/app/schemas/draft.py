@@ -6,6 +6,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.whatsapp import AssistedTaskRead
+
 
 class DraftRead(BaseModel):
     id: uuid.UUID
@@ -34,6 +36,8 @@ class DraftRead(BaseModel):
     queued_at: datetime | None
     sent_at: datetime | None
     communication_log_id: uuid.UUID | None
+    whatsapp_template_id: uuid.UUID | None = None
+    template_params: list[str] = []
     created_at: datetime
     max_chars: int
 
@@ -98,8 +102,10 @@ class SendDecisionRead(BaseModel):
 
 class QueueResult(BaseModel):
     draft: DraftRead
-    outcome: str  # denied, queued, sent, failed
+    outcome: str  # denied, queued, sent, failed, task
     decision: SendDecisionRead
+    # WhatsApp without opt-in (10C): the task the owner sends by hand.
+    task: AssistedTaskRead | None = None
 
 
 class CampaignSendResult(BaseModel):
@@ -108,4 +114,5 @@ class CampaignSendResult(BaseModel):
     queued: int
     denied: int
     failed: int
+    task: int = 0
     results: list[QueueResult]

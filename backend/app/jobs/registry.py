@@ -55,6 +55,8 @@ def _load_builtin_handlers() -> None:
         import app.jobs.research_organization  # noqa: F401
         import app.jobs.samples  # noqa: F401
         import app.jobs.send_email  # noqa: F401
+        import app.jobs.send_whatsapp  # noqa: F401
+        import app.jobs.sync_whatsapp_templates  # noqa: F401
 
         _loaded = True
 

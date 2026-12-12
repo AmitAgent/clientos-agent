@@ -92,6 +92,8 @@ class ConversationSession(TenantScopedMixin, Model):
     ai_paused_reason: Mapped[str | None] = mapped_column(Text, default=None)
     summary: Mapped[str | None] = mapped_column(Text, default=None)
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    # The contact's latest message in: WhatsApp's 24-hour service window runs from here (10D).
+    last_inbound_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
 
 class CommunicationLog(TenantScopedMixin, Model):

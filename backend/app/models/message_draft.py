@@ -81,6 +81,9 @@ class MessageDraft(TenantScopedMixin, Model):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     # The message dispatch created (no foreign key: communication_logs points back here).
     communication_log_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), default=None)
+    # WhatsApp (10B): the approved template this message is sent as, and its {{n}} values.
+    whatsapp_template_id: Mapped[uuid.UUID | None] = _set_null("whatsapp_templates")
+    template_params: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
 
 
 class SendDecision(TenantScopedMixin, Model):

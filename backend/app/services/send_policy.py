@@ -21,12 +21,18 @@ Rules (settings in parentheses):
 * ``ai_not_paused``: the conversation with this contact is not paused.
 * ``sender_health``: an active channel exists for the channel kind, and every registered health
   check (deliverability, 9H) passes.
-* ``allowed_recipient`` (email, 9A): outside production the address must match
-  ``ALLOWED_RECIPIENTS`` (an address, or ``@domain`` for the domain and its subdomains).
+* ``allowed_recipient`` (email 9A, WhatsApp 10C): outside production the address must match
+  ``ALLOWED_RECIPIENTS`` (an address, ``@domain`` for the domain and its subdomains, or a phone
+  number in + form).
+* ``whatsapp_template`` (10C): inside the contact's service window (24 hours from their last
+  message, ``WHATSAPP_SERVICE_WINDOW_HOURS``) the draft goes as written; outside it, the message
+  is business-initiated and must be an approved template with every value filled. (Business-
+  initiated WhatsApp also needs a recorded opt-in: the consent rule.)
 """
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -52,7 +58,8 @@ from app.models.lead import Lead
 from app.models.message_draft import DraftStatus, MessageDraft, MessageKind
 from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
-from app.services import consent
+from app.models.whatsapp import WhatsAppTemplate
+from app.services import consent, whatsapp_templates
 
 NOT_SENT = (MessageStatus.FAILED.value, MessageStatus.BOUNCED.value)
 
@@ -90,6 +97,10 @@ class SendEvaluation:
     channel: CommunicationChannel | None = None
     contact: OrganizationContact | None = None
     address: str | None = None
+    consent: consent.ContactDecision | None = None
+    # WhatsApp (10C): whether the service window is open, and the template to send otherwise.
+    window_open: bool = False
+    template: WhatsAppTemplate | None = None
 
     @property
     def allowed(self) -> bool:
@@ -108,6 +119,12 @@ def recipient_allowed(address: str, settings: Settings) -> bool:
     """Always true in production; elsewhere the address must be on the allow-list."""
     if settings.app_env == "production":
         return True
+    if address.strip().startswith("+"):
+        number = re.sub(r"\D", "", address)
+        return any(
+            e.startswith("+") and re.sub(r"\D", "", e) == number
+            for e in settings.allowed_recipient_list
+        )
     address = address.strip().lower()
     domain = address.rsplit("@", 1)[-1]
     for entry in settings.allowed_recipient_list:
@@ -179,6 +196,7 @@ async def evaluate_send(
 
     # consent
     decision = await consent.can_contact(session, org, contact, draft.channel)
+    result.consent = decision
     result.address = decision.address
     result.add(
         "consent",
@@ -305,16 +323,19 @@ async def evaluate_send(
     )
 
     # recipient allow-list (outside production)
-    if draft.channel == "email" and settings.app_env != "production":
+    if draft.channel in ("email", "whatsapp") and settings.app_env != "production":
         ok = bool(result.address) and recipient_allowed(result.address or "", settings)
         result.add(
             "allowed_recipient",
             ok,
             "The recipient is on the development allow-list."
             if ok
-            else f"Outside production only ALLOWED_RECIPIENTS get email; "
+            else f"Outside production only ALLOWED_RECIPIENTS get {draft.channel}; "
             f"{result.address or 'no address'} is not on it.",
         )
+
+    if draft.channel == "whatsapp":
+        await _whatsapp_template_rule(session, draft, org, result, settings, now)
 
     # sender health
     channel = await session.scalar(
@@ -341,3 +362,59 @@ async def evaluate_send(
             "; ".join(problems) if problems else f"Sending through {channel.name}.",
         )
     return result
+
+
+async def last_inbound(
+    session: AsyncSession, workspace_id: uuid.UUID, org_id: uuid.UUID, contact_id: uuid.UUID | None
+) -> datetime | None:
+    """When the contact last wrote to us (their open conversation), for the service window."""
+    return await session.scalar(
+        select(func.max(ConversationSession.last_inbound_at)).where(
+            ConversationSession.workspace_id == workspace_id,
+            ConversationSession.organization_id == org_id,
+            ConversationSession.status == SessionStatus.OPEN.value,
+            ConversationSession.contact_id == contact_id
+            if contact_id
+            else ConversationSession.contact_id.is_(None),
+        )
+    )
+
+
+async def _whatsapp_template_rule(
+    session: AsyncSession,
+    draft: MessageDraft,
+    org: Organization,
+    result: SendEvaluation,
+    settings: Settings,
+    now: datetime,
+) -> None:
+    hours = settings.whatsapp_service_window_hours
+    last = await last_inbound(session, org.workspace_id, org.id, draft.contact_id)
+    result.window_open = last is not None and now - last < timedelta(hours=hours)
+    if result.window_open:
+        result.add(
+            "whatsapp_template",
+            True,
+            f"Inside the {hours}-hour service window: the message goes as written.",
+        )
+        return
+    template = (
+        await session.get(WhatsAppTemplate, draft.whatsapp_template_id)
+        if draft.whatsapp_template_id
+        else None
+    )
+    if template is None or template.workspace_id != org.workspace_id:
+        result.add(
+            "whatsapp_template",
+            False,
+            f"No message from them in the last {hours} hours: a business-initiated WhatsApp "
+            "must be an approved template. Choose one for this draft.",
+        )
+        return
+    result.template = template
+    found = whatsapp_templates.problems(template, list(draft.template_params or []))
+    result.add(
+        "whatsapp_template",
+        not found,
+        "; ".join(found) if found else f"Sent as the approved template {template.name}.",
+    )

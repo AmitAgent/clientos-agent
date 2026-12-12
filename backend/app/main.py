@@ -33,7 +33,10 @@ from app.api.public_unsubscribe import router as public_unsubscribe_router
 from app.api.research import router as research_router
 from app.api.settings import router as settings_router
 from app.api.suppressions import router as suppressions_router
+from app.api.tasks import router as tasks_router
 from app.api.webhooks.email import router as email_webhook_router
+from app.api.webhooks.whatsapp import router as whatsapp_webhook_router
+from app.api.whatsapp import router as whatsapp_router
 from app.api.workflows import router as workflows_router
 from app.api.workspaces import router as workspaces_router
 from app.core.config import Settings, get_settings
@@ -84,5 +87,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(email_webhook_router)
     app.include_router(settings_router)
     app.include_router(deliverability_router)
+    app.include_router(whatsapp_router)
+    app.include_router(whatsapp_webhook_router)
+    app.include_router(tasks_router)
     register_lead_hooks()
     return app

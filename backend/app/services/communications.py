@@ -134,6 +134,8 @@ async def record_message(
             raise DuplicateMessage(channel, provider_message_id) from None
         raise
     conversation.last_message_at = when
+    if inbound and (conversation.last_inbound_at is None or when > conversation.last_inbound_at):
+        conversation.last_inbound_at = when
     await session.flush()
     return log
 

@@ -1093,3 +1093,69 @@ the campaign page, cleared on resume). Warm-up: day N of sending from a domain a
 `EMAIL_WARMUP_CAPS[N-1]` emails. Both feed the send policy's `sender_health` rule through
 `register_health_check` (whose checks now receive the evaluation time). `GET /deliverability`
 returns the numbers, the verdict and the paused campaigns.
+
+## WhatsApp channel (10A-10D)
+
+Migration `54c3cd3e02c0` adds `whatsapp_templates`, `unmatched_whatsapp` and `assisted_tasks`,
+`conversation_sessions.last_inbound_at` (backfilled from inbound logs), and
+`message_drafts.whatsapp_template_id` / `template_params`. Setup: `docs/WHATSAPP_SETUP.md`.
+
+### Provider and webhook (10A)
+
+`integrations/whatsapp`: the contract has two faces. `WhatsAppSender` (send a template or a text;
+only dispatch may get one, `get_whatsapp_sender`, enforced by `tests/test_dispatch_only_path.py`)
+and `WhatsAppTemplateManager` (list and submit templates; anyone, since it messages no one).
+`meta_cloud` implements both against the Graph API (429, 5xx and Meta's throttling codes are
+temporary; the rest permanent), verifies `X-Hub-Signature-256` and parses webhooks into neutral
+`InboundMessage`, `StatusUpdate` and `TemplateStatus` events. `fake` is for tests.
+
+`/webhooks/whatsapp`: `GET` answers Meta's verification when `hub.verify_token` matches
+`WHATSAPP_VERIFY_TOKEN`; `POST` needs a valid signature with `WHATSAPP_APP_SECRET` (else 403, and
+403 for everything when no secret is set), then applies template statuses, delivery statuses and
+inbound messages, each idempotent.
+
+### Templates (10B)
+
+`services/whatsapp_templates.py` keeps the workspace's templates per channel: `submit` (name,
+category, body with `{{1}}..{{n}}` and one variable source and example per placeholder), `sync`
+(job `sync_whatsapp_templates`; templates gone from the provider become `missing`), and
+`apply_status` for webhooks. `attach` maps a draft to a template, filling each value from its
+source (`VARIABLE_SOURCES`) or the owner's value, one line each; it returns the preview and any
+problem, and sends an approved draft back to pending approval. Editing a draft keeps its template
+and recomputes the values (`refill`). Each template has a `cost_note` (Meta charges per delivered
+template message by category and country). API: `/whatsapp/templates`, `/whatsapp/variables`,
+`POST /drafts/{id}/whatsapp-template`.
+
+### Sending with permission gating (10C)
+
+Send policy: `allowed_recipient` now covers WhatsApp (+E.164 entries in `ALLOWED_RECIPIENTS`), and
+the new `whatsapp_template` rule passes inside the contact's service window
+(`last_inbound_at` within `WHATSAPP_SERVICE_WINDOW_HOURS`), else only for an approved template
+with every value filled. The consent rule (8A) already requires a WhatsApp opt-in or a strong
+consent basis.
+
+Dispatch queues an allowed WhatsApp message as a `send_whatsapp` job (text inside the window, the
+template otherwise; the log body is what the person receives) and `deliver_whatsapp` sends it at
+most once with the same claim and re-check steps as email (`_claim`, `_recheck`). When the only
+failing rules are the missing opt-in plus rules about automated sending (template, window, quiet
+hours, caps, no channel, dev allow-list), dispatch creates an `assisted_tasks` row instead
+(outcome `task`): the draft text and a `https://wa.me/<number>?text=...` link. `POST
+/tasks/{id}/done` records the message as sent with provider `manual` (draft and target sent, lead
+Contacted); `dismiss` returns the draft to approved. Opt-outs, suppressions, Do not contact,
+declines and the first-touch window still deny. An unsubscribe (9D) dismisses open tasks.
+
+Delivery statuses (`services/whatsapp_inbound.py`, `apply_status`) move a message to sent,
+delivered and read, never backward; `failed` keeps Meta's error.
+
+### Inbound and stop requests (10D)
+
+`whatsapp_inbound.ingest` finds the channel by Meta's phone number id, the contact by E.164 number
+(the one last messaged on WhatsApp first) and the message answered (WhatsApp's reply context, else
+our latest message to them). It records an inbound log (the `wamid` keeps it unique), which sets
+`last_inbound_at` and so opens the service window; media keep only their type and caption. Stop
+requests (`is_stop_request`: whole-message phrases and, in messages of six words or fewer, stop
+phrases in English, Hindi and Hinglish, plus opt-out buttons) suppress the number on WhatsApp
+(source `reply`), set `whatsapp_opt_in = false`, cancel queued WhatsApp messages and drafts,
+dismiss open WhatsApp tasks and decline the campaign target. Other human replies mark the target
+`replied`; `message.received` is published after commit. Unknown numbers go to
+`unmatched_whatsapp` (`GET /whatsapp/unmatched`); a stop request from one still suppresses it.

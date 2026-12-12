@@ -211,6 +211,21 @@ class Settings(BaseSettings):
     deliverability_complaint_rate_max: float = Field(default=0.001, gt=0, le=1)
     email_warmup_caps: str = "20,40,80,150,300,500"
 
+    # WhatsApp (10A-10D), Meta WhatsApp Cloud API. A whatsapp channel with provider
+    # ``meta_cloud`` sends from WHATSAPP_PHONE_NUMBER_ID (or its own settings.phone_number_id).
+    # Outside production a WhatsApp recipient must also be in ALLOWED_RECIPIENTS (+E.164).
+    whatsapp_access_token: SecretStr | None = None
+    # The Meta app secret: every webhook POST must carry its HMAC (X-Hub-Signature-256).
+    whatsapp_app_secret: SecretStr | None = None
+    # Echoed back when Meta verifies the webhook (GET hub.verify_token).
+    whatsapp_verify_token: SecretStr | None = None
+    whatsapp_phone_number_id: str | None = None
+    whatsapp_business_account_id: str | None = None
+    whatsapp_graph_url: str = "https://graph.facebook.com/v21.0"
+    whatsapp_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
+    # Free-form messages only within this many hours of the contact's last message (10C).
+    whatsapp_service_window_hours: int = Field(default=24, ge=1, le=24)
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str

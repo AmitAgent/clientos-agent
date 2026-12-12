@@ -49,6 +49,7 @@ from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
 from app.models.user import User
 from app.models.workspace import WorkspaceMember
+from app.services import whatsapp_templates
 from app.services.agent_tracking import track_execution
 from app.services.builder import current_opportunities, current_workflows, load_context
 from app.services.claims import ORGANIZATION
@@ -419,6 +420,8 @@ async def edit_draft(
         },
         edited=True,
         created_by_id=user.id,
+        whatsapp_template_id=draft.whatsapp_template_id,
+        template_params=list(draft.template_params or []),
     )
     session.add(new)
     if draft.target_id:
@@ -428,6 +431,7 @@ async def edit_draft(
             .values(status=TargetStatus.DRAFTED.value)
         )
     await session.flush()
+    await whatsapp_templates.refill(session, new)
     return new
 
 
