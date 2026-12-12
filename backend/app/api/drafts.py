@@ -39,6 +39,7 @@ from app.schemas.draft import (
     QueueResult,
     SendDecisionRead,
 )
+from app.schemas.whatsapp import AssistedTaskRead
 from app.services import campaigns, outreach
 from app.services.dispatch import dispatch_message
 from app.services.jobs import enqueue_job
@@ -126,6 +127,7 @@ async def list_drafts(
     session: Session,
     campaign_id: uuid.UUID | None = None,
     organization_id: uuid.UUID | None = None,
+    session_id: uuid.UUID | None = None,
     status: Annotated[str | None, Query(max_length=20)] = None,
     include_history: bool = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -138,6 +140,8 @@ async def list_drafts(
         statement = statement.where(MessageDraft.campaign_id == campaign_id)
     if organization_id:
         statement = statement.where(MessageDraft.organization_id == organization_id)
+    if session_id:
+        statement = statement.where(MessageDraft.session_id == session_id)
     if status:
         DraftStatus(status)
         statement = statement.where(MessageDraft.status == status)
@@ -241,10 +245,13 @@ async def _queue(session: AsyncSession, draft: MessageDraft, user: User) -> Queu
     result = await dispatch_message(session, draft, get_settings(), actor=user)
     await session.commit()
     await session.refresh(result.decision)
+    if result.task is not None:
+        await session.refresh(result.task)
     return QueueResult(
         draft=await read_draft(session, draft),
         outcome=result.outcome,
         decision=SendDecisionRead.model_validate(result.decision),
+        task=AssistedTaskRead.model_validate(result.task) if result.task else None,
     )
 
 
@@ -292,10 +299,11 @@ async def send_campaign(
                 "sender_health",
             }
         }
-        if capped:
+        if capped and outcome.outcome != "task":
             break  # the same answer for every remaining draft today
     counts = {
-        k: sum(1 for r in results if r.outcome == k) for k in ("sent", "queued", "denied", "failed")
+        k: sum(1 for r in results if r.outcome == k)
+        for k in ("sent", "queued", "denied", "failed", "task")
     }
     return CampaignSendResult(attempted=len(results), results=results, **counts)
 

@@ -1,5 +1,5 @@
-"""8G, 9A: ``services/dispatch.py`` is the only path from the app to a channel sender or an email
-provider.
+"""8G, 9A, 10C: ``services/dispatch.py`` is the only path from the app to a channel sender, an
+email provider or a WhatsApp sender.
 
 A code search over ``app/``: no module outside the provider packages and dispatch may import the
 sender or provider registries or call them, and no module outside the provider packages may import
@@ -12,8 +12,16 @@ import ast
 from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1] / "app"
-PROVIDER_PACKAGES = (APP / "integrations" / "channels", APP / "integrations" / "email")
-CHANNEL_MODULES = ("app.integrations.channels", "app.integrations.email")
+PROVIDER_PACKAGES = (
+    APP / "integrations" / "channels",
+    APP / "integrations" / "email",
+    APP / "integrations" / "whatsapp",
+)
+CHANNEL_MODULES = (
+    "app.integrations.channels",
+    "app.integrations.email",
+    "app.integrations.whatsapp",
+)
 DISPATCH = APP / "services" / "dispatch.py"
 
 # Names that hand out or are senders.
@@ -26,6 +34,10 @@ SENDER_NAMES = {
     "EmailProvider",
     "EmailProviderFactory",
     "_EMAIL_PROVIDERS",
+    "get_whatsapp_sender",
+    "WhatsAppSender",
+    "WhatsAppSenderFactory",
+    "_WHATSAPP_SENDERS",
 }
 # Libraries that talk to a messaging provider. Add new ones here when a channel adapter lands.
 PROVIDER_MODULES = {
@@ -96,6 +108,9 @@ def test_the_search_catches_a_direct_call() -> None:
         "from app.integrations.email import get_email_provider\n",
         "import app.integrations.email.ses\n",
         "import boto3\n",
+        "from app.integrations.whatsapp.base import get_whatsapp_sender\n",
+        "import app.integrations.whatsapp.meta_cloud\n",
+        "sender = get_whatsapp_sender('meta_cloud', settings)\n",
     ):
         assert _violations(elsewhere, source), source
     assert not _violations(DISPATCH, "from app.integrations.channels.base import get_sender\n")

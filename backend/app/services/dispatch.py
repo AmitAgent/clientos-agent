@@ -17,12 +17,22 @@ job calls ``deliver_email`` here, which:
 * marks the log ``sending`` and commits before calling the provider; a temporary failure puts it
   back to ``queued`` and the job retries; a permanent one (or the last attempt) marks it failed.
 
-Other channels still call their channel sender directly (Phase 10 moves them to jobs).
+WhatsApp (10C) works the same way through a ``send_whatsapp`` job and ``deliver_whatsapp``:
+inside the contact's service window the draft goes as text, outside it as its approved template
+(the send policy's ``whatsapp_template`` rule decided which). When the only reasons a WhatsApp
+message may not go automatically are the missing opt-in and sending mechanics (template, window,
+quiet hours, caps, no channel, the dev allow-list), dispatch creates a human-assisted task instead
+(``assisted_tasks``): the owner sends it from their own phone with a click-to-chat link and marks
+it done (``complete_task``), which records it as sent. Suppressions, opt-outs, Do not contact,
+declines, approval and the first-touch window still deny.
+
+SMS and voice still call their channel sender directly.
 
 Outcomes of ``dispatch_message``:
 
 * denied: the draft stays as it was; the decision says why.
-* queued: email waiting for its job, or a provider not set up yet.
+* queued: email or WhatsApp waiting for its job, or a provider not set up yet.
+* task: a human-assisted task was created (WhatsApp without opt-in); the draft is ``queued``.
 * sent: the message is ``sent`` with the provider's id, the draft and target are ``sent``, and a
   lead before Contacted moves to Contacted (7B); a missing lead is created first.
 * failed: the provider refused; the draft returns to ``approved`` so it can be tried again.
@@ -31,6 +41,7 @@ Outcomes of ``dispatch_message``:
 from __future__ import annotations
 
 import logging
+import urllib.parse
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -42,21 +53,41 @@ from app.core.config import Settings
 from app.core.errors import AppError
 from app.integrations.channels.base import OutboundMessage, SenderError, get_sender
 from app.integrations.email.base import EmailMessage, EmailSendError, get_email_provider
+from app.integrations.whatsapp.base import WhatsAppError, WhatsAppMessage, get_whatsapp_sender
+from app.models.assisted_task import AssistedTask, TaskStatus
 from app.models.campaign import CampaignTarget, TargetStatus
 from app.models.communication import CommunicationChannel, CommunicationLog, MessageStatus
 from app.models.message_draft import DraftStatus, MessageDraft, SendDecision
 from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
 from app.models.user import User
-from app.services import communications, consent, email_render, email_validation, leads
+from app.services import (
+    communications,
+    consent,
+    email_render,
+    email_validation,
+    leads,
+    whatsapp_templates,
+)
 from app.services.jobs import EnqueueFn, enqueue_job
 from app.services.lead_stages import LeadStage
+from app.services.merge import MoveRowsMergeHandler, register_merge_handler
 from app.services.send_policy import SendEvaluation, evaluate_send, recipient_allowed
 from app.services.tenancy import get_scoped
 
 logger = logging.getLogger(__name__)
 
 SEND_EMAIL_JOB = "send_email"
+SEND_WHATSAPP_JOB = "send_whatsapp"
+# Rules about automated sending only: a person sending by hand is not bound by them (10C).
+MANUAL_OK = {
+    "whatsapp_template",
+    "quiet_hours",
+    "daily_cap",
+    "campaign_daily_cap",
+    "sender_health",
+    "allowed_recipient",
+}
 
 BEFORE_CONTACT = {
     LeadStage.DISCOVERED.value,
@@ -83,9 +114,12 @@ class DispatchResult:
     evaluation: SendEvaluation
     log: CommunicationLog | None = None
     job_id: uuid.UUID | None = None
+    task: AssistedTask | None = None
 
     @property
     def outcome(self) -> str:
+        if self.task is not None:
+            return "task"
         if not self.decision.allowed:
             return "denied"
         return self.log.status if self.log is not None else "denied"
@@ -111,7 +145,7 @@ async def _mark_sent(
     draft: MessageDraft | None,
     *,
     provider: str,
-    provider_message_id: str,
+    provider_message_id: str | None,
     now: datetime,
 ) -> None:
     log.status = MessageStatus.SENT.value
@@ -176,7 +210,8 @@ async def dispatch_message(
         },
     )
     if not evaluation.allowed:
-        return DispatchResult(decision, evaluation)
+        task = await _assisted_task(session, draft, evaluation, decision, now)
+        return DispatchResult(decision, evaluation, task=task)
 
     org = await session.get(Organization, draft.organization_id)
     assert org is not None and evaluation.channel is not None
@@ -204,6 +239,9 @@ async def dispatch_message(
     if draft.channel == "email":
         result = DispatchResult(decision, evaluation, log)
         return await _queue_email(session, draft, log, channel, result, settings, enqueue)
+    if draft.channel == "whatsapp":
+        result = DispatchResult(decision, evaluation, log)
+        return await _queue_whatsapp(session, draft, log, channel, result, settings, enqueue)
 
     sender = get_sender(channel.provider)
     if sender is None:
@@ -276,19 +314,10 @@ async def _queue_email(
     return result
 
 
-async def deliver_email(
-    session: AsyncSession,
-    workspace_id: uuid.UUID,
-    log_id: uuid.UUID,
-    settings: Settings,
-    *,
-    last_attempt: bool = True,
-) -> dict[str, Any]:
-    """Send one queued email (the ``send_email`` job). Commits; raises EmailSendError to retry."""
-    log = await get_scoped(session, CommunicationLog, log_id, workspace_id)
-    if log is None:
-        return {"skipped": "missing"}
-    draft = await session.get(MessageDraft, log.draft_id) if log.draft_id else None
+async def _claim(
+    session: AsyncSession, log: CommunicationLog, draft: MessageDraft | None
+) -> dict[str, Any] | None:
+    """None when the queued log may be sent now; else why not (and an interrupted send fails)."""
     if log.status in DONE:
         return {"skipped": "already sent"}
     if log.status == MessageStatus.CANCELLED.value:
@@ -304,26 +333,55 @@ async def deliver_email(
         return {"failed": "interrupted"}
     if log.status != MessageStatus.QUEUED.value:
         return {"skipped": log.status}
+    return None
 
-    # Checked again: an unsubscribe or a new suppression may have arrived since the decision.
+
+async def _recheck(
+    session: AsyncSession,
+    log: CommunicationLog,
+    draft: MessageDraft | None,
+    settings: Settings,
+) -> dict[str, Any] | None:
+    """Consent and the allow-list again, just before sending (an unsubscribe or STOP may have
+    arrived since the decision). Cancels and commits when either says no."""
     org = await session.get(Organization, log.organization_id)
     contact = await session.get(OrganizationContact, log.contact_id) if log.contact_id else None
     assert org is not None
-    if contact is not None and contact.email and contact.email_checked_at is None:
-        await email_validation.validate_contact(contact, settings)  # 9C: never send unchecked
-    decision = await consent.can_contact(session, org, contact, "email")
+    if log.channel == "email" and contact is not None and contact.email:
+        if contact.email_checked_at is None:
+            await email_validation.validate_contact(contact, settings)  # 9C: never send unchecked
+    decision = await consent.can_contact(session, org, contact, log.channel)
     problem = None
     if not decision.allowed:
         problem = decision.reason or "Consent no longer allows this message."
     elif not recipient_allowed(log.address or "", settings):
         problem = f"{log.address} is not in ALLOWED_RECIPIENTS."
-    if problem:
-        log.status = MessageStatus.CANCELLED.value
-        log.error = problem
-        if draft is not None:
-            draft.status = DraftStatus.CANCELLED.value
-        await session.commit()
-        return {"cancelled": problem}
+    if not problem:
+        return None
+    log.status = MessageStatus.CANCELLED.value
+    log.error = problem
+    if draft is not None:
+        draft.status = DraftStatus.CANCELLED.value
+    await session.commit()
+    return {"cancelled": problem}
+
+
+async def deliver_email(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    log_id: uuid.UUID,
+    settings: Settings,
+    *,
+    last_attempt: bool = True,
+) -> dict[str, Any]:
+    """Send one queued email (the ``send_email`` job). Commits; raises EmailSendError to retry."""
+    log = await get_scoped(session, CommunicationLog, log_id, workspace_id)
+    if log is None:
+        return {"skipped": "missing"}
+    draft = await session.get(MessageDraft, log.draft_id) if log.draft_id else None
+    stop = await _claim(session, log, draft) or await _recheck(session, log, draft, settings)
+    if stop:
+        return stop
 
     channel = await session.get(CommunicationChannel, log.channel_id) if log.channel_id else None
     provider = get_email_provider(channel.provider, settings) if channel else None
@@ -354,3 +412,212 @@ async def deliver_email(
     )
     await session.commit()
     return {"sent": sent.provider_message_id}
+
+
+# --- WhatsApp (10C) ------------------------------------------------------------------------------
+
+
+async def _queue_whatsapp(
+    session: AsyncSession,
+    draft: MessageDraft,
+    log: CommunicationLog,
+    channel: CommunicationChannel,
+    result: DispatchResult,
+    settings: Settings,
+    enqueue: EnqueueFn | None,
+) -> DispatchResult:
+    evaluation = result.evaluation
+    from_id = (channel.settings or {}).get("phone_number_id")
+    if evaluation.window_open or evaluation.template is None:
+        message = WhatsAppMessage(to=evaluation.address or "", text=draft.body, from_id=from_id)
+        mode = "text"
+    else:
+        params = list(draft.template_params or [])
+        message = WhatsAppMessage(
+            to=evaluation.address or "",
+            template=whatsapp_templates.message_for(evaluation.template, params),
+            from_id=from_id,
+        )
+        mode = "template"
+        # What the person receives is the template, not the draft text.
+        log.body = whatsapp_templates.render(evaluation.template.body, params)
+        log.data = {**log.data, "template_id": str(evaluation.template.id)}
+    log.data = {**log.data, "mode": mode, "whatsapp": message.as_dict()}
+    if get_whatsapp_sender(channel.provider, settings) is None:
+        log.data = {**log.data, "waiting_for_provider": channel.provider}
+        await session.flush()
+        return result
+    try:
+        job = await enqueue_job(
+            session,
+            draft.workspace_id,
+            SEND_WHATSAPP_JOB,
+            {"log_id": str(log.id)},
+            enqueue=enqueue,
+        )
+    except AppError as exc:
+        _mark_failed(log, draft, exc.message)
+        await session.flush()
+        return result
+    log.data = {**log.data, "job_id": str(job.id)}
+    await session.flush()
+    result.job_id = job.id
+    return result
+
+
+async def deliver_whatsapp(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    log_id: uuid.UUID,
+    settings: Settings,
+    *,
+    last_attempt: bool = True,
+) -> dict[str, Any]:
+    """Send one queued WhatsApp message (the ``send_whatsapp`` job), at most once. Commits;
+    raises WhatsAppError to retry."""
+    log = await get_scoped(session, CommunicationLog, log_id, workspace_id)
+    if log is None:
+        return {"skipped": "missing"}
+    draft = await session.get(MessageDraft, log.draft_id) if log.draft_id else None
+    stop = await _claim(session, log, draft) or await _recheck(session, log, draft, settings)
+    if stop:
+        return stop
+    channel = await session.get(CommunicationChannel, log.channel_id) if log.channel_id else None
+    sender = get_whatsapp_sender(channel.provider, settings) if channel else None
+    if sender is None:
+        return {"skipped": "no provider"}
+    message = WhatsAppMessage.from_dict(log.data["whatsapp"])
+
+    log.status = MessageStatus.SENDING.value
+    await session.commit()
+    try:
+        sent = await sender.send(message)
+    except WhatsAppError as exc:
+        if exc.permanent or last_attempt:
+            _mark_failed(log, draft, str(exc))
+            await session.commit()
+            return {"failed": str(exc)}
+        log.status = MessageStatus.QUEUED.value
+        log.error = str(exc)
+        await session.commit()
+        raise
+    await _mark_sent(
+        session,
+        log,
+        draft,
+        provider=sent.provider,
+        provider_message_id=sent.provider_message_id,
+        now=clock(),
+    )
+    await session.commit()
+    return {"sent": sent.provider_message_id}
+
+
+# --- Human-assisted tasks (10C) -----------------------------------------------------------------
+
+
+def click_to_chat(phone: str, text: str) -> str:
+    """WhatsApp's click-to-chat link: opens a chat with the text filled in, nothing is sent."""
+    number = "".join(c for c in phone if c.isdigit())
+    return f"https://wa.me/{number}?text={urllib.parse.quote(text)}"
+
+
+def _manual_allowed(evaluation: SendEvaluation) -> bool:
+    """Only the opt-in is missing (plus rules about automated sending): a person may send it."""
+    failed = [r for r in evaluation.rules if not r.ok]
+    consent_failed = any(r.rule == "consent" for r in failed)
+    if not consent_failed or evaluation.consent is None or not evaluation.address:
+        return False
+    if {b.code for b in evaluation.consent.blocks} != {"opt_in_required"}:
+        return False
+    return all(r.rule in MANUAL_OK | {"consent"} for r in failed)
+
+
+async def _assisted_task(
+    session: AsyncSession,
+    draft: MessageDraft,
+    evaluation: SendEvaluation,
+    decision: SendDecision,
+    now: datetime,
+) -> AssistedTask | None:
+    if draft.channel != "whatsapp" or not _manual_allowed(evaluation):
+        return None
+    org = await session.get(Organization, draft.organization_id)
+    contact = evaluation.contact
+    assert org is not None and evaluation.address
+    who = (contact.name if contact and contact.name else None) or evaluation.address
+    task = AssistedTask(
+        workspace_id=draft.workspace_id,
+        organization_id=draft.organization_id,
+        contact_id=draft.contact_id,
+        draft_id=draft.id,
+        campaign_id=draft.campaign_id,
+        decision_id=decision.id,
+        channel=draft.channel,
+        title=f"Send a WhatsApp message to {who} ({org.name})",
+        reason=(
+            "No WhatsApp opt-in is recorded, so this message cannot be sent automatically. "
+            "Open the link to send it from your own WhatsApp, then mark the task done."
+        ),
+        address=evaluation.address,
+        body=draft.body,
+        link=click_to_chat(evaluation.address, draft.body),
+    )
+    session.add(task)
+    draft.status = DraftStatus.QUEUED.value
+    draft.queued_at = now
+    await session.flush()
+    logger.info("assisted task created", extra={"task_id": str(task.id), "draft": str(draft.id)})
+    return task
+
+
+async def complete_task(
+    session: AsyncSession, task: AssistedTask, user: User, *, now: datetime | None = None
+) -> AssistedTask:
+    """The owner sent it by hand: record the message as sent (provider ``manual``). Flushes."""
+    if task.status != TaskStatus.OPEN.value:
+        raise AppError("task_closed", f"The task is already {task.status}.", 409)
+    now = now or clock()
+    org = await session.get(Organization, task.organization_id)
+    contact = await session.get(OrganizationContact, task.contact_id) if task.contact_id else None
+    draft = await session.get(MessageDraft, task.draft_id) if task.draft_id else None
+    assert org is not None
+    log = await communications.record_message(
+        session,
+        org,
+        channel=task.channel,
+        direction="outbound",
+        body=task.body,
+        contact=contact,
+        address=task.address,
+        provider="manual",
+        draft_id=task.draft_id,
+        campaign_id=task.campaign_id,
+        occurred_at=now,
+        data={"assisted_task_id": str(task.id), "sent_by": str(user.id)},
+    )
+    await _mark_sent(session, log, draft, provider="manual", provider_message_id=None, now=now)
+    task.status = TaskStatus.DONE.value
+    task.completed_at = now
+    task.completed_by_id = user.id
+    task.communication_log_id = log.id
+    await session.flush()
+    return task
+
+
+async def dismiss_task(session: AsyncSession, task: AssistedTask, user: User) -> AssistedTask:
+    """Not sending it after all: the draft is approved again. Flushes."""
+    if task.status != TaskStatus.OPEN.value:
+        raise AppError("task_closed", f"The task is already {task.status}.", 409)
+    task.status = TaskStatus.DISMISSED.value
+    task.completed_at = clock()
+    task.completed_by_id = user.id
+    draft = await session.get(MessageDraft, task.draft_id) if task.draft_id else None
+    if draft is not None and draft.status == DraftStatus.QUEUED.value:
+        draft.status = DraftStatus.APPROVED.value
+        draft.queued_at = None
+    await session.flush()
+    return task
+
+
+register_merge_handler(MoveRowsMergeHandler(AssistedTask))

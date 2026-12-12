@@ -49,6 +49,7 @@ from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
 from app.models.user import User
 from app.models.workspace import WorkspaceMember
+from app.services import whatsapp_templates
 from app.services.agent_tracking import track_execution
 from app.services.builder import current_opportunities, current_workflows, load_context
 from app.services.claims import ORGANIZATION
@@ -184,15 +185,19 @@ def lint_draft(
     company: str | None,
     language: str,
     organization: str | None = None,
+    outreach: bool = True,
 ) -> LintResult:
     """The 6J rules on the subject and body, plus two outreach rules: the opt-out line and the
-    sender's company must be in the body. A hypothesis only counts as stated when the sentence is
+    sender's company must be in the body (first touches only; ``outreach=False`` for replies). A
+    hypothesis only counts as stated when the sentence is
     about the reader (it says "you", "your" or their name), so "we build fee tools" is fine."""
     about = [*READER_WORDS, *([organization] if organization else [])]
     result = lint(
         [("subject", subject or ""), ("body", body)],
         LintContext(unconfirmed=unconfirmed, about=about),
     )
+    if not outreach:  # a reply in a conversation (11E): no opt-out or sender line needed
+        return result
     lowered = body.lower()
     says_how = any(line.lower() in lowered for line in opt_out_lines(language))
     if not (says_how or "unsubscribe" in lowered or OPT_OUT_WORD.search(body)):
@@ -393,6 +398,7 @@ async def edit_draft(
         company=company,
         language=draft.language,
         organization=organization,
+        outreach=not (draft.lint or {}).get("reply"),
     )
     draft.is_current = False
     new = MessageDraft(
@@ -416,9 +422,15 @@ async def edit_draft(
             "unconfirmed": unconfirmed,
             "company": company,
             "organization": organization,
+            **({"reply": True} if (draft.lint or {}).get("reply") else {}),
         },
         edited=True,
         created_by_id=user.id,
+        whatsapp_template_id=draft.whatsapp_template_id,
+        template_params=list(draft.template_params or []),
+        session_id=draft.session_id,
+        reply_to_log_id=draft.reply_to_log_id,
+        origin=draft.origin,
     )
     session.add(new)
     if draft.target_id:
@@ -428,6 +440,7 @@ async def edit_draft(
             .values(status=TargetStatus.DRAFTED.value)
         )
     await session.flush()
+    await whatsapp_templates.refill(session, new)
     return new
 
 

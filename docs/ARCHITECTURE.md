@@ -1093,3 +1093,144 @@ the campaign page, cleared on resume). Warm-up: day N of sending from a domain a
 `EMAIL_WARMUP_CAPS[N-1]` emails. Both feed the send policy's `sender_health` rule through
 `register_health_check` (whose checks now receive the evaluation time). `GET /deliverability`
 returns the numbers, the verdict and the paused campaigns.
+
+## WhatsApp channel (10A-10D)
+
+Migration `54c3cd3e02c0` adds `whatsapp_templates`, `unmatched_whatsapp` and `assisted_tasks`,
+`conversation_sessions.last_inbound_at` (backfilled from inbound logs), and
+`message_drafts.whatsapp_template_id` / `template_params`. Setup: `docs/WHATSAPP_SETUP.md`.
+
+### Provider and webhook (10A)
+
+`integrations/whatsapp`: the contract has two faces. `WhatsAppSender` (send a template or a text;
+only dispatch may get one, `get_whatsapp_sender`, enforced by `tests/test_dispatch_only_path.py`)
+and `WhatsAppTemplateManager` (list and submit templates; anyone, since it messages no one).
+`meta_cloud` implements both against the Graph API (429, 5xx and Meta's throttling codes are
+temporary; the rest permanent), verifies `X-Hub-Signature-256` and parses webhooks into neutral
+`InboundMessage`, `StatusUpdate` and `TemplateStatus` events. `fake` is for tests.
+
+`/webhooks/whatsapp`: `GET` answers Meta's verification when `hub.verify_token` matches
+`WHATSAPP_VERIFY_TOKEN`; `POST` needs a valid signature with `WHATSAPP_APP_SECRET` (else 403, and
+403 for everything when no secret is set), then applies template statuses, delivery statuses and
+inbound messages, each idempotent.
+
+### Templates (10B)
+
+`services/whatsapp_templates.py` keeps the workspace's templates per channel: `submit` (name,
+category, body with `{{1}}..{{n}}` and one variable source and example per placeholder), `sync`
+(job `sync_whatsapp_templates`; templates gone from the provider become `missing`), and
+`apply_status` for webhooks. `attach` maps a draft to a template, filling each value from its
+source (`VARIABLE_SOURCES`) or the owner's value, one line each; it returns the preview and any
+problem, and sends an approved draft back to pending approval. Editing a draft keeps its template
+and recomputes the values (`refill`). Each template has a `cost_note` (Meta charges per delivered
+template message by category and country). API: `/whatsapp/templates`, `/whatsapp/variables`,
+`POST /drafts/{id}/whatsapp-template`.
+
+### Sending with permission gating (10C)
+
+Send policy: `allowed_recipient` now covers WhatsApp (+E.164 entries in `ALLOWED_RECIPIENTS`), and
+the new `whatsapp_template` rule passes inside the contact's service window
+(`last_inbound_at` within `WHATSAPP_SERVICE_WINDOW_HOURS`), else only for an approved template
+with every value filled. The consent rule (8A) already requires a WhatsApp opt-in or a strong
+consent basis.
+
+Dispatch queues an allowed WhatsApp message as a `send_whatsapp` job (text inside the window, the
+template otherwise; the log body is what the person receives) and `deliver_whatsapp` sends it at
+most once with the same claim and re-check steps as email (`_claim`, `_recheck`). When the only
+failing rules are the missing opt-in plus rules about automated sending (template, window, quiet
+hours, caps, no channel, dev allow-list), dispatch creates an `assisted_tasks` row instead
+(outcome `task`): the draft text and a `https://wa.me/<number>?text=...` link. `POST
+/tasks/{id}/done` records the message as sent with provider `manual` (draft and target sent, lead
+Contacted); `dismiss` returns the draft to approved. Opt-outs, suppressions, Do not contact,
+declines and the first-touch window still deny. An unsubscribe (9D) dismisses open tasks.
+
+Delivery statuses (`services/whatsapp_inbound.py`, `apply_status`) move a message to sent,
+delivered and read, never backward; `failed` keeps Meta's error.
+
+### Inbound and stop requests (10D)
+
+`whatsapp_inbound.ingest` finds the channel by Meta's phone number id, the contact by E.164 number
+(the one last messaged on WhatsApp first) and the message answered (WhatsApp's reply context, else
+our latest message to them). It records an inbound log (the `wamid` keeps it unique), which sets
+`last_inbound_at` and so opens the service window; media keep only their type and caption. Stop
+requests (`is_stop_request`: whole-message phrases and, in messages of six words or fewer, stop
+phrases in English, Hindi and Hinglish, plus opt-out buttons) suppress the number on WhatsApp
+(source `reply`), set `whatsapp_opt_in = false`, cancel queued WhatsApp messages and drafts,
+dismiss open WhatsApp tasks and decline the campaign target. Other human replies mark the target
+`replied`; `message.received` is published after commit. Unknown numbers go to
+`unmatched_whatsapp` (`GET /whatsapp/unmatched`); a stop request from one still suppresses it.
+
+## Conversation intelligence (11A-11G)
+
+Migration `6bf6af191cdf` adds `message_classifications`, the conversation's `needs_attention`, `attention_reason`,
+`memory`, `summarized_messages` and `summarized_at`, and reply fields on `message_drafts` (`session_id`,
+`reply_to_log_id`, `origin`: `ai` or `human`). Settings: `CONVERSATION_*`.
+
+### Pipeline
+
+`message.received` (published after commit by the email and WhatsApp ingesters, by the unmatched-queue assignment and by
+the development simulator) is handled by `identity_resolution.on_message_received`, which queues a `process_inbound`
+job. The job runs `services/conversation_pipeline.process_inbound` for the message: lead link and Contacted to
+Replied, classification, objection memory, decline handler, escalation hooks (12A), rolling summary, reply draft or
+handover. Every step's outcome is stored in the classification's `actions`; the classification row is unique per
+message, so a repeated job does nothing. Without an LLM provider the rules still run and anything they cannot settle
+is flagged for a person.
+
+### Identity and threading (11A)
+
+`services/identity_resolution.find_contact` maps an email address (lower case) or phone number (E.164) to a contact of
+a live organization in the workspace, preferring the contact last written to on that channel; both ingesters use it. A
+conversation is per organization and contact, not per channel, so email and WhatsApp from one contact share one
+timeline (`GET /conversations/{id}`). Unknown senders wait in `unmatched_emails` / `unmatched_whatsapp` until the owner
+assigns them (`POST /communications/unmatched/{kind}/{id}/assign`), which records the message in that contact's
+conversation and runs the pipeline.
+
+### Classification (11B)
+
+`agents/conversation/classify.py`, prompt `conversation_classify` v1. Twelve labels (`models/conversation.Label`) plus
+an objection type (`Objection`). Rules first: automatic replies flagged at ingest (`auto_reply`, `out_of_office`), a
+WhatsApp stop keyword or a short "unsubscribe" (`opt_out`). Post-checks: evidence must be copied from the message (else
+confidence is capped at 0.5); below `CONVERSATION_CLASSIFY_MIN_CONFIDENCE` the row is `needs_review` and, unless the
+label is opt-out, not interested or complaint, the label becomes `question`. The owner can correct a label
+(`PATCH /classifications/{id}`); a corrected opt-out or decline runs the decline handler. Eval: docs/EVAL_NOTES.md.
+
+### Declines (11C)
+
+`services/decline_handler.handle`: confident `opt_out` suppresses the contact's email and phone on every channel
+(source `reply`), clears opt-ins, moves the lead to Do not contact and withdraws everything waiting (queued messages,
+open drafts, targets, tasks); a WhatsApp stop keyword stays WhatsApp-only (10D). Confident `not_interested` withdraws
+the same things and moves the lead to Rejected without suppressing anyone. A low-confidence stop label or a complaint
+pauses the conversation and flags a person. Each path is logged and stored.
+
+### Memory and context (11D)
+
+`services/conversation_memory.py`. Every `CONVERSATION_SUMMARY_EVERY` new messages the summary agent (prompt
+`conversation_summary` v1) rewrites the summary from the previous one plus the new messages and adds requirements,
+objections and preferences, each tied to the inbound message that states it; the merge never drops an item.
+`build_context` assembles organization, approved proposal one-pager, summary, memory, the last
+`CONVERSATION_CONTEXT_MESSAGES` messages and retrieved knowledge, then trims to `CONVERSATION_CONTEXT_TOKENS` (weakest
+knowledge first, then older messages, then the proposal), estimating tokens conservatively.
+
+### Replies (11E, 11F)
+
+`services/replies.draft_reply`: no reply for opt-outs, declines, automatic replies and wrong contacts, nor while the
+conversation is paused. Objections: the first gets the owner's approved answer from the objection library
+(`knowledge/company/objections.md`, doc type `objections`, `services/objections.py`) as written; later ones only a fixed
+message asking permission to follow up or close. Pricing, demo requests, custom development and complaints raise a
+handover flag. Anything else goes to the reply agent (`agents/conversation/respond.py`, prompt `conversation_reply`
+v1) with numbered sources (approved proposal, approved knowledge chunks); it must cite one or hand over. Greeting,
+signature and the AI disclosure (when the person asks whether they are talking to a bot) are fixed text. Drafts are
+`kind=reply`, `origin=ai`, linted without the outreach-only rules, `pending_approval`, and supersede the
+conversation's earlier waiting AI reply. `CONVERSATION_AUTONOMY` only allows `draft_only`.
+
+Handover flags go through `services/conversations.flag_attention`, which marks the conversation and runs the
+registered escalation hooks (12B opens an intervention). The send policy's `ai_not_paused` rule now stops only
+`origin=ai` drafts, so the owner's own replies (`POST /conversations/{id}/reply`, sent through dispatch) still go.
+
+### Inbox (11G)
+
+`api/conversations.py`: `GET /conversations` (filters: channel, status, attention, paused, drafts waiting,
+organization, search), conversation detail with messages, labels, memory and drafts, pause and resume, clear
+attention, owner reply, label correction, and `POST /communications/simulate` (not in production) to try the pipeline
+without a provider. Frontend: `/communications` (`features/communications`: inbox, conversation view reusing the 8F
+draft panel for edit, approve and send) and the organization's Communications tab.

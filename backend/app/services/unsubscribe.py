@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.models.assisted_task import AssistedTask, TaskStatus
 from app.models.campaign import CampaignTarget, TargetStatus
 from app.models.communication import CommunicationLog, Direction, MessageStatus
 from app.models.message_draft import DraftStatus, MessageDraft
@@ -153,6 +154,16 @@ async def cancel_queued(session: AsyncSession, org: Organization, reason: str) -
     for target in targets:
         target.status = TargetStatus.DECLINED.value
         target.skip_reason = reason
+    tasks = await session.scalars(
+        select(AssistedTask).where(
+            AssistedTask.workspace_id == org.workspace_id,
+            AssistedTask.organization_id == org.id,
+            AssistedTask.status == TaskStatus.OPEN.value,
+        )
+    )
+    for task in tasks:
+        task.status = TaskStatus.DISMISSED.value
+        task.reason = f"{task.reason} Dismissed: {reason}"
     await session.flush()
     return cancelled
 

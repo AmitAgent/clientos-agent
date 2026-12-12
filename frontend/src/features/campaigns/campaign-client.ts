@@ -125,7 +125,7 @@ export interface Draft {
   subject: string | null;
   body: string;
   question: string | null;
-  facts: { id: string | null; text: string }[];
+  facts: { id: string | null; text: string; kind?: string; excerpt?: string }[];
   lint: {
     passed?: boolean;
     violations?: LintViolation[];
@@ -140,6 +140,12 @@ export interface Draft {
   queued_at: string | null;
   sent_at: string | null;
   communication_log_id: string | null;
+  whatsapp_template_id?: string | null;
+  template_params?: string[];
+  /** Conversation replies (11E, 12F). */
+  session_id?: string | null;
+  reply_to_log_id?: string | null;
+  origin?: "ai" | "human";
   created_at: string;
   max_chars: number;
 }
@@ -160,10 +166,22 @@ export interface SendDecision {
   created_at: string;
 }
 
+/** A message the owner sends by hand (10C: WhatsApp without opt-in). */
+export interface AssistedTask {
+  id: string;
+  status: "open" | "done" | "dismissed";
+  title: string;
+  reason: string;
+  address: string | null;
+  body: string;
+  link: string | null;
+}
+
 export interface QueueResult {
   draft: Draft;
-  outcome: "denied" | "queued" | "sent" | "failed";
+  outcome: "denied" | "queued" | "sent" | "failed" | "task";
   decision: SendDecision;
+  task?: AssistedTask | null;
 }
 
 export interface CampaignSendResult {
@@ -172,6 +190,7 @@ export interface CampaignSendResult {
   queued: number;
   denied: number;
   failed: number;
+  task?: number;
   results: QueueResult[];
 }
 
@@ -248,3 +267,5 @@ export const approveDrafts = (ids: string[]) =>
   request<BulkResult[]>(`/api/drafts/approve`, { method: "POST", body: { draft_ids: ids } });
 export const queueDraft = (id: string) =>
   request<QueueResult>(`/api/drafts/${id}/queue`, { method: "POST" });
+export const finishTask = (id: string, action: "done" | "dismiss") =>
+  request<AssistedTask>(`/api/tasks/${id}/${action}`, { method: "POST" });

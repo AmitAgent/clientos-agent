@@ -45,7 +45,7 @@ from app.models.communication import CommunicationChannel, CommunicationLog, Dir
 from app.models.email import UnmatchedEmail
 from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
-from app.services import communications
+from app.services import communications, identity_resolution
 
 logger = logging.getLogger(__name__)
 
@@ -261,15 +261,8 @@ async def ingest(
             logger.info("inbound email for an address we do not own")
             return IngestResult("not_ours")
         workspace_id = channel.workspace_id
-        contact = await session.scalar(
-            select(OrganizationContact)
-            .join(Organization, Organization.id == OrganizationContact.organization_id)
-            .where(
-                OrganizationContact.workspace_id == workspace_id,
-                func.lower(OrganizationContact.email) == parsed.from_address,
-                Organization.merged_into_id.is_(None),
-            )
-            .order_by(OrganizationContact.created_at)
+        contact = await identity_resolution.find_contact(
+            session, workspace_id, "email", parsed.from_address
         )
         org = await session.get(Organization, contact.organization_id) if contact else None
 

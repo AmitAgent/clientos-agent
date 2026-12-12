@@ -13,9 +13,11 @@ import {
   draftDecisions,
   draftHistory,
   editDraft,
+  finishTask,
   getDraft,
   queueDraft,
   rejectDraft,
+  type AssistedTask,
   type Draft,
   type QueueResult,
 } from "@/features/campaigns/campaign-client";
@@ -204,7 +206,7 @@ function DraftBody({ draft, onReplaced }: { draft: Draft; onReplaced: (id: strin
           {messageOf(act.error)}
         </p>
       )}
-      {sent && <SendOutcome result={sent} />}
+      {sent && <SendOutcome result={sent} onTaskClosed={refresh} />}
 
       {editable && (
         <div className="flex flex-wrap gap-2 border-t pt-4">
@@ -292,17 +294,26 @@ function DraftBody({ draft, onReplaced }: { draft: Draft; onReplaced: (id: strin
   );
 }
 
-function SendOutcome({ result }: { result: QueueResult }) {
+function SendOutcome({
+  result,
+  onTaskClosed,
+}: {
+  result: QueueResult;
+  onTaskClosed: () => Promise<unknown>;
+}) {
   const failed = result.decision.rules.filter((r) => !r.ok);
   const text: Record<QueueResult["outcome"], string> = {
     sent: "Sent.",
-    queued: "Allowed and queued: the channel's provider is not connected yet, so it waits.",
+    queued:
+      "Allowed and queued: the background worker sends it (or it waits until the channel's provider is connected).",
     failed: "The provider refused the message; the draft is approved again so you can retry.",
     denied: "Not sent. The send policy said no:",
+    task: "Not sent automatically. Send it yourself:",
   };
   return (
     <div role="status" className="rounded-md border p-3 text-sm">
       <p className="font-medium">{text[result.outcome]}</p>
+      {result.task && <TaskCard task={result.task} onClosed={onTaskClosed} />}
       {result.outcome === "denied" && (
         <ul className="mt-1 list-disc pl-5">
           {failed.map((r) => (
@@ -310,6 +321,50 @@ function SendOutcome({ result }: { result: QueueResult }) {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+function TaskCard({ task, onClosed }: { task: AssistedTask; onClosed: () => Promise<unknown> }) {
+  const [status, setStatus] = useState(task.status);
+  const finish = useMutation({
+    mutationFn: (action: "done" | "dismiss") => finishTask(task.id, action),
+    onSuccess: async (next) => {
+      setStatus(next.status);
+      await onClosed();
+    },
+  });
+  return (
+    <div className="mt-2 space-y-2">
+      <p className="text-muted-foreground">{task.reason}</p>
+      {status === "open" ? (
+        <div className="flex flex-wrap gap-2">
+          {task.link && (
+            <a
+              href={task.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-md bg-green-700 px-3 py-1.5 text-white hover:bg-green-800"
+            >
+              Open WhatsApp
+            </a>
+          )}
+          <Button size="sm" disabled={finish.isPending} onClick={() => finish.mutate("done")}>
+            I sent it
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={finish.isPending}
+            onClick={() => finish.mutate("dismiss")}
+          >
+            Dismiss
+          </Button>
+        </div>
+      ) : (
+        <p>{status === "done" ? "Recorded as sent." : "Dismissed; the draft is approved again."}</p>
+      )}
+      {finish.isError && <ErrorNote error={finish.error} />}
     </div>
   );
 }

@@ -24,6 +24,7 @@ from app.models.communication import (
     MessageStatus,
     SessionStatus,
 )
+from app.models.conversation import MessageClassification
 from app.models.lead import Lead
 from app.models.message_draft import MessageDraft, SendDecision
 from app.models.organization import Organization
@@ -134,6 +135,8 @@ async def record_message(
             raise DuplicateMessage(channel, provider_message_id) from None
         raise
     conversation.last_message_at = when
+    if inbound and (conversation.last_inbound_at is None or when > conversation.last_inbound_at):
+        conversation.last_inbound_at = when
     await session.flush()
     return log
 
@@ -210,6 +213,12 @@ class CampaignTargetsMergeHandler:
         await ctx.session.flush()
 
 
-for _model in (ConversationSession, CommunicationLog, MessageDraft, SendDecision):
+for _model in (
+    ConversationSession,
+    CommunicationLog,
+    MessageDraft,
+    SendDecision,
+    MessageClassification,
+):
     register_merge_handler(MoveRowsMergeHandler(_model))
 register_merge_handler(CampaignTargetsMergeHandler())

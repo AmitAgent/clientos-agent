@@ -16,6 +16,7 @@ from app.api.builder import router as builder_router
 from app.api.campaigns import router as campaigns_router
 from app.api.claims import router as claims_router
 from app.api.communications import router as communications_router
+from app.api.conversations import router as conversations_router
 from app.api.deliverability import router as deliverability_router
 from app.api.discovery import router as discovery_router
 from app.api.drafts import router as drafts_router
@@ -33,12 +34,16 @@ from app.api.public_unsubscribe import router as public_unsubscribe_router
 from app.api.research import router as research_router
 from app.api.settings import router as settings_router
 from app.api.suppressions import router as suppressions_router
+from app.api.tasks import router as tasks_router
 from app.api.webhooks.email import router as email_webhook_router
+from app.api.webhooks.whatsapp import router as whatsapp_webhook_router
+from app.api.whatsapp import router as whatsapp_router
 from app.api.workflows import router as workflows_router
 from app.api.workspaces import router as workspaces_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
+from app.services.identity_resolution import register_conversation_hooks
 from app.services.leads import register_lead_hooks
 
 
@@ -84,5 +89,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(email_webhook_router)
     app.include_router(settings_router)
     app.include_router(deliverability_router)
+    app.include_router(whatsapp_router)
+    app.include_router(whatsapp_webhook_router)
+    app.include_router(tasks_router)
+    app.include_router(conversations_router)
     register_lead_hooks()
+    register_conversation_hooks()
     return app
