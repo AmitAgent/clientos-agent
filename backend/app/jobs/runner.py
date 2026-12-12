@@ -1,4 +1,5 @@
-"""Run one job attempt and record the outcome. No Redis in here, so it is easy to test."""
+"""Run one job attempt and record the outcome. Each status change is pushed to open pages
+(``job.updated``, 12D); that push never fails the job."""
 
 import logging
 import uuid
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.jobs.registry import JobContext, get_handler
 from app.models.job import Job, JobStatus
+from app.services import realtime
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +33,7 @@ async def process_job(session: AsyncSession, job_id: uuid.UUID, attempt: int) ->
     job.attempts = attempt
     job.started_at = job.started_at or datetime.now(UTC)
     await session.commit()
+    await realtime.job_updated(job)
 
     handler = get_handler(job.type)
     try:
@@ -43,6 +46,7 @@ async def process_job(session: AsyncSession, job_id: uuid.UUID, attempt: int) ->
         job.error = None
         job.finished_at = datetime.now(UTC)
         await session.commit()
+        await realtime.job_updated(job)
         return "succeeded"
     except Exception as exc:
         await session.rollback()
@@ -56,5 +60,6 @@ async def process_job(session: AsyncSession, job_id: uuid.UUID, attempt: int) ->
             job.status = JobStatus.QUEUED.value
             outcome = "retry"
         await session.commit()
+        await realtime.job_updated(job)
         logger.warning("job %s (%s) attempt %s: %s -> %s", job.id, job.type, attempt, exc, outcome)
         return outcome

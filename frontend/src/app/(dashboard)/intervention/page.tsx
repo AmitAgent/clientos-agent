@@ -1,13 +1,13 @@
-import { PagePlaceholder } from "@/components/layout/PagePlaceholder";
+import { Suspense } from "react";
+
+import { InterventionPage } from "@/features/intervention/InterventionPage";
 
 export const metadata = { title: "Human Intervention · ClientOS AI" };
 
 export default function Page() {
   return (
-    <PagePlaceholder
-      title="Human Intervention"
-      description="Escalations that need the owner."
-      arrivesIn="12F"
-    />
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading...</p>}>
+      <InterventionPage />
+    </Suspense>
   );
 }

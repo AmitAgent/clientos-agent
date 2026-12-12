@@ -39,6 +39,7 @@ from app.core.prompts import Prompt, RenderedPrompt
 from app.db.session import get_sessionmaker
 from app.integrations.llm.base import LLMClient, LLMResponse, Message, Tier
 from app.models.agent_execution import AgentExecution, ExecutionStatus
+from app.services import realtime
 
 SessionFactory = Callable[[], AsyncSession]
 MAX_ERROR_LENGTH = 2000
@@ -197,6 +198,7 @@ async def track_execution(
             raise BudgetExceeded(spent, budget)
         session.add(execution)
         await session.commit()
+    await realtime.execution_updated(execution)
 
     run = ExecutionRun(execution.id, workspace_id, agent, budget, factory)
     started = time.monotonic()
@@ -219,3 +221,4 @@ async def track_execution(
                 row.latency_ms = int((time.monotonic() - started) * 1000)
                 row.finished_at = datetime.now(UTC)
                 await session.commit()
+                await realtime.execution_updated(row)

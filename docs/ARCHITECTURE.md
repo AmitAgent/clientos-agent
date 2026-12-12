@@ -1223,8 +1223,8 @@ signature and the AI disclosure (when the person asks whether they are talking t
 `kind=reply`, `origin=ai`, linted without the outreach-only rules, `pending_approval`, and supersede the
 conversation's earlier waiting AI reply. `CONVERSATION_AUTONOMY` only allows `draft_only`.
 
-Handover flags go through `services/conversations.flag_attention`, which marks the conversation and runs the
-registered escalation hooks (12B opens an intervention). The send policy's `ai_not_paused` rule now stops only
+Handover flags go through `services/conversations.flag_attention`, which marks the conversation and opens or
+refreshes the intervention for that reason (12B). The send policy's `ai_not_paused` rule now stops only
 `origin=ai` drafts, so the owner's own replies (`POST /conversations/{id}/reply`, sent through dispatch) still go.
 
 ### Inbox (11G)
@@ -1234,3 +1234,85 @@ organization, search), conversation detail with messages, labels, memory and dra
 attention, owner reply, label correction, and `POST /communications/simulate` (not in production) to try the pipeline
 without a provider. Frontend: `/communications` (`features/communications`: inbox, conversation view reusing the 8F
 draft panel for edit, approve and send) and the organization's Communications tab.
+
+## Human intervention (12A-12G)
+
+### Qualification (12A)
+
+After classification and the decline handler, the pipeline runs `services/qualification.after_classification`
+(registered by `conversation_pipeline` itself). Rules first (`services/escalation_rules.py`): the label maps to a
+trigger (interested → `interest`, demo request, pricing request → `pricing`, custom development, complaint), and
+phrases add `meeting_request` (in person, English and Hindi) and `pricing` (discounts, negotiation). A classification
+marked for review escalates as `needs_review`; declines and automatic replies never escalate; an unclassified message
+is already flagged once as `unclassified`. Only when no rule fired does the lead qualification agent
+(`agents/conversation/qualify.py`, prompt `conversation_qualify` v1) look; it is told to escalate when in doubt, and
+a failure escalates as `needs_review`. The decision is stored in `message_classifications.qualification`. Interest
+moves the lead to Interested (from Contacted or Replied); any other trigger to Human intervention required (from
+Contacted, Replied or Interested). A label corrected by the owner to an escalating label runs the rules again.
+
+### Interventions and notifications (12B)
+
+`human_interventions`: one active row per conversation and reason (partial unique index on `(session_id, reason)`
+while open, acknowledged or in progress). The same trigger again adds the message to `data.log_ids`, counts it
+(`trigger_count`) and can raise the urgency, but does not notify again; the same message raising it twice (rules and
+the reply agent's handover) counts once. Lifecycle (`services/interventions.py`, `api/interventions.py`): acknowledge,
+take over (status `in_progress`, the conversation's AI is paused, so the send policy stops AI drafts while the
+owner's replies go), resolve with an outcome, optional lead stage and optional resume, or dismiss. Closing the last
+active intervention clears the conversation's attention flag.
+
+`notifications`: one row per workspace member and event, shown from `deliver_after`. `notification_preferences`:
+one row per user (defaults when missing). Interventions, handover packets, notifications and demos follow
+organization merges (`MoveRowsMergeHandler`).
+
+### Handover packets (12C)
+
+`services/handover.py` assembles, from stored facts, the organization, up to five contacts, the lead stage, the
+trigger and its message, the conversation summary, requirements, objections and preferences (11D), the approved
+proposal's one page (6K), research claims still inferred, assumed or unverified (claims to confirm), the last eight
+messages and the transcript link (`/communications?c=<conversation>`). The handover agent
+(`agents/conversation/handover.py`, prompt `conversation_handover` v1) writes only `summary` and `next_action` from
+those facts; without a model or on failure the conversation summary and the trigger's recommended action stand in.
+Each build is a new `handover_packets` version. The pipeline builds them once at its end (after the summary update)
+for every active intervention of the conversation, so a new message regenerates the packet; a build with nothing new
+is skipped. `POST /interventions/{id}/packet` forces one.
+
+### Realtime (12D)
+
+`services/realtime.py`: events go through Redis pub/sub on `rt:ws:<workspace>` (`job.updated` from the job runner,
+`agent_execution.updated` from execution tracking, `message.received` from the event dispatcher) and `rt:user:<user>`
+(`notification.created`). Payloads carry ids and a few fields, never message bodies. Publishing never raises.
+Browsers cannot set headers on a WebSocket, so `POST /realtime/ticket` (signed in as usual) returns a ticket signed with
+a key derived from, but different from, the JWT secret (so it is not an API token), valid for
+`REALTIME_TICKET_SECONDS`. `WS /ws?ticket=` subscribes to the user's channel and the ticket's workspace only; a bad
+ticket closes with 4401. Frontend: `src/lib/realtime.tsx` (`RealtimeProvider` in the dashboard providers) gets a
+ticket through the Next proxy, reconnects with exponential backoff and jitter, pings every 25 s and invalidates the
+react-query keys each event touches; `useLive()` is false while disconnected and pages poll (`pollWhenOffline`).
+
+### Notification delivery (12E)
+
+`services/notify.py`: `notify()` creates a row per member; inside the user's quiet hours (their time zone) anything
+below high urgency is deferred to the end of quiet hours, in the app and by email. Email goes to the preference
+address or the account email when email is on and the urgency reaches `email_min_urgency`. After the commit,
+`flush_pending()` pushes due notifications and queues the `deliver_notifications` job; the worker's cron runs
+`deliver()` every five minutes for deferred ones and sends several due together as one digest. Owner emails go
+through `dispatch.send_owner_email` (provider `NOTIFY_EMAIL_PROVIDER`, from `NOTIFY_FROM_ADDRESS`): they are not
+outreach, so the send policy, suppression and the recipient allow-list do not apply, and dispatch stays the only
+module that reaches a provider. Preferences: `GET/PUT /notification-preferences`, and a form under Settings.
+
+### Intervention UI (12F)
+
+`/intervention` (`features/intervention/InterventionPage.tsx`): the queue (most urgent first; resolved and
+dismissed views), the selected item's handover packet (briefing, their message, organization, contacts,
+requirements, objections, claims to confirm, proposal, latest messages, transcript link), acknowledge, take over,
+schedule a demo, resolve with outcome and lead stage (only the stages the lead may move to), dismiss. The notification
+bell in the app header shows the unread count and the latest items.
+
+### Demos (12G)
+
+`demos` (`services/demos.py`, `POST /organizations/{id}/demos`, `GET /demos`, `PATCH /demos/{id}`,
+`GET /demos/{id}/ics`): scheduling moves the lead to Demo scheduled, resolves the intervention it came from (outcome
+`demo_scheduled`) and sets a high-urgency reminder `DEMO_REMINDER_HOURS` before the demo (right away when sooner).
+Rescheduling or cancelling replaces the pending reminder and bumps the ICS `SEQUENCE`. The ICS file (RFC 5545, one
+VEVENT with a stable UID, UTC times, escaped text, lines folded at 75 octets, `METHOD:CANCEL` once cancelled) is for
+the owner's calendar; nothing is sent to the organization. The form is in the lead drawer, the Lead tab and the
+intervention view.
