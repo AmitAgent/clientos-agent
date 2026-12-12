@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_json: bool = False
     cors_origins: str = "http://localhost:3000"
+    # Request hardening (14F): failed logins per email and per client address in a window, and
+    # the largest request body accepted (uploads keep their own lower limits).
+    login_max_attempts: int = Field(default=5, ge=1, le=100)
+    login_window_seconds: int = Field(default=900, ge=10, le=86400)
+    max_request_bytes: int = Field(default=12_000_000, ge=10_000, le=100_000_000)
     git_sha: str = "unknown"
 
     # Authentication (1G)

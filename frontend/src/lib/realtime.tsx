@@ -56,8 +56,14 @@ const INVALIDATE: Record<RealtimeEvent["type"], string[]> = {
   "notification.created": ["notifications", "interventions", "intervention", "intervention-counts"],
   "job.updated": ["job", "jobs"],
   "agent_execution.updated": ["agent-executions", "pipeline-run"],
-  "pipeline.updated": ["pipeline-runs", "pipeline-run"],
-  "message.received": ["conversations", "conversation", "interventions", "intervention"],
+  "pipeline.updated": ["pipeline-runs", "pipeline-run", "overview"],
+  "message.received": [
+    "conversations",
+    "conversation",
+    "interventions",
+    "intervention",
+    "overview",
+  ],
 };
 
 function apply(queryClient: QueryClient, event: RealtimeEvent) {

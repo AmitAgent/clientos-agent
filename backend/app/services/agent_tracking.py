@@ -17,6 +17,10 @@ start is recorded as ``blocked``; one stopped midway as ``failed``. Calls to a m
 configured price count as 0 and mark the row ``cost_known=False``. Concurrent runs check the
 budget independently, so they can overshoot it by at most the calls already in flight.
 
+Agent Management (14C): when a job runs with a configuration in force (``core/agent_overrides``),
+a disabled agent is refused before any call (``AgentDisabled``, recorded as ``blocked``), and the
+configured model tier and temperature replace each call's own.
+
 Rows are written through their own sessions (``session_factory``), never the caller's, so the
 audit trail survives when the caller's own transaction rolls back.
 """
@@ -34,6 +38,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import agent_overrides
 from app.core.config import Settings, get_settings
 from app.core.prompts import Prompt, RenderedPrompt
 from app.db.session import get_sessionmaker
@@ -43,6 +48,14 @@ from app.services import realtime
 
 SessionFactory = Callable[[], AsyncSession]
 MAX_ERROR_LENGTH = 2000
+
+
+class AgentDisabled(Exception):
+    """The agent is turned off for this workspace (14C)."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"The {name} is turned off in Agent Management. Turn it on to run it.")
+        self.name = name
 
 
 class BudgetExceeded(Exception):
@@ -93,6 +106,9 @@ class ExecutionRun:
     model: str | None = None
     tier: str | None = None
     responses: list[LLMResponse] = field(default_factory=list)
+    # From Agent Management (14C); None: each call's own value.
+    tier_override: Tier | None = None
+    temperature_override: float | None = None
 
     async def check_budget(self) -> None:
         async with self.session_factory() as session:
@@ -135,9 +151,11 @@ class TrackedLLMClient:
         json_mode: bool = False,
     ) -> LLMResponse:
         await self.run.check_budget()
+        if self.run.temperature_override is not None:
+            temperature = self.run.temperature_override
         response = await self.inner.generate(
             messages,
-            tier=tier,
+            tier=self.run.tier_override or tier,
             max_tokens=max_tokens,
             temperature=temperature,
             json_mode=json_mode,
@@ -187,6 +205,16 @@ async def track_execution(
             started_at=datetime.now(UTC),
             **_prompt_fields(prompt),
         )
+        configured = agent_overrides.for_execution(agent)
+        if configured is not None and not configured.enabled:
+            disabled = AgentDisabled(configured.name)
+            execution.status = ExecutionStatus.BLOCKED.value
+            execution.error_type = AgentDisabled.__name__
+            execution.error = str(disabled)
+            execution.finished_at = execution.started_at
+            session.add(execution)
+            await session.commit()
+            raise disabled
         spent = await spent_today(session, workspace_id)
         if spent >= budget:
             execution.status = ExecutionStatus.BLOCKED.value
@@ -201,6 +229,9 @@ async def track_execution(
     await realtime.execution_updated(execution)
 
     run = ExecutionRun(execution.id, workspace_id, agent, budget, factory)
+    if configured is not None:
+        run.tier_override = configured.tier  # type: ignore[assignment]
+        run.temperature_override = configured.temperature
     started = time.monotonic()
     status, error_type, error = ExecutionStatus.SUCCEEDED, None, None
     try:

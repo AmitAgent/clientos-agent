@@ -137,4 +137,7 @@ frontend-build: ## Production build of the frontend
 frontend-format: ## Check Prettier formatting
 	@cd frontend && npm run format:check
 
+e2e-ui: ## Browser happy path (14E) against a running stack: E2E_BASE_URL, E2E_EMAIL, E2E_PASSWORD
+	@cd frontend && npx playwright test
+
 frontend-check: frontend-format frontend-lint frontend-typecheck frontend-build ## Format check, lint, typecheck and build

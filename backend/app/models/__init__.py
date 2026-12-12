@@ -1,5 +1,6 @@
 """Import every model module here so Alembic autogenerate can see it."""
 
+from app.models.agent_configuration import AgentConfiguration
 from app.models.agent_execution import AgentExecution
 from app.models.assisted_task import AssistedTask
 from app.models.builder import (
@@ -37,8 +38,10 @@ from app.models.suppression_record import SuppressionRecord
 from app.models.user import User
 from app.models.whatsapp import UnmatchedWhatsApp, WhatsAppTemplate
 from app.models.workspace import Workspace, WorkspaceMember
+from app.models.workspace_settings import WorkspaceSettings
 
 __all__ = [
+    "AgentConfiguration",
     "AssistedTask",
     "UnmatchedWhatsApp",
     "WhatsAppTemplate",
@@ -85,4 +88,5 @@ __all__ = [
     "User",
     "Workspace",
     "WorkspaceMember",
+    "WorkspaceSettings",
 ]

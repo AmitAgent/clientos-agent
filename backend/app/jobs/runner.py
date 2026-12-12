@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.jobs.registry import JobContext, get_handler
 from app.models.job import Job, JobStatus
-from app.services import realtime
+from app.services import agent_config, realtime
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +29,7 @@ async def process_job(session: AsyncSession, job_id: uuid.UUID, attempt: int) ->
     if job.status in _FINISHED:
         return job.status  # already done: running it again must not repeat its work
 
+    overrides = await agent_config.load(session, job.workspace_id)  # 14C, applied below
     job.status = JobStatus.RUNNING.value
     job.attempts = attempt
     job.started_at = job.started_at or datetime.now(UTC)
@@ -39,7 +40,8 @@ async def process_job(session: AsyncSession, job_id: uuid.UUID, attempt: int) ->
     try:
         if handler is None:
             raise PermanentJobError(f"No handler registered for job type '{job.type}'.")
-        result = await handler(JobContext(job, session), job.payload)
+        with agent_config.applied(overrides):
+            result = await handler(JobContext(job, session), job.payload)
         job.status = JobStatus.SUCCEEDED.value
         job.progress = 100
         job.result = result or {}

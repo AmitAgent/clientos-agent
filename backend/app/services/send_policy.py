@@ -60,7 +60,7 @@ from app.models.message_draft import DraftOrigin, DraftStatus, MessageDraft, Mes
 from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
 from app.models.whatsapp import WhatsAppTemplate
-from app.services import consent, whatsapp_templates
+from app.services import consent, whatsapp_templates, workspace_settings
 
 NOT_SENT = (MessageStatus.FAILED.value, MessageStatus.BOUNCED.value)
 
@@ -176,6 +176,8 @@ async def evaluate_send(
     now: datetime | None = None,
 ) -> SendEvaluation:
     now = now or datetime.now(UTC)
+    # The workspace's policy edits from Settings (14B) override the environment's values.
+    settings = await workspace_settings.effective(session, draft.workspace_id, settings)
     result = SendEvaluation()
     org = await session.get(Organization, draft.organization_id)
     assert org is not None

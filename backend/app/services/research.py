@@ -73,6 +73,7 @@ from app.models.organization_research import (
 from app.models.research_claim import REVIEW_STATUSES, ResearchClaim
 from app.schemas.claims import Claim
 from app.services.agent_tracking import (
+    AgentDisabled,
     BudgetExceeded,
     ExecutionRun,
     SessionFactory,
@@ -573,7 +574,7 @@ async def execute_research(
         for name, value in kept.items():
             setattr(research, name, value)
         _record_pages(research, runner)
-        if isinstance(exc, ResearchError | BudgetExceeded | SearchError):
+        if isinstance(exc, ResearchError | BudgetExceeded | SearchError | AgentDisabled):
             message = _short(exc)
         else:
             logger.exception("research run %s failed", research.id)

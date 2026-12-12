@@ -84,7 +84,12 @@ from app.models.knowledge_document import DocStatus, KnowledgeDocument
 from app.models.organization import Organization
 from app.models.organization_profile import OrganizationProfile
 from app.schemas.builder import Blueprint
-from app.services.agent_tracking import BudgetExceeded, ExecutionRun, track_execution
+from app.services.agent_tracking import (
+    AgentDisabled,
+    BudgetExceeded,
+    ExecutionRun,
+    track_execution,
+)
 from app.services.claims import ORGANIZATION
 from app.services.guardrails import LintContext, LintResult, judge, lint
 from app.services.impact_estimator import AutomationInput, estimate
@@ -1003,6 +1008,8 @@ async def execute_stage(session: AsyncSession, run: BuilderRun, deps: BuilderDep
         return await fail_after_rollback(
             session, run, "The daily AI budget is used up. Try again tomorrow."
         )
+    except AgentDisabled as exc:
+        return await fail_after_rollback(session, run, str(exc))
     except Exception:
         logger.exception("builder stage %s failed for run %s", run.stage, run.id)
         return await fail_after_rollback(

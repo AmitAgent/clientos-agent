@@ -1393,3 +1393,77 @@ or cancelled.
 agent calls counted in its cost (errors with email addresses and phone numbers hidden). Pages update
 from the `pipeline.updated` realtime event (published at every node and status change) and poll
 while realtime is down. Organizations start a run from their Overview tab.
+
+## MVP integration and release (14A-14G)
+
+**Overview (14A).** `GET /overview` (`api/overview.py`) returns the workspace's MVP numbers, each
+defined in the module docstring: organizations (not merged or archived), researched (profile has
+`last_researched_at`), contacted (organizations with an outbound message that left: sent,
+delivered, read, bounced or complained), messages sent, delivered, bounced and complained with
+delivery, bounce and complaint rates over sent (null when nothing was sent), replies (inbound
+messages) and organizations replied, interested (leads at Interested or beyond), demos (not
+cancelled; upcoming), "needs you" counts (open interventions, drafts waiting for approval, pipeline
+runs waiting at a gate), leads per stage, and sent and received messages per day for 14 days in
+`SEND_TIMEZONE`. The Overview page shows cards, the funnel and the activity chart, with empty
+states; `pipeline.updated` and `message.received` refresh it.
+
+**Settings (14B).** `services/workspace_settings.py`, table `workspace_settings` (one row per
+workspace):
+- *Policy overrides*: `send_daily_cap`, `send_quiet_start_hour`, `send_quiet_end_hour`,
+  `send_timezone`, `send_max_follow_ups`, `send_first_touch_window_days`. `GET/PUT
+  /settings/policy` (null resets a value to the environment's). `evaluate_send` (8G) starts with
+  `workspace_settings.effective()`, so an edit applies to the next draft checked. Approval stays
+  required and autonomy stays `draft_only`.
+- *Integrations*: `GET /settings/integrations` lists database, Redis, language model, web search,
+  discovery, knowledge base, email and WhatsApp: configured or not, the provider, non-secret
+  details (models, sender addresses, whether each key is set) and the last test. Secret values are
+  never returned. `POST /settings/integrations/{key}/test` runs a cheap check (a query, a ping, one
+  five-token model call, provider set-up only for paid search and discovery) and stores the
+  result; error text is scrubbed of configured secret values. `POST /settings/test-email` sends
+  the signed-in owner a test email (unique subject) through the notification provider (Mailpit in
+  development).
+
+**Agent management (14C).** `services/agent_config.py` lists the 13 roadmap agents (`AGENTS`):
+their execution names, prompts, and whether they are built (Voice Conversation and Client Success
+are not). Table `agent_configurations` (workspace, agent, `enabled`, `model_tier`,
+`prompt_versions`, `temperature`, `autonomy`); `GET /agents` seeds the defaults for built agents
+and adds 7-day runs, failures and cost; `PATCH /agents/{key}` validates (tiers fast or smart, only
+existing prompt versions of that agent, autonomy `draft_only`). The job runner wraps every job in
+`agent_config.active()`, which puts the workspace's configuration in a context variable
+(`core/agent_overrides.py`) for that job:
+- `track_execution` refuses a disabled agent before any model call (`AgentDisabled`, execution
+  recorded as `blocked`); research, builder stages, drafts and discovery fail with "The <agent> is
+  turned off in Agent Management. Turn it on to run it.";
+- the tracked LLM client uses the configured tier and temperature instead of the call's own;
+- `get_prompt` loads a pinned prompt version.
+A change applies from the next job; a running job keeps what it started with.
+
+**End-to-end tests (14D, 14E).** `backend/tests/e2e/test_mvp_flow.py` runs the MVP offline through
+the API and the job runner: add an organization with a contact, a pipeline run that researches the
+sample school site, builds and approves a proposal, adds the campaign target and drafts the first
+message; the owner approves; the run sends (email job, fake provider); a reply with `In-Reply-To`
+is ingested; the `process_inbound` job classifies it, moves the lead, opens an intervention with a
+handover packet and notifies the owner in the app and by email. It asserts the lead activities, the
+communication history, the campaign target and the overview; a second test shows that continuing
+without approval sends nothing. CI runs it as its own step. `frontend/e2e/mvp.spec.ts`
+(Playwright, `make e2e-ui`) is the pre-release browser check against a running stack
+(docs/MVP_ACCEPTANCE.md, section 4).
+
+**Security smoke (14F).**
+- `tests/security/test_tenant_isolation.py` replays the MVP flow in workspace A, then calls every
+  route with a path parameter, with every method, as workspace B with A's ids: none may succeed
+  or return A's data, and A's records are unchanged afterwards. An unmapped path parameter fails
+  the test.
+- `core/limits.py`: `LoginLimiter` (failed sign-ins per email, `LOGIN_MAX_ATTEMPTS` in
+  `LOGIN_WINDOW_SECONDS`, five times that per client address; 429 with `Retry-After`; in memory,
+  per API process) and `BodySizeLimit` (413 above `MAX_REQUEST_BYTES`, declared or streamed).
+- CORS allows only the app's origins, methods (GET, POST, PUT, PATCH, DELETE) and headers
+  (Authorization, Content-Type, Accept, X-Workspace-Id).
+- CI adds a gitleaks scan of the whole history (`.gitleaks.toml` allows only LLM cassette request
+  hashes), `pip-audit` of the locked runtime dependencies and `npm audit --omit=dev
+  --audit-level=high`. Next's bundled PostCSS is overridden to a patched version
+  (`overrides` in `frontend/package.json`).
+
+**Acceptance (14G).** `docs/MVP_ACCEPTANCE.md`: the eight criteria with their automated evidence,
+the dry run and pilot checklists, and tables for cost per organization, rates and defects.
+
