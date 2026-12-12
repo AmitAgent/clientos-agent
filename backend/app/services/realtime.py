@@ -6,7 +6,8 @@ agent-execution and message events everyone in the workspace may see) and one pe
 and the workspace it signed in to, nothing else, so another workspace receives nothing.
 
 Event types: ``notification.created``, ``job.updated``, ``agent_execution.updated``,
-``message.received``. A message is ``{"type", "data", "at"}``; data holds ids and a few fields,
+``message.received``, ``pipeline.updated`` (13F: a pipeline run moved to another node or
+status). A message is ``{"type", "data", "at"}``; data holds ids and a few fields,
 never message bodies, and the page refetches what it shows.
 
 ``publish`` never raises: realtime is a convenience, and the page polls when it is down.
@@ -40,7 +41,14 @@ logger = logging.getLogger(__name__)
 NOTIFICATION_CREATED = "notification.created"
 JOB_UPDATED = "job.updated"
 AGENT_EXECUTION_UPDATED = "agent_execution.updated"
-EVENT_TYPES = (NOTIFICATION_CREATED, JOB_UPDATED, AGENT_EXECUTION_UPDATED, MESSAGE_RECEIVED)
+PIPELINE_UPDATED = "pipeline.updated"
+EVENT_TYPES = (
+    NOTIFICATION_CREATED,
+    JOB_UPDATED,
+    AGENT_EXECUTION_UPDATED,
+    MESSAGE_RECEIVED,
+    PIPELINE_UPDATED,
+)
 TICKET_PURPOSE = "realtime"
 
 
@@ -173,6 +181,19 @@ async def execution_updated(execution: Any) -> None:
             "entity_id": str(execution.entity_id) if execution.entity_id else None,
         },
         workspace_id=execution.workspace_id,
+    )
+
+
+async def pipeline_updated(run: Any) -> None:
+    await publish(
+        PIPELINE_UPDATED,
+        {
+            "id": str(run.id),
+            "organization_id": str(run.organization_id),
+            "status": run.status,
+            "current_node": run.current_node,
+        },
+        workspace_id=run.workspace_id,
     )
 
 

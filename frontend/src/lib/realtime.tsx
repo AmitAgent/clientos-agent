@@ -12,7 +12,12 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 export type RealtimeEvent = {
-  type: "notification.created" | "job.updated" | "agent_execution.updated" | "message.received";
+  type:
+    | "notification.created"
+    | "job.updated"
+    | "agent_execution.updated"
+    | "message.received"
+    | "pipeline.updated";
   data: Record<string, unknown>;
   at: string;
 };
@@ -50,7 +55,8 @@ export function useRealtimeEvent(listener: Listener) {
 const INVALIDATE: Record<RealtimeEvent["type"], string[]> = {
   "notification.created": ["notifications", "interventions", "intervention", "intervention-counts"],
   "job.updated": ["job", "jobs"],
-  "agent_execution.updated": ["agent-executions"],
+  "agent_execution.updated": ["agent-executions", "pipeline-run"],
+  "pipeline.updated": ["pipeline-runs", "pipeline-run"],
   "message.received": ["conversations", "conversation", "interventions", "intervention"],
 };
 

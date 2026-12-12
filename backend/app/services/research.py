@@ -634,6 +634,48 @@ async def _run_steps(ctx: StepContext, runner: _Runner) -> None:
         await ctx.session.flush()
 
 
+def failed_steps(research: OrganizationResearch) -> list[str]:
+    """Names of the post-extraction steps that failed or were skipped on ``research``."""
+    _load_builtin_steps()
+    names = [name for _, name, _ in _STEPS]
+    return [n for n in names if any(w.startswith(f"{n} ") for w in research.warnings or [])]
+
+
+async def rerun_step(
+    session: AsyncSession, research: OrganizationResearch, name: str, deps: ResearchDeps
+) -> OrganizationResearch:
+    """Run one post-extraction step of a finished, successful run again (the orchestration graph
+    retries a step that failed without fetching the pages again, 13B). Raises what the step
+    raises; on success the step's warning is dropped and its cost added to the run. Commits."""
+    _load_builtin_steps()
+    step = next((s for _, n, s in _STEPS if n == name), None)
+    if step is None:
+        raise ResearchError(f"Unknown research step '{name}'.")
+    if research.status != ResearchStatus.SUCCEEDED.value:
+        raise ResearchError("Only a successful research run can run a step again.")
+    org = await get_scoped(session, Organization, research.organization_id, research.workspace_id)
+    if org is None:
+        raise ResearchError("The organization no longer exists.")
+    profile = await get_or_create_profile(session, research.workspace_id, org.id)
+    costs, warnings = CostTally(), list[str]()
+    async with track_execution(
+        research.workspace_id,
+        AGENT,
+        entity=(ORGANIZATION, org.id),
+        parent_id=research.execution_id,
+        settings=deps.settings,
+        session_factory=deps.session_factory,
+    ) as parent:
+        await step(StepContext(session, research, org, profile, deps, parent.id, costs, warnings))
+    research.warnings = [w for w in research.warnings or [] if not w.startswith(f"{name} ")]
+    research.warnings = research.warnings + warnings
+    research.llm_calls += costs.llm_calls
+    research.llm_cost_usd += costs.llm_cost_usd
+    research.cost_known = research.cost_known and costs.cost_known
+    await session.commit()
+    return research
+
+
 async def fail_research(
     session: AsyncSession,
     research: OrganizationResearch,

@@ -30,6 +30,7 @@ from app.api.leads import org_router as lead_org_router
 from app.api.leads import router as leads_router
 from app.api.merges import router as merges_router
 from app.api.organizations import router as organizations_router
+from app.api.pipeline import router as pipeline_router
 from app.api.proposals import router as proposals_router
 from app.api.public_unsubscribe import router as public_unsubscribe_router
 from app.api.research import router as research_router
@@ -97,6 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tasks_router)
     app.include_router(conversations_router)
     app.include_router(interventions_router)
+    app.include_router(pipeline_router)
     app.include_router(ws_router)
     register_lead_hooks()
     register_conversation_hooks()

@@ -53,6 +53,7 @@ def _load_builtin_handlers() -> None:
         import app.jobs.ingest_document  # noqa: F401
         import app.jobs.ingest_email  # noqa: F401
         import app.jobs.outreach_drafts  # noqa: F401
+        import app.jobs.pipeline_run  # noqa: F401
         import app.jobs.process_inbound  # noqa: F401
         import app.jobs.research_organization  # noqa: F401
         import app.jobs.samples  # noqa: F401

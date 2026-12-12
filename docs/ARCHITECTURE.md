@@ -1316,3 +1316,80 @@ Rescheduling or cancelling replaces the pending reminder and bumps the ICS `SEQU
 VEVENT with a stable UID, UTC times, escaped text, lines folded at 75 octets, `METHOD:CANCEL` once cancelled) is for
 the owner's calendar; nothing is sent to the organization. The form is in the lead drawer, the Lead tab and the
 intervention view.
+
+## Orchestration (13A-13F)
+
+LangGraph graphs in `backend/app/graphs/` decide the order, branches and human gates of work the
+services already do; they hold no business rules of their own. The pattern (`graphs/runtime.py`):
+
+* **State is ids and statuses** (`graphs/state.py`), checkpointed after every node. Nodes load rows
+  by id and call service functions only.
+* **Run-time objects travel in the config**, never the state: `config_for(GraphContext(...),
+  thread_id)` carries the database session, the providers (`GraphDeps`) and an observer.
+* **One thread per run** (`pipeline:<run id>`). Checkpoints live in Postgres through
+  `langgraph-checkpoint-postgres` (psycopg, the same database, LangGraph's own `checkpoint*`
+  tables, created on first use and ignored by Alembic). A run resumes from its checkpoint after a
+  worker restart.
+* **Human gates are `interrupt()` calls**; `Command(resume=answer)` continues them and the gate node
+  re-checks its condition (asking again with `gate_error` when it is not met).
+* **`node(name, fn)` wraps every node**: the observer may stop the run before it (cancel, pause,
+  budget) and records the outcome after it. A node that raises leaves no checkpoint, so invoking
+  the thread again with no input runs that node again (retry) without repeating earlier nodes.
+  Transient connection errors are retried in place (`RetryPolicy`); model and rule failures are
+  recorded and retried by a person.
+
+`graphs/demo.py` is the two-node proof (13A): its test interrupts, closes the checkpointer, opens a
+new one and resumes.
+
+### Research subgraph (13B)
+
+`research → classify → validate → [research_review]`. `research` runs (or reuses) a research run
+through `services.research.execute_research`; `classify` and `validate` re-run a post-extraction
+step that failed on the run (`research.rerun_step`) without fetching again; `validate` decides
+sufficiency (`PIPELINE_MIN_RESEARCH_CONFIDENCE`, `PIPELINE_MIN_BACKED_CLAIMS`, and a failed run is
+always insufficient). Insufficient data stops at `research_review`: continue as it is, or retry.
+
+### Builder subgraph (13C)
+
+The seven stages in order, each a builder run executed by `services.builder.execute_stage`, with
+gates after workflows (keep at least one; rejected ones are excluded downstream), opportunities
+(accept at least one; the answer may carry accept and reject ids) and proposal (approved, with the
+usual guardrail rules; the answer may approve). A failed stage fails the node; retry runs that
+stage only.
+
+### Conversation subgraph (13D)
+
+`process_inbound` (queued by the `message.received` dispatcher hook) runs
+`intake → route → [decline] → qualify → remember → [reply] → finish`. The branch table is in
+`graphs/conversation.py`: suppress (opt_out), stop (not_interested), review (complaint, or an
+opt-out or decline below the confidence threshold), escalate (interested, pricing, demo, custom
+development), answer (question, other, unclassified), automatic (auto-reply, out of office, wrong
+contact). Each classification's `actions` starts with a `route` entry naming the branch. This graph
+has no checkpointer: one message is one job, and the classification row makes it idempotent.
+
+### Pipeline runs and controls (13E)
+
+`graphs/pipeline.py`: research subgraph → builder subgraph → (with a campaign) `outreach_draft` →
+`draft_approval` gate → `send`. The send node only takes an approved, current draft (whatever
+`REQUIRE_APPROVAL` says) and goes through `dispatch_message`, so the send policy (8G) decides; a
+refusal fails the node with the policy's reason.
+
+`pipeline_runs` (one row per run: status, control, current node, gate, options, ids-only state,
+history, error, cost, job) and `services/pipeline.py` provide start, resume (answer a gate), pause,
+cancel and retry, through `POST /organizations/{id}/pipeline` and `/pipeline/runs[/{id}[/resume|
+/pause|/cancel|/retry]]`. Every invocation runs in a `pipeline_run` job (`max_tries=1`). Before each
+node the observer applies a requested cancel or pause and checks the workspace's daily AI budget
+(3D): the run becomes `cancelled`, `paused` or `budget_exceeded`. At most
+`PIPELINE_MAX_CONCURRENT_RUNS` runs per workspace are queued or running, and an organization has one
+unfinished run at a time. Cost per run is the LLM spend recorded for the organization since the run
+was created. Restarts are idempotent: a job that runs again continues from the last checkpoint and
+nodes skip work their run already finished. A run marked running whose job is gone can be retried
+or cancelled.
+
+### Monitor (13F)
+
+`/agents/executions`: runs with status, current node and cost; a run's progress strip, gate panel
+(continue, accept opportunities, approve, research again), pause, cancel and retry, history, and the
+agent calls counted in its cost (errors with email addresses and phone numbers hidden). Pages update
+from the `pipeline.updated` realtime event (published at every node and status change) and poll
+while realtime is down. Organizations start a run from their Overview tab.

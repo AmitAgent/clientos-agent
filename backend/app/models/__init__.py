@@ -31,6 +31,7 @@ from app.models.organization_contact import OrganizationContact
 from app.models.organization_merge import OrganizationDomainAlias, OrganizationMerge
 from app.models.organization_profile import OrganizationProfile
 from app.models.organization_research import OrganizationResearch
+from app.models.pipeline_run import PipelineRun
 from app.models.research_claim import ResearchClaim
 from app.models.suppression_record import SuppressionRecord
 from app.models.user import User
@@ -79,6 +80,7 @@ __all__ = [
     "OrganizationMerge",
     "OrganizationProfile",
     "OrganizationResearch",
+    "PipelineRun",
     "ResearchClaim",
     "User",
     "Workspace",
