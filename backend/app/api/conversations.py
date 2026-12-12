@@ -59,8 +59,17 @@ from app.schemas.conversation import (
 )
 from app.schemas.draft import QueueResult, SendDecisionRead
 from app.schemas.whatsapp import AssistedTaskRead
-from app.services import communications, conversations, decline_handler, identity_resolution
+from app.services import (
+    communications,
+    conversations,
+    decline_handler,
+    identity_resolution,
+    notify,
+    qualification,
+)
+from app.services.conversations import ConversationDeps
 from app.services.dispatch import dispatch_message
+from app.services.escalation_rules import rule_triggers
 from app.services.replies import reply_sender
 from app.services.tenancy import get_scoped, scoped_select
 
@@ -453,8 +462,25 @@ async def correct_classification(
         )
         if log is not None and conversation is not None:
             actions.append(await decline_handler.handle(session, conversation, log, row))
+    elif label != previous and rule_triggers(label.value, ""):
+        # Corrected to a label the owner must handle (12A): escalate by the rules.
+        log = await session.get(CommunicationLog, row.communication_log_id)
+        conversation = (
+            await session.get(ConversationSession, row.session_id) if row.session_id else None
+        )
+        if log is not None and conversation is not None:
+            found = await qualification.after_classification(
+                session,
+                conversation,
+                log,
+                row,
+                ConversationDeps(settings=get_settings(), llm=None, knowledge=None),
+            )
+            if found:
+                actions.append(found)
     row.actions = actions
     await session.commit()
+    await notify.flush_pending(session)
     await session.refresh(row)
     return ClassificationRead.model_validate(row)
 

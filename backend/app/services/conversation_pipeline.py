@@ -13,7 +13,9 @@
 5. runs the escalation hooks registered with ``register_after_classification`` (lead
    qualification, 12A);
 6. updates the rolling summary when enough messages arrived (11D);
-7. drafts a reply or raises a handover flag (11E, 11F).
+7. drafts a reply or raises a handover flag (11E, 11F);
+8. rebuilds the handover packets of the conversation's open interventions (12C), last, so they
+   see the new summary; after the commit, pushes and emails the owner notifications (12E).
 
 Each step's outcome is appended to the classification's ``actions``. Running it twice for the same
 message does nothing the second time (the classification row is unique per message).
@@ -45,7 +47,14 @@ from app.core.prompts import get_prompt
 from app.models.communication import CommunicationLog, ConversationSession, Direction
 from app.models.conversation import Label, MessageClassification
 from app.models.organization import Organization
-from app.services import conversation_memory, conversations, decline_handler, replies
+from app.services import (
+    conversation_memory,
+    conversations,
+    decline_handler,
+    handover,
+    notify,
+    replies,
+)
 from app.services.agent_tracking import track_execution
 from app.services.claims import ORGANIZATION
 from app.services.conversations import Attention, ConversationDeps
@@ -126,6 +135,16 @@ async def process_inbound(
     session: AsyncSession, workspace_id: uuid.UUID, log_id: uuid.UUID, deps: ConversationDeps
 ) -> dict[str, Any]:
     """Run the pipeline for one inbound message. Commits."""
+    token = handover.building_later.set(True)
+    try:
+        return await _process(session, workspace_id, log_id, deps)
+    finally:
+        handover.building_later.reset(token)
+
+
+async def _process(
+    session: AsyncSession, workspace_id: uuid.UUID, log_id: uuid.UUID, deps: ConversationDeps
+) -> dict[str, Any]:
     log = await session.get(CommunicationLog, log_id)
     if log is None or log.workspace_id != workspace_id:
         return {"skipped": "missing"}
@@ -213,10 +232,27 @@ async def process_inbound(
             session, conversation, log, "beyond_authority", f"Drafting a reply failed: {exc}"
         )
         actions.append({**outcome.action(), "failed": str(exc)[:200]})
+    try:
+        built = await handover.refresh_for_conversation(session, conversation, deps)
+        if built:
+            actions.append({"step": "handover", "packets": built})
+    except Exception as exc:
+        logger.warning("handover packet failed", extra={"session_id": str(conversation.id)})
+        actions.append({"step": "handover", "failed": str(exc)[:200]})
     row.actions = actions
     await session.commit()
+    await notify.flush_pending(session)
     logger.info(
         "inbound processed",
         extra={"log_id": str(log.id), "label": row.label, "steps": len(actions)},
     )
     return {"label": row.label, "actions": actions}
+
+
+def _register_builtin_hooks() -> None:
+    from app.services import qualification
+
+    register_after_classification(qualification.after_classification)
+
+
+_register_builtin_hooks()

@@ -238,6 +238,18 @@ class Settings(BaseSettings):
     conversation_knowledge_k: int = Field(default=4, ge=0, le=10)
     conversation_autonomy: Literal["draft_only"] = "draft_only"
 
+    # Human intervention (12A-12G). Owner notification emails go through this email provider
+    # (smtp: Mailpit in development; ses; fake in tests) from this address; they are not outreach,
+    # so prospect suppression and the send policy do not apply. Links in them point at the
+    # dashboard (app_base_url). Realtime tickets (WebSocket sign-in) last this many seconds. Demo
+    # reminders arrive this many hours before the demo.
+    notify_email_provider: str = "smtp"
+    notify_from_address: str = "clientos@localhost"
+    notify_from_name: str = "ClientOS AI"
+    app_base_url: str = "http://localhost:3000"
+    realtime_ticket_seconds: int = Field(default=60, ge=10, le=600)
+    demo_reminder_hours: int = Field(default=24, ge=1, le=168)
+
     # Required: no default, so startup fails fast when they are missing.
     database_url: str
     redis_url: str
