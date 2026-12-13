@@ -88,9 +88,13 @@ jobs:
             echo "::error::DATABASE_URL is not set for this environment (docs/DEPLOYMENT.md)"; exit 1
           fi
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          # Production settings refuse to start without these; migrations never use them (no
+          # migration encrypts or signs anything), so throwaway values are made for this step.
+          JWT_SECRET="$(openssl rand -hex 32)"
+          FIELD_ENCRYPTION_KEYS="$(openssl rand -base64 32 | tr '+/' '-_')"
+          export JWT_SECRET FIELD_ENCRYPTION_KEYS
           docker run --rm -e DATABASE_URL -e APP_ENV=production \
-            -e JWT_SECRET=migrations-only-not-used-for-tokens-000000 \
-            -e FIELD_ENCRYPTION_KEYS=bWlncmF0aW9ucy1vbmx5LW5vdC11c2VkLTAwMDAwMDA= \
+            -e JWT_SECRET -e FIELD_ENCRYPTION_KEYS \
             "$IMAGE" migrate
 
   deploy:

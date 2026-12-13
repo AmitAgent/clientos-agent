@@ -1,0 +1,4 @@
+# Known false positives, one gitleaks fingerprint per line (commit:file:rule:line).
+# e09f075: a placeholder FIELD_ENCRYPTION_KEYS for the migration step ("migrations-only-not-used"
+# in base64), never a real key; the workflow now generates throwaway keys at run time instead.
+e09f075f84b842546ae726ece5236c9d39e6c107:.github/workflows/deploy.yml:generic-api-key:93
