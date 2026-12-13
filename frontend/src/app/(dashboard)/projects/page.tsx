@@ -1,13 +1,7 @@
-import { PagePlaceholder } from "@/components/layout/PagePlaceholder";
+import { ProjectsPage } from "@/features/clients/ProjectsPage";
 
-export const metadata = { title: "Projects & Delivery · ClientOS AI" };
+export const metadata = { title: "Projects · ClientOS AI" };
 
 export default function Page() {
-  return (
-    <PagePlaceholder
-      title="Projects & Delivery"
-      description="Projects and milestones."
-      arrivesIn="18D"
-    />
-  );
+  return <ProjectsPage />;
 }

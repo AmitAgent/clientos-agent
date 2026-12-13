@@ -6,12 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentWorkspace
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.job import Job
 from app.schemas.job import JobRead
 from app.services.tenancy import get_scoped
 
-router = APIRouter(prefix="/jobs", tags=["jobs"])
+router = APIRouter(prefix="/jobs", tags=["jobs"], dependencies=Authorized)
 
 
 @router.get("/{job_id}", response_model=JobRead)

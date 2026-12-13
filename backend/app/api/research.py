@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import CurrentUser, CurrentWorkspace
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.integrations.llm.base import LLMError, get_llm_client
 from app.jobs.research_organization import RESEARCH_JOB
@@ -38,7 +39,9 @@ from app.services.research_validation import is_stale, needs_confirmation, refre
 from app.services.taxonomy import get_taxonomy
 from app.services.tenancy import get_scoped, scoped_select
 
-router = APIRouter(prefix="/organizations/{org_id}/research", tags=["research"])
+router = APIRouter(
+    prefix="/organizations/{org_id}/research", tags=["research"], dependencies=Authorized
+)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

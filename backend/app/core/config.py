@@ -33,6 +33,32 @@ class Settings(BaseSettings):
     login_window_seconds: int = Field(default=900, ge=10, le=86400)
     max_request_bytes: int = Field(default=12_000_000, ge=10_000, le=100_000_000)
     git_sha: str = "unknown"
+    # Field encryption (15C): comma-separated Fernet keys, the first one encrypts. See
+    # app/core/crypto.py. Required in production; a fixed development key is used otherwise.
+    field_encryption_keys: SecretStr = SecretStr("")
+    # Privacy retention (15C): personal data of organizations that declined, or whose lead was
+    # lost, is erased this many days later. Suppression entries are kept.
+    declined_retention_days: int = Field(default=180, ge=7, le=3650)
+    # Rate limits and circuit breakers (15D). Requests per minute per signed-in user (or client
+    # address); "expensive" routes start AI or provider work and have a lower limit.
+    rate_limit_enabled: bool = True
+    rate_limit_per_minute: int = Field(default=600, ge=1, le=100_000)
+    rate_limit_expensive_per_minute: int = Field(default=30, ge=1, le=10_000)
+    rate_limit_webhook_per_minute: int = Field(default=1200, ge=1, le=100_000)
+    circuit_failure_threshold: int = Field(default=5, ge=1, le=100)
+    circuit_reset_seconds: float = Field(default=60.0, ge=1, le=3600)
+    # Observability (15E). SENTRY_DSN turns on error tracking. METRICS_TOKEN protects GET
+    # /metrics (required in production, where /metrics is off without it). Alerts go to the
+    # workspace's owners and admins in the app and by email to ALERT_EMAILS.
+    sentry_dsn: SecretStr = SecretStr("")
+    metrics_token: SecretStr = SecretStr("")
+    alert_emails: str = ""
+    alert_bounce_rate: float = Field(default=0.05, gt=0, le=1)
+    alert_bounce_min_sent: int = Field(default=20, ge=1, le=100_000)
+    alert_budget_fraction: float = Field(default=0.8, gt=0, le=1)
+    alert_job_failures_per_hour: int = Field(default=10, ge=1, le=10_000)
+    # Audit log (15B): entries older than this are removed by the worker's nightly purge.
+    audit_retention_days: int = Field(default=730, ge=30, le=3650)
 
     # Authentication (1G)
     jwt_secret: str = _DEV_JWT_SECRET
@@ -230,6 +256,50 @@ class Settings(BaseSettings):
     whatsapp_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
     # Free-form messages only within this many hours of the contact's last message (10C).
     whatsapp_service_window_hours: int = Field(default=24, ge=1, le=24)
+    # SMS (17A). The DLT principal entity id travels with every message; each SMS channel's
+    # sender_address is its registered header (sender id). Inbound replies and delivery
+    # receipts arrive at /webhooks/sms/{provider} with X-SMS-Webhook-Secret.
+    sms_dlt_entity_id: str = ""
+    # Recorded on each sent SMS (log data ``cost_inr``) for cost tracking (19B); set it to the
+    # provider's rate per 160-character part.
+    sms_cost_inr: float = Field(default=0.25, ge=0)
+    sms_webhook_secret: SecretStr = SecretStr("")
+    # Facebook Messenger and Instagram (17D), through the Meta app of 10A (same app secret).
+    # Replies are allowed only inside META_REPLY_WINDOW_HOURS of the person's last message.
+    meta_page_access_token: SecretStr | None = None
+    meta_page_id: str = ""
+    meta_instagram_account_id: str = ""
+    meta_reply_window_hours: int = Field(default=24, ge=1, le=168)
+    # Cost tracking (19B): rates for messages whose provider bills per message or minute. Each
+    # is recorded in its own currency; nothing is converted.
+    email_cost_usd: float = Field(default=0.0001, ge=0)  # Amazon SES, per message
+    whatsapp_cost_inr: float = Field(default=0.78, ge=0)  # India marketing rate; check Meta
+    voice_cost_inr_per_minute: float = Field(default=3.5, ge=0)
+    # Voice (16A-16F). Off until the decision record (docs/decisions/voice-provider.md) is signed
+    # and counsel has verified V1-V8. VOICE_PROVIDER picks the adapter (fake in tests). Calls are
+    # allowed only inside the calling window on the listed weekdays (0 = Monday), in
+    # SEND_TIMEZONE; at most VOICE_DAILY_CAP calls a day per workspace; one attempt per contact
+    # every VOICE_RETRY_DAYS unless they asked for a callback; promotional calls to a number
+    # without explicit consent need a DND scrub newer than VOICE_DND_MAX_AGE_DAYS. Transfers go
+    # to VOICE_TRANSFER_NUMBER (the owner). Recordings are deleted after
+    # VOICE_RECORDING_RETENTION_DAYS.
+    voice_enabled: bool = False
+    voice_provider: str = "fake"
+    voice_from_number: str = ""
+    voice_transfer_number: str = ""
+    voice_call_start_hour: int = Field(default=10, ge=0, le=23)
+    voice_call_end_hour: int = Field(default=19, ge=1, le=24)
+    voice_call_weekdays: str = "0,1,2,3,4,5"
+    voice_daily_cap: int = Field(default=20, ge=0, le=10_000)
+    voice_retry_days: int = Field(default=3, ge=0, le=90)
+    voice_dnd_max_age_days: int = Field(default=7, ge=1, le=90)
+    voice_max_call_seconds: int = Field(default=300, ge=30, le=3600)
+    voice_recording_retention_days: int = Field(default=90, ge=1, le=3650)
+    voice_webhook_secret: SecretStr = SecretStr("")
+
+    @property
+    def voice_weekday_set(self) -> set[int]:
+        return {int(d) for d in self.voice_call_weekdays.split(",") if d.strip().isdigit()}
 
     # Conversation intelligence (11A-11G). Classifications below the confidence threshold are
     # marked for review (and, unless they are an opt-out, decline or complaint, treated as a
@@ -267,10 +337,16 @@ class Settings(BaseSettings):
     database_url: str
     redis_url: str
 
+    @property
+    def alert_email_list(self) -> list[str]:
+        return [e.strip().lower() for e in self.alert_emails.split(",") if e.strip()]
+
     @model_validator(mode="after")
     def _require_real_secret_in_production(self) -> Settings:
         if self.app_env == "production" and self.jwt_secret == _DEV_JWT_SECRET:
             raise ValueError("JWT_SECRET must be set to a random value in production")
+        if self.app_env == "production" and not self.field_encryption_keys.get_secret_value():
+            raise ValueError("FIELD_ENCRYPTION_KEYS must be set in production")
         if self.app_env == "production" and self.web_fetch_allow_private_networks:
             raise ValueError("WEB_FETCH_ALLOW_PRIVATE_NETWORKS must be false in production")
         if self.knowledge_chunk_overlap >= self.knowledge_chunk_chars // 2:

@@ -13,13 +13,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.builder import get_org
 from app.api.deps import CurrentUser, CurrentWorkspace
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.builder import OrganizationWorkflow
 from app.schemas.builder import WorkflowCreate, WorkflowRead, WorkflowUpdate
 from app.services import builder_review as review
 from app.services.builder import current_workflows
 
-router = APIRouter(prefix="/organizations/{org_id}/workflows", tags=["workflows"])
+router = APIRouter(
+    prefix="/organizations/{org_id}/workflows", tags=["workflows"], dependencies=Authorized
+)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

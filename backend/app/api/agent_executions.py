@@ -9,13 +9,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentWorkspace
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.agent_execution import AgentExecution
 from app.schemas.agent_execution import AgentExecutionPage, AgentExecutionRead
 from app.services.agent_tracking import spent_today
 from app.services.tenancy import scoped_select
 
-router = APIRouter(prefix="/agent-executions", tags=["agent-executions"])
+router = APIRouter(prefix="/agent-executions", tags=["agent-executions"], dependencies=Authorized)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

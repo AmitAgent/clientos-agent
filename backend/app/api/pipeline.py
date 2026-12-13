@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, CurrentWorkspace
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.organization import Organization
 from app.models.pipeline_run import PipelineRun
@@ -24,7 +25,7 @@ from app.services import pipeline
 from app.services.agent_tracking import spent_today
 from app.services.tenancy import get_scoped, scoped_select
 
-router = APIRouter(tags=["pipeline"])
+router = APIRouter(tags=["pipeline"], dependencies=Authorized)
 Session = Annotated[AsyncSession, Depends(get_session)]
 Status = Literal[
     "queued", "running", "waiting", "paused", "failed", "budget_exceeded", "cancelled", "succeeded"

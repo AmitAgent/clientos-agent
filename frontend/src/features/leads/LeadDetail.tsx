@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { ConvertButton } from "@/features/clients/ConvertButton";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { textareaClass } from "@/components/ui/field";
@@ -281,8 +283,9 @@ export function LeadDetail({
           <p className="text-sm text-muted-foreground">Reason: {lead.stage_reason}</p>
         )}
       </div>
-      <div className="flex flex-wrap gap-6">
+      <div className="flex flex-wrap items-start gap-6">
         <OwnerSelect lead={lead} readOnly={readOnly} />
+        {!readOnly && !lead.archived_at && <ConvertButton leadId={lead.id} stage={lead.stage} />}
       </div>
       <MoveForm lead={lead} readOnly={readOnly} />
       {!readOnly && <NoteForm lead={lead} />}

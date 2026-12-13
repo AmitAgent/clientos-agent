@@ -21,6 +21,16 @@ class Channel(StrEnum):
     WHATSAPP = "whatsapp"
     SMS = "sms"
     VOICE = "voice"
+    # 17B-17D: a website contact form and LinkedIn are always sent by a person (human-assisted);
+    # Facebook Messenger and Instagram only answer people who wrote first.
+    FORM = "form"
+    LINKEDIN = "linkedin"
+    MESSENGER = "messenger"
+    INSTAGRAM = "instagram"
+
+
+MANUAL_CHANNELS = (Channel.FORM, Channel.LINKEDIN)
+SOCIAL_CHANNELS = (Channel.MESSENGER, Channel.INSTAGRAM)
 
 
 class SuppressionChannel(StrEnum):
@@ -29,6 +39,10 @@ class SuppressionChannel(StrEnum):
     WHATSAPP = "whatsapp"
     SMS = "sms"
     VOICE = "voice"
+    FORM = "form"
+    LINKEDIN = "linkedin"
+    MESSENGER = "messenger"
+    INSTAGRAM = "instagram"
 
 
 class IdentifierType(StrEnum):
@@ -46,6 +60,7 @@ class SuppressionSource(StrEnum):
     COMPLAINT = "complaint"
     IMPORT = "import"
     LEAD_STAGE = "lead_stage"
+    ERASURE = "erasure"  # 15C: kept after a contact's personal data is erased
 
 
 class SuppressionRecord(TenantScopedMixin, Model):

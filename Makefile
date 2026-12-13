@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-.PHONY: help check check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces leads-backfill mail-ingest worker job-demo discover llm-smoke fetch search eval test-record backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
+.PHONY: help check images app-up app-down backup restore-drill rotate-field-keys field-key check-repo infra-up infra-down infra-reset infra-verify backend-install backend-dev backend-test db-migrate db-downgrade db-revision create-user backfill-workspaces leads-backfill mail-ingest worker job-demo discover llm-smoke fetch search eval test-record backend-lint backend-typecheck frontend-install frontend-dev frontend-lint frontend-typecheck frontend-build frontend-format frontend-check
 
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file infra/.env
 
@@ -72,6 +72,30 @@ db-downgrade: ## Roll back all migrations
 
 db-revision: ## Create a migration: make db-revision m="message"
 	@cd backend && uv run alembic revision --autogenerate -m "$(m)"
+
+# --- Containers (15F) -------------------------------------------------------
+images: ## Build the backend and frontend images and print their sizes
+	@docker build -t clientos-backend:local --build-arg GIT_SHA=$$(git rev-parse --short HEAD) backend
+	@docker build -t clientos-frontend:local frontend
+	@docker image ls --format '{{.Repository}}:{{.Tag}}  {{.Size}}' | grep -E '^clientos-(backend|frontend):local'
+
+app-up: infra/.env ## Run the built images against local infrastructure (UI :3001, API :8001)
+	@$(COMPOSE) --profile app up -d --wait
+
+app-down: infra/.env ## Stop the containerised app (infrastructure keeps running)
+	@$(COMPOSE) --profile app stop api worker web
+
+backup: ## Back up Postgres and Qdrant (make backup to=./backups or to=gs://bucket/prefix)
+	@cd backend && uv run python -m scripts.backup --to $(or $(to),./backups)
+
+restore-drill: ## Seed a scratch database, back it up, restore it and check it (15H)
+	@cd backend && uv run python -m scripts.restore_drill --self-test
+
+rotate-field-keys: ## Re-encrypt message bodies with the first FIELD_ENCRYPTION_KEYS key (15C)
+	@cd backend && uv run python -m scripts.rotate_field_keys
+
+field-key: ## Print a new field encryption key (15C)
+	@cd backend && uv run python -c "from app.core.crypto import new_key; print(new_key())"
 
 create-user: ## Create the owner account (prompts for email and password)
 	@cd backend && uv run python -m scripts.create_user

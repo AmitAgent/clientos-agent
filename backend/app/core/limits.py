@@ -14,13 +14,12 @@ keep their own, lower limits (knowledge uploads, CSV imports).
 
 from __future__ import annotations
 
-import json
 import time
 from collections import defaultdict, deque
 from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 
-from app.core.errors import AppError
+from app.core.errors import AppError, error_body
 
 Scope = MutableMapping[str, Any]
 Message = MutableMapping[str, Any]
@@ -117,9 +116,7 @@ class BodySizeLimit:
                 raise
 
     async def _refuse(self, send: Send) -> None:
-        body = json.dumps(
-            {"error": {"code": "body_too_large", "message": "The request body is too large."}}
-        ).encode()
+        body = error_body("body_too_large", "The request body is too large.")
         await send(
             {
                 "type": "http.response.start",

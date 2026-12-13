@@ -52,3 +52,15 @@ class OrganizationContact(TenantScopedMixin, Model):
     whatsapp_opt_in: Mapped[bool | None] = mapped_column(default=None)
     sms_opt_in: Mapped[bool | None] = mapped_column(default=None)
     voice_opt_in: Mapped[bool | None] = mapped_column(default=None)
+    # DND (16B): the last scrub of the phone number against the national Do Not Call registry:
+    # unknown, clear or registered, and when. Promotional calls without explicit consent need a
+    # recent "clear".
+    # 17C, 17D: where the contact is on LinkedIn, and their Messenger / Instagram ids (page-scoped
+    # ids Meta sends with their messages; set when an inbound message is linked to the contact).
+    linkedin_url: Mapped[str | None] = mapped_column(String(500), default=None)
+    messenger_id: Mapped[str | None] = mapped_column(String(100), default=None, index=True)
+    instagram_id: Mapped[str | None] = mapped_column(String(100), default=None, index=True)
+    dnd_status: Mapped[str] = mapped_column(String(20), default="unknown", server_default="unknown")
+    dnd_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    # 15C: set when the contact's personal data was erased; the row stays for references.
+    erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

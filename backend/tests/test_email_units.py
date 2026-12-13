@@ -47,7 +47,10 @@ def test_allow_list_matches_addresses_and_domains_outside_production():
     assert not recipient_allowed("office@notexample.in", s)
     assert not recipient_allowed("someone@gmail.com", s)
     assert not recipient_allowed("x@y.z", settings())  # empty list: nobody
-    assert recipient_allowed("anyone@anywhere.com", settings(app_env="production", jwt_secret="x"))
+    assert recipient_allowed(
+        "anyone@anywhere.com",
+        settings(app_env="production", jwt_secret="x", field_encryption_keys="k"),
+    )
 
 
 def test_mime_has_text_html_and_headers():

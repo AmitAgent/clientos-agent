@@ -54,6 +54,8 @@ TITLES = {
     "no_objection_answer": "Objection without an approved answer",
     "unclassified": "Message not classified",
     "needs_review": "Classification needs review",
+    "call_human_request": "Asked for a person on a call",
+    "client_message": "Message from a client",
 }
 OUTCOMES = (
     "handled",

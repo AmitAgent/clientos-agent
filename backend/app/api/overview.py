@@ -23,6 +23,7 @@ from sqlalchemy import Date, cast, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentWorkspace
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.communication import CommunicationLog, Direction, MessageStatus
 from app.models.demo import Demo, DemoStatus
@@ -34,7 +35,7 @@ from app.models.organization_profile import OrganizationProfile
 from app.models.pipeline_run import PipelineRun, PipelineStatus
 from app.services.lead_stages import LABELS, LeadStage
 
-router = APIRouter(prefix="/overview", tags=["overview"])
+router = APIRouter(prefix="/overview", tags=["overview"], dependencies=Authorized)
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 S = MessageStatus

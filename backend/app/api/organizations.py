@@ -14,6 +14,7 @@ from app.api.deps import CurrentWorkspace
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.events import ORGANIZATION_CREATED, ORGANIZATION_UPDATED, dispatcher
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
@@ -46,7 +47,7 @@ from app.services.tenancy import get_scoped, scoped_select
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/organizations", tags=["organizations"])
+router = APIRouter(prefix="/organizations", tags=["organizations"], dependencies=Authorized)
 
 DOMAIN_INDEX = "uq_organizations_workspace_id_normalized_domain"
 SORT_COLUMNS: dict[str, Any] = {
@@ -484,6 +485,8 @@ async def update_contact(
 ) -> ContactRead:
     org = await _get_active_organization(session, org_id, workspace.id)
     contact = await _get_contact(session, org, contact_id)
+    if contact.erased_at is not None:
+        raise AppError("contact_erased", "This contact's personal data was erased.", 409)
     columns = _contact_columns(body.model_dump(exclude_unset=True), region)
     merged = {f: columns.get(f, getattr(contact, f)) for f in ("name", "email", "phone")}
     if not any(merged.values()):

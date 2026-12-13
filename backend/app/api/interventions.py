@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import CurrentUser, CurrentWorkspace
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.communication import ConversationSession
 from app.models.demo import Demo, DemoStatus
@@ -52,7 +53,7 @@ from app.schemas.intervention import (
 from app.services import demos, handover, interventions, notify
 from app.services.tenancy import get_scoped, scoped_select
 
-router = APIRouter(tags=["intervention"])
+router = APIRouter(tags=["intervention"], dependencies=Authorized)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 URGENCY_ORDER = {"high": 0, "normal": 1, "low": 2}

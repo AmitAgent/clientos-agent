@@ -35,7 +35,7 @@ PROMPT = ("outreach_first_touch", 1)
 FACT_STATUSES = frozenset({"sourced", "confirmed"})
 MAX_FACTS = 20
 MAX_TOPICS = 12
-Channel = Literal["email", "whatsapp", "sms"]
+Channel = Literal["email", "whatsapp", "sms", "form", "linkedin"]
 Language = Literal["en", "hi"]
 
 TEXT: dict[str, dict[str, str]] = {
@@ -135,7 +135,7 @@ def one_question(text: str) -> str:
 
 
 def limits(channel: str, email_max: int, short_max: int) -> int:
-    return email_max if channel == "email" else short_max
+    return email_max if channel in ("email", "form") else short_max
 
 
 def render(ctx: OutreachContext) -> RenderedPrompt:

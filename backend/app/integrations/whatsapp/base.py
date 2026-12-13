@@ -169,7 +169,21 @@ def register_whatsapp_provider(
 def get_whatsapp_sender(name: str, settings: Settings) -> WhatsAppSender | None:
     """None when no provider has that name (a channel not set up yet). Dispatch only."""
     factory = _WHATSAPP_SENDERS.get(name)
-    return factory(settings) if factory else None
+    if factory is None:
+        return None
+    from app.core.circuit import Guarded, get_breaker
+
+    # 15D: temporary send failures open the provider's circuit breaker.
+    return Guarded(
+        factory(settings),
+        get_breaker(f"whatsapp:{name}"),
+        "send",
+        counts=lambda exc: isinstance(exc, WhatsAppError) and not exc.permanent,
+        open_error=lambda b: WhatsAppError(
+            f"WhatsApp provider {name} is failing; paused for {b.retry_after()}s (circuit open).",
+            permanent=False,
+        ),
+    )
 
 
 def get_template_manager(name: str, settings: Settings) -> WhatsAppTemplateManager | None:

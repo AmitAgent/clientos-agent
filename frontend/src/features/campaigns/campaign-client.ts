@@ -31,6 +31,7 @@ export interface Campaign {
   window_start_hour: number;
   window_end_hour: number;
   criteria: Record<string, unknown>;
+  voice_script?: { purpose?: string | null; questions?: string[]; language?: "en" | "hi" };
   started_at: string | null;
   paused_at: string | null;
   completed_at: string | null;

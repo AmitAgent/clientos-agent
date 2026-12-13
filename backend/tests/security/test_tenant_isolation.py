@@ -19,13 +19,17 @@ from app.main import create_app
 from app.models import (
     AssistedTask,
     BuilderRun,
+    Call,
     Campaign,
     CampaignTarget,
+    Client,
+    ClientFeedback,
     CommunicationChannel,
     ConversationSession,
     Demo,
     DiscoveryRun,
     HumanIntervention,
+    Invoice,
     Job,
     KnowledgeDocument,
     Lead,
@@ -38,13 +42,21 @@ from app.models import (
     OrganizationResearch,
     OrganizationWorkflow,
     PipelineRun,
+    Project,
+    ProjectMilestone,
+    ProjectRequirement,
     ResearchClaim,
+    ServiceRenewal,
+    SmsTemplate,
     SoftwareOpportunity,
     SolutionProposal,
+    SupportTicket,
     SuppressionRecord,
     UnmatchedEmail,
+    UnmatchedInbound,
     WhatsAppTemplate,
 )
+from app.models.workspace import WorkspaceMember
 from tests.e2e import test_mvp_flow as mvp
 from tests.e2e.test_mvp_flow import (  # noqa: F401  fixtures and the flow
     DAYTIME,
@@ -85,6 +97,16 @@ MODELS = {
     "template_id": WhatsAppTemplate,
     "merge_id": OrganizationMerge,
     "row_id": UnmatchedEmail,
+    "member_id": WorkspaceMember,
+    "call_id": Call,
+    "client_id": Client,
+    "feedback_id": ClientFeedback,
+    "project_id": Project,
+    "requirement_id": ProjectRequirement,
+    "milestone_id": ProjectMilestone,
+    "invoice_id": Invoice,
+    "ticket_id": SupportTicket,
+    "renewal_id": ServiceRenewal,
 }
 RUNS = {
     "/discovery/": DiscoveryRun,
@@ -95,11 +117,27 @@ RUNS = {
 # Parameters that are not record ids.
 FIXED = {"stage": "workflows", "kind": "email", "key": "database", "industry": "education"}
 # Routes with no workspace data behind their parameters.
-GLOBAL = {"/industry-packs/{industry}", "/settings/integrations/{key}/test"}
+GLOBAL = {
+    "/industry-packs/{industry}",
+    "/settings/integrations/{key}/test",
+    # Provider webhooks: no sign-in, a shared secret; {provider} names an adapter.
+    "/webhooks/voice/{provider}",
+    "/webhooks/sms/{provider}",
+}
 PARAM = re.compile(r"\{(\w+)\}")
 
 
+# Parameter names shared by two record types, told apart by the path.
+BY_PATH = {
+    "/sms/templates/": SmsTemplate,
+    "/communications/inbound/": UnmatchedInbound,
+}
+
+
 def model_for(path: str, name: str):
+    for prefix, model in BY_PATH.items():
+        if prefix in path:
+            return model
     if name == "run_id":
         return next(model for prefix, model in RUNS.items() if prefix in path)
     if name not in MODELS:

@@ -9,13 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, CurrentWorkspace
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.research_claim import ResearchClaim
 from app.schemas.claims import ClaimPage, ClaimRead, ClaimStatusValue, ClaimUpdate
 from app.services.claims import apply_review
 from app.services.tenancy import get_scoped, scoped_select
 
-router = APIRouter(prefix="/claims", tags=["claims"])
+router = APIRouter(prefix="/claims", tags=["claims"], dependencies=Authorized)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

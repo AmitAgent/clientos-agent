@@ -29,7 +29,16 @@ answer     question, other (and anything unclassified)         no       yes    r
                                                                                 approved knowledge,
                                                                                 or handover
 automatic  auto_reply, out_of_office, wrong_contact            no       no     recorded only
+client     anything else from an active client (18H)           no       no     no qualification
+                                                                                and no sales reply:
+                                                                                support ticket,
+                                                                                acknowledgement
+                                                                                draft, owner told
 =========  ==================================================  =======  =====  ===================
+
+An opt-out from a client is still an opt-out (``suppress``); automatic replies stay
+``automatic``. Every other message from an active client takes the ``client`` branch:
+``route → remember → client_care → finish``.
 
 Every branch runs ``qualify`` (escalation rules and the qualification agent decide whether the
 owner must step in), ``remember`` (rolling summary) and ``finish`` (handover packets, commit,
@@ -58,6 +67,7 @@ BRANCHES: dict[str, dict[str, bool]] = {
     "escalate": {"decline": False, "reply": True},
     "answer": {"decline": False, "reply": True},
     "automatic": {"decline": False, "reply": False},
+    "client": {"decline": False, "reply": False},
 }
 ESCALATE = {Label.INTERESTED, Label.PRICING_REQUEST, Label.DEMO_REQUEST, Label.CUSTOM_DEV_REQUEST}
 AUTOMATIC = {Label.AUTO_REPLY, Label.OUT_OF_OFFICE, Label.WRONG_CONTACT}
@@ -72,7 +82,9 @@ class ConversationState(TypedDict, total=False):
     result: dict[str, Any]
 
 
-def branch_for(label: str, review: bool) -> str:
+def branch_for(label: str, review: bool, client: bool = False) -> str:
+    if client and label not in (Label.OPT_OUT, *AUTOMATIC):
+        return "client"
     if label == Label.COMPLAINT:
         return "review"
     if label == Label.OPT_OUT:
@@ -105,8 +117,11 @@ async def intake(state: dict[str, Any], ctx: GraphContext) -> dict[str, Any]:
 
 
 async def route(state: dict[str, Any], ctx: GraphContext) -> dict[str, Any]:
+    from app.services.clients import active_client
+
     inbound = _inbound(ctx)
-    branch = branch_for(inbound.label, inbound.review)
+    inbound.client = await active_client(ctx.session, ctx.workspace_id, inbound.org.id)
+    branch = branch_for(inbound.label, inbound.review, client=inbound.client is not None)
     inbound.actions.append({"step": "route", "branch": branch, "label": inbound.label})
     return {"branch": branch}
 
@@ -131,6 +146,11 @@ async def reply(state: dict[str, Any], ctx: GraphContext) -> dict[str, Any]:
     return {}
 
 
+async def client_care(state: dict[str, Any], ctx: GraphContext) -> dict[str, Any]:
+    await steps.client_care(ctx.session, _inbound(ctx), _deps(ctx))
+    return {}
+
+
 async def finish(state: dict[str, Any], ctx: GraphContext) -> dict[str, Any]:
     return {"result": await steps.finish(ctx.session, _inbound(ctx), _deps(ctx))}
 
@@ -140,10 +160,14 @@ def after_intake(state: dict[str, Any]) -> str:
 
 
 def after_route(state: dict[str, Any]) -> str:
+    if state["branch"] == "client":
+        return "remember"  # no sales qualification for a client
     return "decline" if BRANCHES[state["branch"]]["decline"] else "qualify"
 
 
 def after_remember(state: dict[str, Any]) -> str:
+    if state["branch"] == "client":
+        return "client_care"
     return "reply" if BRANCHES[state["branch"]]["reply"] else "finish"
 
 
@@ -156,16 +180,18 @@ def build_conversation_graph() -> CompiledStateGraph[Any, Any, Any, Any]:
         ("qualify", qualify),
         ("remember", remember),
         ("reply", reply),
+        ("client_care", client_care),
         ("finish", finish),
     ):
         graph.add_node(name, node(name, fn))
     graph.add_edge(START, "intake")
     graph.add_conditional_edges("intake", after_intake, ["route", END])
-    graph.add_conditional_edges("route", after_route, ["decline", "qualify"])
+    graph.add_conditional_edges("route", after_route, ["decline", "qualify", "remember"])
     graph.add_edge("decline", "qualify")
     graph.add_edge("qualify", "remember")
-    graph.add_conditional_edges("remember", after_remember, ["reply", "finish"])
+    graph.add_conditional_edges("remember", after_remember, ["reply", "client_care", "finish"])
     graph.add_edge("reply", "finish")
+    graph.add_edge("client_care", "finish")
     graph.add_edge("finish", END)
     return graph.compile()
 

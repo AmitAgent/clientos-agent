@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.observability import capture_error
 from app.jobs.registry import JobContext, get_handler
 from app.models.job import Job, JobStatus
 from app.services import agent_config, realtime
@@ -58,6 +59,7 @@ async def process_job(session: AsyncSession, job_id: uuid.UUID, attempt: int) ->
             job.status = JobStatus.FAILED.value
             job.finished_at = datetime.now(UTC)
             outcome = "failed"
+            capture_error(exc, job_type=job.type, job_id=str(job.id))  # 15E
         else:
             job.status = JobStatus.QUEUED.value
             outcome = "retry"

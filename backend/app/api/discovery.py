@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, CurrentWorkspace
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.integrations.discovery.base import DiscoveryError, get_configured_provider
 from app.jobs.discovery import DISCOVERY_JOB
@@ -17,7 +18,7 @@ from app.schemas.discovery import DiscoveryCriteria, DiscoveryRunDetail, Discove
 from app.services.jobs import enqueue_job
 from app.services.tenancy import get_scoped, scoped_select
 
-router = APIRouter(prefix="/discovery", tags=["discovery"])
+router = APIRouter(prefix="/discovery", tags=["discovery"], dependencies=Authorized)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 ACTIVE = (DiscoveryRunStatus.QUEUED.value, DiscoveryRunStatus.RUNNING.value)
