@@ -91,7 +91,20 @@ def register_email_provider(name: str, factory: ProviderFactory) -> None:
 def get_email_provider(name: str, settings: Settings) -> EmailProvider | None:
     """None when no provider has that name (a channel not set up yet)."""
     factory = _PROVIDERS.get(name)
-    return factory(settings) if factory else None
+    if factory is None:
+        return None
+    from app.core.circuit import Guarded, get_breaker
+
+    # 15D: temporary send failures open the provider's circuit breaker.
+    return Guarded(
+        factory(settings),
+        get_breaker(f"email:{name}"),
+        "send",
+        counts=lambda exc: isinstance(exc, EmailSendError) and not exc.permanent,
+        open_error=lambda b: EmailSendError(
+            f"Email provider {name} is failing; paused for {b.retry_after()}s (circuit open)."
+        ),
+    )
 
 
 def email_provider_names() -> list[str]:

@@ -314,7 +314,7 @@ async def test_all_thirteen_agents_are_listed_and_defaults_seeded(client, tenant
     items = resp.json()["items"]
     assert len(items) == 13
     unavailable = {i["key"] for i in items if not i["available"]}
-    assert unavailable == {"voice_conversation", "client_success"}
+    assert unavailable == {"voice_conversation"}  # client success is built (18G)
     research = next(i for i in items if i["key"] == "organization_research")
     assert research["enabled"] is True and research["prompts"][0]["versions"] == [1]
     from app.models.agent_configuration import AgentConfiguration
@@ -324,7 +324,7 @@ async def test_all_thirteen_agents_are_listed_and_defaults_seeded(client, tenant
         .select_from(AgentConfiguration)
         .where(AgentConfiguration.workspace_id == tenant.ws_a)
     )
-    assert seeded == 11
+    assert seeded == 12  # every built agent
     resp = await client.patch(
         "/agents/voice_conversation", headers=tenant.a, json={"enabled": True}
     )

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import CurrentWorkspace
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.jobs.ingest_email import INGEST_EMAIL_JOB
 from app.models.communication import CommunicationChannel
@@ -33,7 +34,7 @@ from app.services import communications
 from app.services.jobs import enqueue_job
 from app.services.tenancy import get_scoped, scoped_select
 
-router = APIRouter(tags=["communications"])
+router = APIRouter(tags=["communications"], dependencies=Authorized)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

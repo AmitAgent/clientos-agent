@@ -31,6 +31,7 @@ from app.api.drafts import read_drafts
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.events import MESSAGE_RECEIVED, dispatcher
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.communication import (
     CommunicationLog,
@@ -73,7 +74,7 @@ from app.services.escalation_rules import rule_triggers
 from app.services.replies import reply_sender
 from app.services.tenancy import get_scoped, scoped_select
 
-router = APIRouter(tags=["conversations"])
+router = APIRouter(tags=["conversations"], dependencies=Authorized)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 OPEN_DRAFTS = (DraftStatus.PENDING_APPROVAL.value, DraftStatus.APPROVED.value)

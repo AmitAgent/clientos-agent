@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Can } from "@/lib/permissions";
 import { Empty, ErrorNote, Loading } from "@/features/builder/ui";
 import { TARGET_STATUSES, listCampaigns } from "@/features/campaigns/campaign-client";
 import { CHANNEL_LABELS, CampaignStatusBadge, hours, label } from "@/features/campaigns/ui";
@@ -23,11 +24,13 @@ export function CampaignsPage() {
             daily cap and sending hours. Nothing goes out without your approval.
           </p>
         </div>
-        <Button asChild>
-          <Link href="/campaigns/new">
-            <Plus /> New campaign
-          </Link>
-        </Button>
+        <Can permission="outreach.edit">
+          <Button asChild>
+            <Link href="/campaigns/new">
+              <Plus /> New campaign
+            </Link>
+          </Button>
+        </Can>
       </div>
 
       {campaigns.isPending ? (

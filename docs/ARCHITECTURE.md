@@ -1424,8 +1424,8 @@ workspace):
   development).
 
 **Agent management (14C).** `services/agent_config.py` lists the 13 roadmap agents (`AGENTS`):
-their execution names, prompts, and whether they are built (Voice Conversation and Client Success
-are not). Table `agent_configurations` (workspace, agent, `enabled`, `model_tier`,
+their execution names, prompts, and whether they are built (Voice Conversation
+is not; Client Success is, since 18G). Table `agent_configurations` (workspace, agent, `enabled`, `model_tier`,
 `prompt_versions`, `temperature`, `autonomy`); `GET /agents` seeds the defaults for built agents
 and adds 7-day runs, failures and cost; `PATCH /agents/{key}` validates (tiers fast or smart, only
 existing prompt versions of that agent, autonomy `draft_only`). The job runner wraps every job in
@@ -1467,3 +1467,101 @@ without approval sends nothing. CI runs it as its own step. `frontend/e2e/mvp.sp
 **Acceptance (14G).** `docs/MVP_ACCEPTANCE.md`: the eight criteria with their automated evidence,
 the dry run and pilot checklists, and tables for cost per organization, rates and defects.
 
+
+## Production hardening (15A-15I)
+
+- **Roles (15A).** `core/permissions.py`: roles owner, admin, sales and viewer, and the
+  `Permission` each route needs (`ROUTES`, one entry for every route, or `PUBLIC`).
+  `Authorized` on each router checks the member's role; a route missing from the table fails
+  `tests/test_permissions.py`. The role matrix in docs/SECURITY.md is generated from the table.
+- **Audit (15B).** `services/audit.py` appends sensitive actions (approvals, overrides,
+  suppression removals, exports, role changes, privacy requests) to a per-workspace hash chain
+  in the same transaction as the action; `verify` recomputes it.
+- **Privacy (15C).** `services/privacy.py`: export a contact, erase a contact (text replaced
+  with `[erased]`, suppressions kept and added), and the nightly purge of declined organizations
+  after `DECLINED_RETENTION_DAYS`. docs/PRIVACY_NOTICE.md.
+- **Resilience (15D).** `core/circuit.py`: a circuit breaker per provider; registries return
+  `Guarded(...)` clients so an outage fails fast with a clear error. Request ids and rate-limit
+  headers reach the browser through the proxy.
+- **Observability (15E).** `services/system_health.py` collects queue, failure, AI-spend, email
+  and breaker numbers; `/metrics` exposes them to Prometheus; `services/alerts.py` raises bounce,
+  budget and job-failure alerts every 15 minutes. docs/OBSERVABILITY.md.
+- **Deployment, backups, load and runbook (15F-15I).** Containers and `infra/deploy` scripts
+  (Cloud Run), nightly backups with a restore drill, a load smoke test, docs/RUNBOOK.md,
+  docs/DEPLOYMENT.md, docs/COSTS.md and docs/PRODUCTION_CHECKLIST.md. The cloud steps are not
+  run here (tracker: Blocked or Partial).
+
+## Voice (16A-16F)
+
+The decision record is docs/decisions/voice-provider.md (16A; needs the owner's sign-off).
+`integrations/voice` is the provider contract with a fake; `models/call.py` stores each call with
+its policy decision, transcript and outcome. `services/voice_policy.py` (16B) is the voice
+counterpart of the send policy: voice switched on, consent, a recent DND scrub for promotional
+calls, calling hours, a daily cap and disclosure. `agents/voice/conversation.py` (16C) drives a
+scripted, grounded conversation; `dispatch.place_call` is the only way to place a call (16D needs a
+real provider: Blocked). `services/call_ingest.py` and `/webhooks/voice/{provider}` (16E) turn the
+provider's events into the call record, the transcript, the communication log and the
+conversation pipeline. The Calls page and campaign voice scripts are 16F. docs/VOICE_SETUP.md.
+
+## More channels (17A-17D)
+
+All channels pass the same consent gate (8A), send policy (8G) and `dispatch` path.
+- **SMS (17A).** `integrations/sms` (contract, registry behind a breaker, fake);
+  `sms_templates` with DLT ids, and the send-policy rule `sms_template` lets only text that matches
+  a registered template out. `/webhooks/sms/{provider}` handles stop keywords and delivery
+  receipts. No real provider adapter yet (Partial).
+- **Forms and LinkedIn (17B, 17C).** Never automated: the send policy's `human_sends` rule turns
+  them into assisted tasks with the form page or profile link. `POST /communications/paste` records
+  a reply pasted from LinkedIn into the conversation.
+- **Messenger and Instagram (17D).** `integrations/social/meta.py` (Send API) and `/webhooks/meta`
+  (signed). The `social_window` rule allows a reply only within 24 hours of their message;
+  otherwise an assisted task. Unknown senders wait in `unmatched_inbound` until assigned.
+docs/CHANNELS_SETUP.md.
+
+## Clients, projects and support (18A-18H)
+
+- **Conversion (18A).** `services/clients.py`: `convert` turns a lead at Interested, Human
+  intervention or Demo scheduled into a `clients` row (one live client per organization, a partial
+  unique index), links the contacts, records history and moves the lead to Converted. `revert`
+  puts the lead back at the stage it came from; nothing is deleted.
+- **Profile (18B).** `timeline` merges client history, lead activities, messages, proposals,
+  demos, projects and tickets. The client page has timeline, projects, feedback, billing, support
+  and summary tabs.
+- **Feedback (18C).** `client_feedback` keeps client words (verifiable) apart from internal notes;
+  `may_publish(scope)` needs explicit permission for that scope and none withdrawn. A case study
+  is drafted only from verified, publishable feedback.
+- **Projects (18D).** `services/projects.py`: `project_from_proposal` turns an accepted proposal's
+  modules, integrations and triggers into requirements (with estimated days from the estimate) and
+  its delivery phases into milestones; actual days are summed as work finishes.
+- **Billing (18E).** Invoices and payments recorded by hand (no payment provider); overpayment is
+  refused; overdue reminders go to owners and admins. Permissions `billing.view` and
+  `billing.manage`.
+- **Support (18F).** Tickets (resolution required to close) and service renewals with a reminder
+  14 days ahead; the worker's `billing_and_renewal_reminders` cron runs both.
+- **Client Success Agent (18G).** `services/client_memory.py` indexes a client's history in the
+  knowledge store (collection purpose `client_memory`); `agents/client_success/summary.py`
+  summarizes with citations, and a summary without a valid citation is refused.
+- **Routing (18H).** The conversation graph sends a message from an active client to the `client`
+  branch: a ticket, an acknowledgement draft for approval and an intervention of kind
+  `client_message`, never sales replies. Campaigns skip clients, and the send policy's
+  `not_a_client` rule blocks first touches and follow-ups to them.
+
+## Analytics (19A-19E)
+
+Definitions are in docs/ANALYTICS.md and the service docstrings.
+- **Campaign analytics (19A).** `services/analytics.py` `campaigns`: the funnel (targets,
+  contacted, replied, interested, converted) with rates, breakdowns by channel, campaign and
+  template, and a daily series, filtered by period, channel and campaign. `GET
+  /analytics/campaigns`. Index `ix_communication_logs_analytics` serves the period queries.
+- **Costs (19B).** Table `cost_entries`; `services/costs.py` `sync` fills it idempotently from
+  agent executions, discovery runs, sent messages and calls (rates in settings), plus manual
+  entries; `summary` gives totals per currency and the cost per qualified prospect and per client.
+  The worker syncs daily (`sync_cost_ledger`); the owner can sync from the page.
+- **Quality (19C).** `analytics.quality`: classification accuracy from owner corrections,
+  opportunity and proposal acceptance, actual against estimated days, and guardrail findings on
+  drafts and proposals.
+- **UI (19D).** The Analytics page: funnel tiles, a daily chart with a table view, breakdown
+  tables, costs and quality; `GET /analytics/export?report=` returns each report as CSV.
+- **Monitoring (19E).** `GET /settings/monitoring` (settings.manage) returns the workspace's
+  system-health snapshot, the last day's failed jobs, provider breakers and AI spend against the
+  budget; the Settings page shows it and refreshes every 30 seconds.

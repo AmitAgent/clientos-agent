@@ -57,6 +57,8 @@ def normalize_address(channel: str, address: str) -> str | None:
         return None
     if channel == "email":
         return value.lower() if "@" in value else None
+    if channel in ("messenger", "instagram"):  # 17D: the page-scoped id Meta sends
+        return value
     try:
         return normalize_phone(value, get_settings().default_phone_region)
     except ValueError:
@@ -66,6 +68,10 @@ def normalize_address(channel: str, address: str) -> str | None:
 def _address_column(channel: str) -> Any:
     if channel == "email":
         return func.lower(OrganizationContact.email)
+    if channel == "messenger":
+        return OrganizationContact.messenger_id
+    if channel == "instagram":
+        return OrganizationContact.instagram_id
     return OrganizationContact.phone
 
 

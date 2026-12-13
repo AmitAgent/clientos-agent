@@ -13,7 +13,8 @@
 5. runs the escalation hooks registered with ``register_after_classification`` (lead
    qualification, 12A);
 6. updates the rolling summary when enough messages arrived (11D);
-7. drafts a reply or raises a handover flag (11E, 11F);
+7. drafts a reply or raises a handover flag (11E, 11F); for an active client (18H), instead of
+   qualification and a sales reply: a support ticket, an acknowledgement draft and the owner told;
 8. rebuilds the handover packets of the conversation's open interventions (12C), last, so they
    see the new summary; after the commit, pushes and emails the owner notifications (12E).
 
@@ -50,7 +51,9 @@ from app.agents.conversation.classify import (
 from app.core.prompts import get_prompt
 from app.models.communication import CommunicationLog, ConversationSession, Direction
 from app.models.conversation import Label, MessageClassification
+from app.models.message_draft import DraftStatus, MessageDraft, MessageKind
 from app.models.organization import Organization
+from app.models.organization_contact import OrganizationContact
 from app.services import (
     conversation_memory,
     conversations,
@@ -144,6 +147,7 @@ class Inbound:
     org: Organization
     row: MessageClassification
     actions: list[dict[str, Any]] = field(default_factory=list)
+    client: Any = None  # the organization's active client (18H), set by the graph's route
 
     @property
     def label(self) -> str:
@@ -279,6 +283,82 @@ async def reply(session: AsyncSession, inbound: Inbound, deps: ConversationDeps)
             session, conversation, log, "beyond_authority", f"Drafting a reply failed: {exc}"
         )
         inbound.actions.append({**outcome.action(), "failed": str(exc)[:200]})
+
+
+CLIENT_ACK = {
+    "en": (
+        "Dear {name},\n\nThank you for your message. We have noted it as a support request and "
+        "will get back to you shortly.\n\nRegards,\n{sender}\n{company}"
+    ),
+    "hi": (
+        "नमस्ते {name},\n\nआपके संदेश के लिए धन्यवाद। हमने इसे सहायता अनुरोध के रूप में दर्ज कर लिया "
+        "है और जल्द ही आपसे संपर्क करेंगे।\n\nसादर,\n{sender}\n{company}"
+    ),
+}
+
+
+async def client_care(session: AsyncSession, inbound: Inbound, deps: ConversationDeps) -> None:
+    """18H: a message from an active client. No sales reply and no sales qualification: a support
+    ticket linked to the message, an acknowledgement drafted for the owner to approve (kind
+    ``client_success``), and the owner told."""
+    from app.services import projects
+    from app.services.replies import reply_sender
+
+    client, log, conversation = inbound.client, inbound.log, inbound.conversation
+    urgent = inbound.label in ("complaint",)
+    contact = await session.get(OrganizationContact, log.contact_id) if log.contact_id else None
+    text = (log.body or "").strip().replace("\n", " ")
+    ticket = await projects.open_ticket(
+        session,
+        client,
+        title=f"{contact.name if contact and contact.name else 'Client'}: {text[:120]}",
+        body=log.body or "",
+        priority="high" if urgent else "normal",
+        communication_log_id=log.id,
+    )
+    sender, company = await reply_sender(
+        session, conversation.workspace_id, log.channel, deps.settings
+    )
+    language = "hi" if (inbound.row.language or "").startswith("hi") else "en"
+    name = contact.name if contact and contact.name else "Sir/Madam"
+    draft = MessageDraft(
+        workspace_id=conversation.workspace_id,
+        organization_id=conversation.organization_id,
+        contact_id=log.contact_id or conversation.contact_id,
+        channel=log.channel,
+        language=language,
+        kind=MessageKind.CLIENT_SUCCESS.value,
+        status=DraftStatus.PENDING_APPROVAL.value,
+        subject=f"Re: {log.subject}" if log.channel == "email" and log.subject else None,
+        body=CLIENT_ACK[language].format(name=name, sender=sender, company=company),
+        facts=[],
+        lint={"company": company, "organization": inbound.org.name, "client": True},
+        session_id=conversation.id,
+    )
+    session.add(draft)
+    await session.flush()
+    await conversations.flag_attention(
+        session,
+        conversation,
+        Attention(
+            reason="client_message",
+            detail=f"{client.name} wrote: {text[:300]}",
+            urgency="high" if urgent else "normal",
+            recommended_action=(
+                "Look at the support ticket, answer them, and approve or edit the drafted "
+                "acknowledgement."
+            ),
+            log=log,
+        ),
+    )
+    inbound.actions.append(
+        {
+            "step": "client",
+            "client_id": str(client.id),
+            "ticket_id": str(ticket.id),
+            "draft_id": str(draft.id),
+        }
+    )
 
 
 async def finish(session: AsyncSession, inbound: Inbound, deps: ConversationDeps) -> dict[str, Any]:

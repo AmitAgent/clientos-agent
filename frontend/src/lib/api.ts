@@ -5,10 +5,13 @@
  * they are surfaced here as ApiError. Network failures become ApiError with status 0.
  */
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(
-  /\/+$/,
-  "",
-);
+// API_URL is read at runtime on the server (containers, 15F); NEXT_PUBLIC_API_URL is the
+// build-time fallback used in local development.
+export const API_URL = (
+  process.env.API_URL ??
+  process.env.NEXT_PUBLIC_API_URL ??
+  "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
 
 export class ApiError extends Error {
   constructor(
@@ -92,10 +95,21 @@ export interface TokenResponse {
   expires_in: number;
 }
 
+export interface CurrentWorkspace {
+  id: string;
+  name: string;
+  role: "owner" | "admin" | "sales" | "viewer";
+  permissions: string[];
+}
+
 export const api = {
   health: () => apiFetch<HealthResponse>("/health"),
   login: (email: string, password: string) =>
     apiFetch<TokenResponse>("/auth/login", { method: "POST", body: { email, password } }),
   me: (token: string) =>
     apiFetch<UserRead>("/auth/me", { headers: { Authorization: `Bearer ${token}` } }),
+  currentWorkspace: (token: string) =>
+    apiFetch<CurrentWorkspace>("/workspaces/current", {
+      headers: { Authorization: `Bearer ${token}` },
+    }),
 };

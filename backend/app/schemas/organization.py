@@ -34,6 +34,7 @@ class OrganizationCreate(BaseModel):
     name: Req300
     industry: Opt100 = None
     website: Opt500 = None
+    contact_form_url: Opt500 = None
     phone: Opt50 = None
     country: Opt100 = None
     state: Opt100 = None
@@ -52,6 +53,7 @@ class OrganizationUpdate(BaseModel):
     name: Opt300 = None
     industry: Opt100 = None
     website: Opt500 = None
+    contact_form_url: Opt500 = None
     phone: Opt50 = None
     country: Opt100 = None
     state: Opt100 = None
@@ -77,6 +79,7 @@ class OrganizationRead(BaseModel):
     normalized_name: str
     industry: str | None
     website: str | None
+    contact_form_url: str | None = None
     normalized_domain: str | None
     country: str | None
     state: str | None
@@ -107,6 +110,7 @@ class ContactCreate(BaseModel):
     role: Opt200 = None
     email: Opt320 = None
     phone: Opt50 = None
+    linkedin_url: Opt500 = None
     source: Req50 = "manual"
     is_publicly_listed: bool = False
     is_decision_maker: bool = False
@@ -130,6 +134,7 @@ class ContactUpdate(BaseModel):
     role: Opt200 = None
     email: Opt320 = None
     phone: Opt50 = None
+    linkedin_url: Opt500 = None
     source: Opt50 = None
     is_publicly_listed: bool | None = None
     is_decision_maker: bool | None = None
@@ -169,5 +174,11 @@ class ContactRead(BaseModel):
     whatsapp_opt_in: bool | None = None
     sms_opt_in: bool | None = None
     voice_opt_in: bool | None = None
+    erased_at: datetime | None = None
+    dnd_status: str = "unknown"
+    dnd_checked_at: datetime | None = None
+    linkedin_url: str | None = None
+    messenger_id: str | None = None
+    instagram_id: str | None = None
     created_at: datetime
     updated_at: datetime

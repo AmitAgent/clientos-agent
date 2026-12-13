@@ -1,6 +1,8 @@
-import { PagePlaceholder } from "@/components/layout/PagePlaceholder";
+import { AuditLog } from "@/features/access/AuditLog";
+import { MembersSettings } from "@/features/access/MembersSettings";
 import { NotificationSettings } from "@/features/intervention/NotificationSettings";
 import { IntegrationSettings } from "@/features/settings/IntegrationSettings";
+import { MonitoringPanel } from "@/features/settings/MonitoringPanel";
 import { PolicySettings } from "@/features/settings/PolicySettings";
 
 export const metadata = { title: "Settings · ClientOS AI" };
@@ -12,7 +14,9 @@ export default function Page() {
       <IntegrationSettings />
       <PolicySettings />
       <NotificationSettings />
-      <PagePlaceholder title="Access" description="Users, roles and audit." arrivesIn="15A" />
+      <MembersSettings />
+      <MonitoringPanel />
+      <AuditLog />
     </div>
   );
 }

@@ -18,6 +18,7 @@ from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.crypto import EncryptedText
 from app.db.base import Model, TenantScopedMixin
 
 
@@ -68,7 +69,7 @@ class UnmatchedWhatsApp(TenantScopedMixin, Model):
     from_phone: Mapped[str] = mapped_column(String(32))
     profile_name: Mapped[str | None] = mapped_column(String(200), default=None)
     kind: Mapped[str] = mapped_column(String(20))
-    body: Mapped[str] = mapped_column(Text, default="")
+    body: Mapped[str] = mapped_column(EncryptedText, default="")  # encrypted (15C)
     stop_request: Mapped[bool] = mapped_column(default=False)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     data: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")

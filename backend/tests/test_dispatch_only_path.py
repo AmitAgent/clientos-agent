@@ -16,11 +16,17 @@ PROVIDER_PACKAGES = (
     APP / "integrations" / "channels",
     APP / "integrations" / "email",
     APP / "integrations" / "whatsapp",
+    APP / "integrations" / "voice",
+    APP / "integrations" / "sms",
+    APP / "integrations" / "social",
 )
 CHANNEL_MODULES = (
     "app.integrations.channels",
     "app.integrations.email",
     "app.integrations.whatsapp",
+    "app.integrations.voice",
+    "app.integrations.sms",
+    "app.integrations.social",
 )
 DISPATCH = APP / "services" / "dispatch.py"
 
@@ -38,6 +44,17 @@ SENDER_NAMES = {
     "WhatsAppSender",
     "WhatsAppSenderFactory",
     "_WHATSAPP_SENDERS",
+    "get_voice_provider",
+    "VoiceProviderFactory",
+    "_VOICE_PROVIDERS",
+    "get_sms_sender",
+    "SmsSender",
+    "SmsSenderFactory",
+    "_SMS_SENDERS",
+    "get_social_sender",
+    "SocialSender",
+    "SocialSenderFactory",
+    "_SOCIAL_SENDERS",
 }
 # Libraries that talk to a messaging provider. Add new ones here when a channel adapter lands.
 PROVIDER_MODULES = {

@@ -41,7 +41,9 @@ class CommunicationPage(BaseModel):
     offset: int
 
 
-ChannelKind = Literal["email", "whatsapp", "sms", "voice"]
+ChannelKind = Literal[
+    "email", "whatsapp", "sms", "voice", "form", "linkedin", "messenger", "instagram"
+]
 
 
 class ChannelCreate(BaseModel):

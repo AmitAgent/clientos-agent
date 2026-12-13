@@ -3,9 +3,16 @@
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import { AccessProvider, type Access } from "@/lib/permissions";
 import { RealtimeProvider } from "@/lib/realtime";
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  access = { role: "viewer", permissions: ["view"] },
+}: {
+  children: React.ReactNode;
+  access?: Access;
+}) {
   const [client] = useState(
     () =>
       new QueryClient({
@@ -14,7 +21,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
-      <RealtimeProvider>{children}</RealtimeProvider>
+      <AccessProvider access={access}>
+        <RealtimeProvider>{children}</RealtimeProvider>
+      </AccessProvider>
     </QueryClientProvider>
   );
 }

@@ -37,6 +37,7 @@ class MessageKind(StrEnum):
     FIRST_TOUCH = "first_touch"
     FOLLOW_UP = "follow_up"
     REPLY = "reply"
+    CLIENT_SUCCESS = "client_success"  # an answer to an existing client (18H), never sales
 
 
 def _set_null(table: str) -> Mapped[uuid.UUID | None]:

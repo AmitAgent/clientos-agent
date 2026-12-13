@@ -27,6 +27,7 @@ import { DemoPanel } from "@/features/intervention/DemoPanel";
 import { selectClass, useLeadRefresh, useStages } from "@/features/leads/LeadDetail";
 import { pollWhenOffline, useLive } from "@/lib/realtime";
 import { cn } from "@/lib/utils";
+import { useCan } from "@/lib/permissions";
 
 const URGENCY_TONES: Record<string, Tone> = { high: "red", normal: "amber", low: "muted" };
 const STATUS_TONES: Record<string, Tone> = {
@@ -200,6 +201,7 @@ function InterventionView({ id }: { id: string }) {
 
 function InterventionBody({ item }: { item: InterventionDetail }) {
   const refresh = useInterventionRefresh();
+  const canHandle = useCan("interventions.handle");
   const active = ["open", "acknowledged", "in_progress"].includes(item.status);
   const ack = useMutation({ mutationFn: () => acknowledge(item.id), onSuccess: refresh });
   const take = useMutation({ mutationFn: () => takeOver(item.id), onSuccess: refresh });
@@ -238,7 +240,7 @@ function InterventionBody({ item }: { item: InterventionDetail }) {
 
       {active && (
         <div className="flex flex-wrap gap-2">
-          {item.status === "open" && (
+          {canHandle && item.status === "open" && (
             <Button
               size="sm"
               variant="outline"
@@ -248,7 +250,7 @@ function InterventionBody({ item }: { item: InterventionDetail }) {
               Acknowledge
             </Button>
           )}
-          {item.status !== "in_progress" && (
+          {canHandle && item.status !== "in_progress" && (
             <Button size="sm" disabled={take.isPending} onClick={() => take.mutate()}>
               Take over (pause the AI)
             </Button>
@@ -275,18 +277,20 @@ function InterventionBody({ item }: { item: InterventionDetail }) {
             {new Date(item.packet.created_at).toLocaleString()}
           </span>
         )}
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={rebuild.isPending}
-          onClick={() => rebuild.mutate()}
-        >
-          Rebuild
-        </Button>
+        {canHandle && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={rebuild.isPending}
+            onClick={() => rebuild.mutate()}
+          >
+            Rebuild
+          </Button>
+        )}
       </div>
       {rebuild.isError && <ErrorNote error={rebuild.error} />}
 
-      {active && (
+      {active && canHandle && (
         <>
           <DemoPanel
             organizationId={item.organization_id}

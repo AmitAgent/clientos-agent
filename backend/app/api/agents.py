@@ -3,19 +3,20 @@
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentWorkspace
+from app.api.deps import CurrentWorkspace, audit_action
+from app.core.permissions import Authorized
 from app.core.prompts import default_registry
 from app.db.session import get_session
 from app.models.agent_configuration import AgentConfiguration
 from app.models.agent_execution import AgentExecution
 from app.services import agent_config
 
-router = APIRouter(prefix="/agents", tags=["agents"])
+router = APIRouter(prefix="/agents", tags=["agents"], dependencies=Authorized)
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
@@ -109,10 +110,14 @@ async def list_agents(workspace: CurrentWorkspace, session: Session) -> dict[str
 
 @router.patch("/{key}")
 async def update_agent(
-    key: str, body: AgentUpdate, workspace: CurrentWorkspace, session: Session
+    key: str, body: AgentUpdate, request: Request, workspace: CurrentWorkspace, session: Session
 ) -> dict[str, Any]:
     """Change how an agent runs; it applies from the next job."""
-    row = await agent_config.update(session, workspace.id, key, body.changes())
+    changes = body.changes()
+    row = await agent_config.update(session, workspace.id, key, changes)
+    await audit_action(
+        request, session, "agent.update", target_type="agent", target_id=key, details=changes
+    )
     await session.commit()
     usage = await _usage(session, workspace.id)
     return _view(

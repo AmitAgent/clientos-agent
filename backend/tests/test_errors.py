@@ -36,16 +36,18 @@ def test_app_error_uses_envelope(app, client):
     _add_routes(app)
     response = client.get("/app-error")
     assert response.status_code == 404
-    assert response.json() == {
-        "error": {"code": "workspace_missing", "message": "Workspace not found"}
-    }
+    error = response.json()["error"]
+    assert (error["code"], error["message"]) == ("workspace_missing", "Workspace not found")
+    # 15D: every error carries the request id, matching the response header.
+    assert error["request_id"] == response.headers["x-request-id"]
 
 
 def test_http_exception_uses_envelope(app, client):
     _add_routes(app)
     response = client.get("/forbidden")
     assert response.status_code == 403
-    assert response.json() == {"error": {"code": "forbidden", "message": "Nope"}}
+    error = response.json()["error"]
+    assert (error["code"], error["message"]) == ("forbidden", "Nope")
 
 
 def test_validation_error_uses_envelope(app, client):
@@ -61,7 +63,7 @@ def test_unhandled_error_hides_details(app, client):
     _add_routes(app)
     response = client.get("/boom")
     assert response.status_code == 500
-    assert response.json() == {
-        "error": {"code": "internal_error", "message": "Internal server error"}
-    }
+    error = response.json()["error"]
+    assert (error["code"], error["message"]) == ("internal_error", "Internal server error")
+    assert error["request_id"] == response.headers["x-request-id"]
     assert "secret" not in response.text

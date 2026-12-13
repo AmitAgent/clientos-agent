@@ -15,6 +15,7 @@ import {
   type Integration,
   type TestResult,
 } from "@/features/settings/settings-client";
+import { useCan } from "@/lib/permissions";
 
 const when = (iso: string) => new Date(iso).toLocaleString();
 
@@ -57,6 +58,7 @@ function LastTest({ result }: { result: TestResult | null }) {
 }
 
 function Row({ item }: { item: Integration }) {
+  const canManage = useCan("settings.manage");
   const queryClient = useQueryClient();
   const test = useMutation({
     mutationFn: () => (item.key === "email" ? sendTestEmail() : testIntegration(item.key)),
@@ -73,7 +75,7 @@ function Row({ item }: { item: Integration }) {
         {item.provider ? (
           <span className="text-xs text-muted-foreground">{item.provider}</span>
         ) : null}
-        {testable ? (
+        {testable && canManage ? (
           <Button
             size="sm"
             variant="outline"

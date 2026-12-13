@@ -22,6 +22,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.integrations.email.fake import FakeEmailProvider
+from app.models.audit_log import AuditLog
 from app.models.campaign import CampaignTarget
 from app.models.communication import CommunicationChannel
 from app.models.conversation import MessageClassification
@@ -199,6 +200,21 @@ async def test_mvp_flow_from_new_organization_to_owner_notification(
     # The owner approves; the run sends through dispatch, and the email job delivers it.
     resp = await client.post(f"/drafts/{draft_id}/approve", headers=tenant.a)
     assert resp.status_code == 200, resp.text
+    # 15B: the approval and the campaign activation are in the audit log, once each.
+    approvals = (
+        await db_session.scalars(
+            select(AuditLog).where(
+                AuditLog.workspace_id == tenant.ws_a, AuditLog.action == "draft.approve"
+            )
+        )
+    ).all()
+    assert [a.target_id for a in approvals] == [draft_id]
+    activations = await db_session.scalars(
+        select(AuditLog).where(
+            AuditLog.workspace_id == tenant.ws_a, AuditLog.action == "campaign.status"
+        )
+    )
+    assert [a.details for a in activations] == [{"action": "activate"}]
     run = await runs.act(run["id"], "resume", action="continue")
     run = await runs.work(run["id"])
     assert run["status"] == "succeeded", run

@@ -9,9 +9,10 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, CurrentWorkspace
+from app.api.deps import CurrentUser, CurrentWorkspace, audit_action
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.integrations.email.base import EmailSendError
 from app.models.communication import ChannelStatus, CommunicationChannel
@@ -19,7 +20,7 @@ from app.services import dns_check, workspace_settings
 from app.services.dispatch import send_owner_email
 from app.services.tenancy import scoped_select
 
-router = APIRouter(prefix="/settings", tags=["settings"])
+router = APIRouter(prefix="/settings", tags=["settings"], dependencies=Authorized)
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
@@ -145,5 +146,6 @@ async def put_policy(
     """Change policy values; ``null`` returns a value to the environment's default. The send
     policy applies them to the next draft it evaluates."""
     policy = await workspace_settings.update_policy(session, workspace.id, changes)
+    await audit_action(request, session, "policy.update", target_type="workspace", details=changes)
     await session.commit()
     return workspace_settings.policy_view(request.app.state.settings, policy)

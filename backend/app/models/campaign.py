@@ -50,6 +50,8 @@ class Campaign(TenantScopedMixin, Model):
     window_end_hour: Mapped[int] = mapped_column(Integer, default=18)
     # The organization filters targets were picked with (shown again in the UI).
     criteria: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # Voice campaigns (16F): the call script, {"purpose", "questions", "language"} (16C).
+    voice_script: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), default=None
     )

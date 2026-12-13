@@ -59,6 +59,7 @@ from app.models.lead import Lead
 from app.models.message_draft import DraftOrigin, DraftStatus, MessageDraft, MessageKind
 from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
+from app.models.sms_template import SmsTemplate, SmsTemplateStatus
 from app.models.whatsapp import WhatsAppTemplate
 from app.services import consent, whatsapp_templates, workspace_settings
 
@@ -102,6 +103,8 @@ class SendEvaluation:
     # WhatsApp (10C): whether the service window is open, and the template to send otherwise.
     window_open: bool = False
     template: WhatsAppTemplate | None = None
+    # SMS (17A): the registered DLT template the text matches.
+    sms_template: SmsTemplate | None = None
 
     @property
     def allowed(self) -> bool:
@@ -206,6 +209,17 @@ async def evaluate_send(
         decision.allowed,
         "The contact may be contacted." if decision.allowed else (decision.reason or "Blocked."),
     )
+
+    # 18H: no sales message to an active client (their messages get client-success drafts)
+    if draft.kind in (MessageKind.FIRST_TOUCH.value, MessageKind.FOLLOW_UP.value):
+        from app.services.clients import active_client
+
+        is_client = await active_client(session, draft.workspace_id, draft.organization_id)
+        result.add(
+            "not_a_client",
+            is_client is None,
+            "Not a client." if is_client is None else "An active client: no sales messages.",
+        )
 
     # first touch window / follow-ups
     if draft.kind == MessageKind.FIRST_TOUCH.value:
@@ -332,7 +346,7 @@ async def evaluate_send(
         )
 
     # recipient allow-list (outside production)
-    if draft.channel in ("email", "whatsapp") and settings.app_env != "production":
+    if draft.channel in ("email", "whatsapp", "sms") and settings.app_env != "production":
         ok = bool(result.address) and recipient_allowed(result.address or "", settings)
         result.add(
             "allowed_recipient",
@@ -345,8 +359,22 @@ async def evaluate_send(
 
     if draft.channel == "whatsapp":
         await _whatsapp_template_rule(session, draft, org, result, settings, now)
+    if draft.channel == "sms":
+        await _sms_template_rule(session, draft, result, settings)
+    if draft.channel in ("messenger", "instagram"):
+        await _social_window_rule(session, draft, result, settings, now)
+    if draft.channel in ("form", "linkedin"):
+        result.add(
+            "human_sends",
+            False,
+            f"A {'website form' if draft.channel == 'form' else 'LinkedIn'} message is never "
+            "sent automatically; it becomes a task for you to send by hand.",
+        )
 
     # sender health
+    if draft.channel in ("form", "linkedin"):
+        result.add("sender_health", True, "You send it yourself.")
+        return result
     channel = await session.scalar(
         select(CommunicationChannel)
         .where(
@@ -427,3 +455,73 @@ async def _whatsapp_template_rule(
         not found,
         "; ".join(found) if found else f"Sent as the approved template {template.name}.",
     )
+
+
+async def _sms_template_rule(
+    session: AsyncSession, draft: MessageDraft, result: SendEvaluation, settings: Settings
+) -> None:
+    """17A: Indian commercial SMS must match a content template registered on DLT."""
+    templates = (
+        await session.scalars(
+            select(SmsTemplate).where(
+                SmsTemplate.workspace_id == draft.workspace_id,
+                SmsTemplate.status == SmsTemplateStatus.REGISTERED.value,
+                SmsTemplate.dlt_template_id.is_not(None),
+            )
+        )
+    ).all()
+    match = next((t for t in templates if t.matches(draft.body)), None)
+    result.sms_template = match
+    if match is None:
+        result.add(
+            "sms_template",
+            False,
+            "The text matches no registered DLT template; register one (with {#var#} for the "
+            "parts that change) and record its DLT id.",
+        )
+    elif not settings.sms_dlt_entity_id:
+        result.add(
+            "sms_template", False, "SMS_DLT_ENTITY_ID (the DLT principal entity) is not set."
+        )
+    else:
+        result.add("sms_template", True, f"Matches registered template {match.name}.")
+
+
+async def _social_window_rule(
+    session: AsyncSession,
+    draft: MessageDraft,
+    result: SendEvaluation,
+    settings: Settings,
+    now: datetime,
+) -> None:
+    """17D: Messenger and Instagram answer only someone who wrote in the last
+    META_REPLY_WINDOW_HOURS; a first message to a business page is never cold-sent."""
+    last = (
+        await session.scalar(
+            select(func.max(CommunicationLog.occurred_at)).where(
+                CommunicationLog.workspace_id == draft.workspace_id,
+                CommunicationLog.contact_id == draft.contact_id,
+                CommunicationLog.channel == draft.channel,
+                CommunicationLog.direction == Direction.INBOUND.value,
+            )
+        )
+        if draft.contact_id
+        else None
+    )
+    hours = settings.meta_reply_window_hours
+    if last is None:
+        result.add(
+            "social_window",
+            False,
+            f"They have not written on {draft.channel}; the first message is sent by a person.",
+        )
+    elif last < now - timedelta(hours=hours):
+        result.add(
+            "social_window",
+            False,
+            f"Their last {draft.channel} message was more than {hours} hours ago; replies are "
+            "only allowed inside that window.",
+        )
+    else:
+        result.window_open = True
+        result.add("social_window", True, f"They wrote within the last {hours} hours.")

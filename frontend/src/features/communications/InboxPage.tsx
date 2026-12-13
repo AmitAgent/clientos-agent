@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 
 import { Input } from "@/components/ui/input";
 import { Badge, Empty, ErrorNote, Loading } from "@/features/builder/ui";
@@ -86,7 +87,19 @@ export function InboxPage() {
           <option value="">All channels</option>
           <option value="email">Email</option>
           <option value="whatsapp">WhatsApp</option>
+          <option value="voice">Calls</option>
+          <option value="sms">SMS</option>
+          <option value="linkedin">LinkedIn</option>
+          <option value="form">Website forms</option>
+          <option value="messenger">Messenger</option>
+          <option value="instagram">Instagram</option>
         </select>
+        <Link href="/communications/calls" className="text-sm underline">
+          Calls
+        </Link>
+        <Link href="/communications/channels" className="text-sm underline">
+          Channels
+        </Link>
         <div role="group" aria-label="Show" className="flex gap-1">
           {(
             [

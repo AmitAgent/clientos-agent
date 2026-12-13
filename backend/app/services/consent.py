@@ -35,6 +35,8 @@ from app.models.lead import Lead
 from app.models.organization import Organization
 from app.models.organization_contact import ConsentBasis, EmailValidity, OrganizationContact
 from app.models.suppression_record import (
+    MANUAL_CHANNELS,
+    SOCIAL_CHANNELS,
     Channel,
     IdentifierType,
     SuppressionChannel,
@@ -234,6 +236,58 @@ async def remove_suppression(
 # --- The gate -----------------------------------------------------------------------------------
 
 
+async def _manual_or_social(
+    session: AsyncSession,
+    org: Organization,
+    contact: OrganizationContact | None,
+    kind: Channel,
+    decision: ContactDecision,
+) -> ContactDecision:
+    """17B-17D. A website form goes to the organization (a contact is optional); LinkedIn,
+    Messenger and Instagram go to a contact. No opt-in is asked for: forms and LinkedIn are sent
+    one at a time by a person, and Messenger and Instagram only answer someone who wrote first
+    (the send policy's ``social_window`` rule). But anyone who asked to stop anywhere, by email
+    address or phone number, is never contacted on these channels either."""
+    if contact is not None and contact.organization_id != org.id:
+        decision.block("contact_mismatch", "The contact belongs to another organization.")
+        return decision
+    if kind is Channel.FORM:
+        decision.address = org.contact_form_url or org.website
+        if not decision.address:
+            decision.block("no_address", "The organization has no website or contact form URL.")
+    elif contact is None:
+        decision.block("no_contact", "No contact was chosen.")
+        return decision
+    else:
+        decision.address = {
+            Channel.LINKEDIN: contact.linkedin_url,
+            Channel.MESSENGER: contact.messenger_id,
+            Channel.INSTAGRAM: contact.instagram_id,
+        }[kind]
+        if not decision.address:
+            where = "LinkedIn profile" if kind is Channel.LINKEDIN else f"{kind.value} id"
+            decision.block("no_address", f"The contact has no {where}.")
+    if contact is not None:
+        identifiers = []
+        if contact.email:
+            identifiers += [
+                (IdentifierType.EMAIL.value, contact.email),
+                (IdentifierType.DOMAIN.value, email_domain(contact.email)),
+            ]
+        if contact.phone:
+            identifiers.append((IdentifierType.PHONE.value, contact.phone))
+        if identifiers:
+            for record in await active_suppressions(
+                session, org.workspace_id, kind.value, identifiers
+            ):
+                decision.block(
+                    f"{record.identifier_type}_suppressed",
+                    f"{record.value} is suppressed ({record.channel}): {record.reason}",
+                    record.id,
+                )
+    return decision
+
+
 def address_for(contact: OrganizationContact | None, channel: Channel) -> str | None:
     if contact is None:
         return None
@@ -279,6 +333,8 @@ async def can_contact(
     kind = Channel(channel)
     decision = ContactDecision(channel=kind.value)
     await organization_blocks(session, org, kind, decision)
+    if kind in MANUAL_CHANNELS or kind in SOCIAL_CHANNELS:
+        return await _manual_or_social(session, org, contact, kind, decision)
     if contact is not None and contact.organization_id != org.id:
         decision.block("contact_mismatch", "The contact belongs to another organization.")
         return decision

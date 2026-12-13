@@ -147,9 +147,10 @@ AGENTS: tuple[AgentSpec, ...] = (
     AgentSpec(
         "client_success",
         "Client Success Agent",
-        "Uses client history for support and renewals.",
+        "Summarizes each client's history with citations and suggests improvements.",
         "18G",
-        built=False,
+        ("client_success.summary",),
+        ("client_success_summary",),
     ),
 )
 BY_KEY = {a.key: a for a in AGENTS}

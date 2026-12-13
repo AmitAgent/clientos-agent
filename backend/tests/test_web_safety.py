@@ -105,5 +105,6 @@ def test_private_networks_cannot_be_allowed_in_production():
             jwt_secret="x" * 40,
             database_url="postgresql+asyncpg://u:p@h/d",
             redis_url="redis://h",
+            field_encryption_keys="k",  # 15C: also required in production
             web_fetch_allow_private_networks=True,
         )

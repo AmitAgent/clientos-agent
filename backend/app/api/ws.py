@@ -21,6 +21,7 @@ from pydantic import BaseModel
 from app.api.deps import CurrentUser, CurrentWorkspace
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.services import realtime
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ class TicketRead(BaseModel):
     expires_in: int
 
 
-@router.post("/realtime/ticket", response_model=TicketRead)
+@router.post("/realtime/ticket", response_model=TicketRead, dependencies=Authorized)
 async def ticket(user: CurrentUser, workspace: CurrentWorkspace) -> TicketRead:
     settings = get_settings()
     return TicketRead(

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import CurrentUser, CurrentWorkspace
 from app.api.organizations import DuplicateSettings, PhoneRegion
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.job import Job, JobStatus
 from app.schemas.duplicates import ImportDuplicateRead
@@ -27,7 +28,7 @@ from app.services.csv_import import (
 from app.services.jobs import enqueue_job
 from app.services.tenancy import get_scoped
 
-router = APIRouter(prefix="/imports", tags=["imports"])
+router = APIRouter(prefix="/imports", tags=["imports"], dependencies=Authorized)
 
 PREVIEW_ROWS = 200
 IMPORT_JOB = "import_organizations"

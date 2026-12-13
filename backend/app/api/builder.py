@@ -20,10 +20,11 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, CurrentWorkspace
+from app.api.deps import CurrentUser, CurrentWorkspace, audit_action
 from app.api.proposals import read_proposal
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.integrations.llm.base import LLMError, get_llm_client
 from app.jobs.builder_stage import BUILDER_JOB, NO_MODEL_STAGES
@@ -70,7 +71,9 @@ from app.services.jobs import enqueue_job
 from app.services.opportunity_scoring import Weights
 from app.services.tenancy import get_scoped
 
-router = APIRouter(prefix="/organizations/{org_id}/builder", tags=["builder"])
+router = APIRouter(
+    prefix="/organizations/{org_id}/builder", tags=["builder"], dependencies=Authorized
+)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
@@ -355,7 +358,11 @@ async def current_impact(
 
 @router.put("/impact/overrides", response_model=ImpactRead)
 async def set_impact_overrides(
-    org_id: uuid.UUID, body: ImpactOverrides, workspace: CurrentWorkspace, session: Session
+    org_id: uuid.UUID,
+    body: ImpactOverrides,
+    request: Request,
+    workspace: CurrentWorkspace,
+    session: Session,
 ) -> ImpactRead:
     """Replace assumptions with values the owner confirmed, per automation, and estimate again
     (a new version). Send an empty object to go back to the assumptions."""
@@ -373,6 +380,14 @@ async def set_impact_overrides(
         for ref, values in body.overrides.items()
     }
     row = await compute_impact(session, org, overrides=overrides)
+    await audit_action(
+        request,
+        session,
+        "impact.override",
+        target_type="organization",
+        target_id=org.id,
+        details={"overrides": overrides},
+    )
     await session.commit()
     await session.refresh(row)
     return read_impact(row)

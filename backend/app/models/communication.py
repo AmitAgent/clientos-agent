@@ -19,6 +19,7 @@ from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Te
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.crypto import EncryptedText
 from app.db.base import Model, TenantScopedMixin
 
 
@@ -118,6 +119,14 @@ class CommunicationLog(TenantScopedMixin, Model):
             postgresql_where=text("provider_message_id IS NOT NULL"),
         ),
         Index("ix_communication_logs_org_time", "workspace_id", "organization_id", "occurred_at"),
+        # Analytics (19A): counts by direction and channel over a date range.
+        Index(
+            "ix_communication_logs_analytics",
+            "workspace_id",
+            "direction",
+            "occurred_at",
+            "channel",
+        ),
     )
 
     organization_id: Mapped[uuid.UUID] = _org_fk()
@@ -137,7 +146,7 @@ class CommunicationLog(TenantScopedMixin, Model):
     address: Mapped[str | None] = mapped_column(String(320), default=None)
     sender_address: Mapped[str | None] = mapped_column(String(320), default=None)
     subject: Mapped[str | None] = mapped_column(String(500), default=None)
-    body: Mapped[str] = mapped_column(Text, default="")
+    body: Mapped[str] = mapped_column(EncryptedText, default="")  # encrypted (15C)
     error: Mapped[str | None] = mapped_column(Text, default=None)
     # Where an outbound message came from (8F, 8C); set by dispatch.
     draft_id: Mapped[uuid.UUID | None] = mapped_column(UUID_FK("message_drafts"), default=None)

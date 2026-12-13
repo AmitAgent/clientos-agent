@@ -22,6 +22,7 @@ import {
   type SearchResult,
 } from "@/features/knowledge/knowledge-client";
 import { cn } from "@/lib/utils";
+import { Can } from "@/lib/permissions";
 
 const POLL_MS = 1500;
 const ACCEPT = ".md,.markdown,.txt,.pdf";
@@ -56,7 +57,9 @@ export function KnowledgeManager() {
   return (
     <div className="space-y-8">
       <ConfigBanner config={config.data} />
-      <UploadForm config={config.data} />
+      <Can permission="knowledge.manage">
+        <UploadForm config={config.data} />
+      </Can>
       <DocumentList />
       <QueryTester config={config.data} />
     </div>
@@ -318,49 +321,51 @@ function DocumentRow({ doc }: { doc: KnowledgeDocument }) {
             </p>
           )}
         </div>
-        <div className="flex flex-wrap gap-1">
-          <Button
-            size="sm"
-            variant={doc.approved ? "outline" : "default"}
-            disabled={busy}
-            onClick={() => void act(() => setApproval(doc.id, !doc.approved))}
-          >
-            {doc.approved ? "Unapprove" : "Approve"}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || isActive(doc)}
-            onClick={() => void act(() => reindexDocument(doc.id))}
-          >
-            Reindex
-          </Button>
-          {confirmDelete ? (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                className="border-red-300 text-red-700"
-                disabled={busy}
-                onClick={() => void act(() => deleteDocument(doc.id))}
-              >
-                Delete for good
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>
-                Cancel
-              </Button>
-            </>
-          ) : (
+        <Can permission="knowledge.manage">
+          <div className="flex flex-wrap gap-1">
             <Button
               size="sm"
-              variant="ghost"
+              variant={doc.approved ? "outline" : "default"}
               disabled={busy}
-              onClick={() => setConfirmDelete(true)}
+              onClick={() => void act(() => setApproval(doc.id, !doc.approved))}
             >
-              Delete
+              {doc.approved ? "Unapprove" : "Approve"}
             </Button>
-          )}
-        </div>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || isActive(doc)}
+              onClick={() => void act(() => reindexDocument(doc.id))}
+            >
+              Reindex
+            </Button>
+            {confirmDelete ? (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-red-300 text-red-700"
+                  disabled={busy}
+                  onClick={() => void act(() => deleteDocument(doc.id))}
+                >
+                  Delete for good
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete
+              </Button>
+            )}
+          </div>
+        </Can>
       </div>
       {error && (
         <p role="alert" className="text-xs text-red-600">
