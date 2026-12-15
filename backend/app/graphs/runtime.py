@@ -240,10 +240,23 @@ def set_checkpointer(saver: BaseCheckpointSaver[Any] | None) -> None:
     _override = saver
 
 
+_SSL_TO_SSLMODE = {"true": "require", "false": "disable"}
+
+
+def psycopg_url(database_url: str) -> str:
+    """Convert an asyncpg-style URL for psycopg: swap the driver and rename ssl= to sslmode=."""
+    url = make_url(database_url).set(drivername="postgresql")
+    query = dict(url.query)
+    ssl = query.pop("ssl", None)
+    if ssl is not None and "sslmode" not in query:
+        value = ssl if isinstance(ssl, str) else ssl[0]
+        query["sslmode"] = _SSL_TO_SSLMODE.get(value.lower(), value)
+    return url.set(query=query).render_as_string(hide_password=False)
+
+
 def checkpoint_url(settings: Settings) -> str:
     """DATABASE_URL for psycopg (the checkpointer's driver) instead of asyncpg."""
-    url = make_url(settings.database_url).set(drivername="postgresql")
-    return url.render_as_string(hide_password=False)
+    return psycopg_url(settings.database_url)
 
 
 @asynccontextmanager
