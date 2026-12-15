@@ -26,7 +26,12 @@ quiet hours, caps, no channel, the dev allow-list), dispatch creates a human-ass
 it done (``complete_task``), which records it as sent. Suppressions, opt-outs, Do not contact,
 declines, approval and the first-touch window still deny.
 
-SMS and voice still call their channel sender directly.
+SMS (17A, with its DLT template) and Messenger / Instagram replies (17D) are sent directly
+by ``_send_direct``; voice calls go through ``place_call`` (16B). Website forms and LinkedIn
+(17B, 17C) always become human-assisted tasks.
+
+Owner notifications (12E) also leave through here (``send_owner_email``), but they are mail to
+the workspace owner, not outreach: no send policy, suppression or allow-list applies.
 
 Outcomes of ``dispatch_message``:
 
@@ -242,6 +247,9 @@ async def dispatch_message(
     if draft.channel == "whatsapp":
         result = DispatchResult(decision, evaluation, log)
         return await _queue_whatsapp(session, draft, log, channel, result, settings, enqueue)
+    if draft.channel in ("sms", "messenger", "instagram"):
+        await _send_direct(session, draft, log, channel, evaluation, settings, now)
+        return DispatchResult(decision, evaluation, log)
 
     sender = get_sender(channel.provider)
     if sender is None:
@@ -273,6 +281,73 @@ async def dispatch_message(
         now=now,
     )
     return DispatchResult(decision, evaluation, log)
+
+
+async def _send_direct(
+    session: AsyncSession,
+    draft: MessageDraft,
+    log: CommunicationLog,
+    channel: CommunicationChannel,
+    evaluation: SendEvaluation,
+    settings: Settings,
+    now: datetime,
+) -> None:
+    """SMS (17A) with its DLT template id, and Messenger / Instagram replies (17D): one quick
+    provider call. A failure marks the message failed and the draft approved again."""
+    from app.integrations.sms.base import SmsError, SmsMessage, get_sms_sender
+    from app.integrations.social.base import SocialError, SocialMessage, get_social_sender
+
+    sent: Any
+    try:
+        if draft.channel == "sms":
+            sms = get_sms_sender(channel.provider, settings)
+            template = evaluation.sms_template
+            if sms is None or template is None or not template.dlt_template_id:
+                log.data = {**log.data, "waiting_for_provider": channel.provider}
+                await session.flush()
+                return
+            parts = max(1, -(-len(draft.body) // 160))
+            log.data = {
+                **log.data,
+                "dlt_template_id": template.dlt_template_id,
+                "sms_parts": parts,
+                "cost_inr": round(parts * settings.sms_cost_inr, 4),
+            }
+            sent = await sms.send(
+                SmsMessage(
+                    to=evaluation.address or "",
+                    body=draft.body,
+                    header=channel.sender_address or "",
+                    dlt_template_id=template.dlt_template_id,
+                    dlt_entity_id=settings.sms_dlt_entity_id,
+                )
+            )
+        else:
+            social = get_social_sender(channel.provider, settings)
+            if social is None:
+                log.data = {**log.data, "waiting_for_provider": channel.provider}
+                await session.flush()
+                return
+            sent = await social.send(
+                SocialMessage(
+                    platform=draft.channel,
+                    account_id=str((channel.settings or {}).get("account_id", "")),
+                    recipient_id=evaluation.address or "",
+                    text=draft.body,
+                )
+            )
+    except (SmsError, SocialError) as exc:
+        _mark_failed(log, draft, str(exc))
+        await session.flush()
+        return
+    await _mark_sent(
+        session,
+        log,
+        draft,
+        provider=sent.provider,
+        provider_message_id=sent.provider_message_id,
+        now=now,
+    )
 
 
 async def _queue_email(
@@ -522,9 +597,46 @@ def click_to_chat(phone: str, text: str) -> str:
     return f"https://wa.me/{number}?text={urllib.parse.quote(text)}"
 
 
-def _manual_allowed(evaluation: SendEvaluation) -> bool:
-    """Only the opt-in is missing (plus rules about automated sending): a person may send it."""
+TASK_CHANNELS = ("whatsapp", "form", "linkedin", "messenger", "instagram")
+
+
+def _manual_task_text(
+    channel: str, who: str, org: Organization, address: str
+) -> tuple[str, str, str | None]:
+    """Title, why, and the link to open, for a message a person sends by hand (17B-17D)."""
+    if channel == "form":
+        return (
+            f"Send an enquiry through {org.name}'s website form",
+            "Website forms are never submitted automatically. Open the form, paste the text, "
+            "submit it yourself, then mark the task done.",
+            address,
+        )
+    if channel == "linkedin":
+        return (
+            f"Message {who} on LinkedIn ({org.name})",
+            "LinkedIn messages are never sent automatically. Open the profile, paste the text, "
+            "send it yourself, then mark the task done. Paste their reply into the conversation "
+            "when it comes.",
+            address,
+        )
+    platform = "Instagram" if channel == "instagram" else "Facebook Messenger"
+    return (
+        f"Write to {who} on {platform} ({org.name})",
+        f"They have not written to the page on {platform} recently, so a reply cannot go "
+        "automatically. Send it yourself from the page inbox if it is appropriate, then mark "
+        "the task done.",
+        "https://business.facebook.com/latest/inbox",
+    )
+
+
+def _manual_allowed(evaluation: SendEvaluation, channel: str = "whatsapp") -> bool:
+    """Only the opt-in is missing (plus rules about automated sending): a person may send it.
+    17B-17D: a website form or LinkedIn message is always sent by a person, and so is a first
+    Messenger or Instagram message (nobody wrote yet), when nothing else forbids it."""
     failed = [r for r in evaluation.rules if not r.ok]
+    if channel in ("form", "linkedin", "messenger", "instagram"):
+        human = {"human_sends", "social_window", "allowed_recipient"}
+        return bool(evaluation.address) and all(r.rule in MANUAL_OK | human for r in failed)
     consent_failed = any(r.rule == "consent" for r in failed)
     if not consent_failed or evaluation.consent is None or not evaluation.address:
         return False
@@ -540,12 +652,33 @@ async def _assisted_task(
     decision: SendDecision,
     now: datetime,
 ) -> AssistedTask | None:
-    if draft.channel != "whatsapp" or not _manual_allowed(evaluation):
+    if draft.channel not in TASK_CHANNELS or not _manual_allowed(evaluation, draft.channel):
         return None
     org = await session.get(Organization, draft.organization_id)
     contact = evaluation.contact
     assert org is not None and evaluation.address
     who = (contact.name if contact and contact.name else None) or evaluation.address
+    if draft.channel != "whatsapp":
+        title, reason, link = _manual_task_text(draft.channel, who, org, evaluation.address)
+        task = AssistedTask(
+            workspace_id=draft.workspace_id,
+            organization_id=draft.organization_id,
+            contact_id=draft.contact_id,
+            draft_id=draft.id,
+            campaign_id=draft.campaign_id,
+            decision_id=decision.id,
+            channel=draft.channel,
+            title=title,
+            reason=reason,
+            address=evaluation.address,
+            body=draft.body,
+            link=link,
+        )
+        session.add(task)
+        draft.status = DraftStatus.QUEUED.value
+        draft.queued_at = now
+        await session.flush()
+        return task
     task = AssistedTask(
         workspace_id=draft.workspace_id,
         organization_id=draft.organization_id,
@@ -621,3 +754,120 @@ async def dismiss_task(session: AsyncSession, task: AssistedTask, user: User) ->
 
 
 register_merge_handler(MoveRowsMergeHandler(AssistedTask))
+
+
+# --- Owner notifications (12E) -------------------------------------------------------------------
+
+
+async def send_owner_email(
+    *,
+    to: str,
+    subject: str,
+    text: str,
+    html: str,
+    settings: Settings,
+) -> str:
+    """Email the workspace owner (escalations, digests, demo reminders). Not outreach: the owner
+    is not a prospect, so no send policy, suppression or allow-list applies; it goes through the
+    provider named by NOTIFY_EMAIL_PROVIDER. Returns the provider's message id; raises
+    EmailSendError on failure and AppError when no such provider exists."""
+    provider = get_email_provider(settings.notify_email_provider, settings)
+    if provider is None:
+        raise AppError(
+            "notify_provider_missing",
+            f"NOTIFY_EMAIL_PROVIDER '{settings.notify_email_provider}' is not an email provider.",
+            500,
+        )
+    sent = await provider.send(
+        EmailMessage(
+            to=to,
+            from_address=settings.notify_from_address,
+            from_name=settings.notify_from_name,
+            subject=subject,
+            text=text,
+            html=html,
+            headers={
+                "Message-ID": email_render.new_message_id(settings.notify_from_address),
+                "Auto-Submitted": "auto-generated",
+            },
+        )
+    )
+    return sent.provider_message_id
+
+
+# --- Voice calls (16B) --------------------------------------------------------------------------
+
+
+async def place_call(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    call_id: uuid.UUID,
+    settings: Settings,
+    *,
+    last_attempt: bool = True,
+) -> dict[str, Any]:
+    """Dial one queued call (the ``place_call`` job), at most once. Re-runs the voice policy at
+    the moment of dialling (hours, caps and consent may have changed since the request). Commits;
+    raises VoiceError to retry."""
+    from app.agents.voice.conversation import VoiceAgent
+    from app.integrations.voice.base import CallRequest, VoiceError, get_voice_provider
+    from app.models.call import Call, CallStatus
+    from app.models.campaign import Campaign
+    from app.services import voice
+    from app.services.voice_policy import evaluate_call
+
+    call = await get_scoped(session, Call, call_id, workspace_id)
+    if call is None:
+        return {"skipped": "missing"}
+    if call.status != CallStatus.QUEUED.value or call.provider_call_id:
+        return {"skipped": call.status}
+    org = await session.get(Organization, call.organization_id)
+    contact = await session.get(OrganizationContact, call.contact_id) if call.contact_id else None
+    campaign = await session.get(Campaign, call.campaign_id) if call.campaign_id else None
+    assert org is not None
+    evaluation = await evaluate_call(
+        session,
+        org,
+        contact,
+        settings,
+        campaign=campaign,
+        purpose=call.purpose,
+        exclude_call_id=call.id,
+        now=voice.now(),
+    )
+    call.decision = voice.decision_dict(evaluation)
+    if not evaluation.allowed:
+        call.status = CallStatus.BLOCKED.value
+        await session.commit()
+        return {"blocked": evaluation.reason}
+    provider = get_voice_provider(settings.voice_provider, settings)
+    if provider is None:
+        call.status = CallStatus.FAILED.value
+        call.error = f"No voice provider named {settings.voice_provider}."
+        await session.commit()
+        return {"failed": call.error}
+    script = await voice.build_script(session, call, settings)
+    request = CallRequest(
+        to=evaluation.address or "",
+        from_number=settings.voice_from_number,
+        reference=str(call.id),
+        opening=VoiceAgent(script).opening(),
+        language="hi-IN" if script.language == "hi" else "en-IN",
+        max_seconds=settings.voice_max_call_seconds,
+    )
+    try:
+        placed = await provider.place_call(request)
+    except VoiceError as exc:
+        if exc.permanent or last_attempt:
+            call.status = CallStatus.FAILED.value
+            call.error = str(exc)[:2000]
+            await session.commit()
+            return {"failed": str(exc)}
+        call.error = str(exc)[:2000]
+        await session.commit()
+        raise
+    call.provider = placed.provider
+    call.provider_call_id = placed.provider_call_id
+    call.status = CallStatus.RINGING.value
+    await session.commit()
+    return {"placed": placed.provider_call_id}

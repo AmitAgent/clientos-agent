@@ -1,15 +1,15 @@
 import { BackendStatusBadge } from "@/components/layout/BackendStatusBadge";
-import { PagePlaceholder } from "@/components/layout/PagePlaceholder";
+import { OverviewDashboard } from "@/features/overview/OverviewDashboard";
 
 export const metadata = { title: "Overview · ClientOS AI" };
 
 export default function Page() {
   return (
-    <div className="space-y-6">
-      <div className="mx-auto flex max-w-3xl justify-end">
+    <div className="mx-auto max-w-5xl space-y-4">
+      <div className="flex justify-end">
         <BackendStatusBadge />
       </div>
-      <PagePlaceholder title="Overview" description="MVP metrics at a glance." arrivesIn="14A" />
+      <OverviewDashboard />
     </div>
   );
 }

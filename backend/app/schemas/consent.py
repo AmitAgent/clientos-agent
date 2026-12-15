@@ -6,8 +6,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ChannelName = Literal["email", "whatsapp", "sms", "voice"]
-SuppressionChannelName = Literal["any", "email", "whatsapp", "sms", "voice"]
+ChannelName = Literal[
+    "email", "whatsapp", "sms", "voice", "form", "linkedin", "messenger", "instagram"
+]
+SuppressionChannelName = Literal[
+    "any", "email", "whatsapp", "sms", "voice", "form", "linkedin", "messenger", "instagram"
+]
 IdentifierTypeName = Literal["email", "phone", "domain", "organization"]
 
 

@@ -71,7 +71,11 @@ async def test_wrong_password_and_unknown_email_look_identical(client, db_sessio
     wrong = await login(client, password="not the password")
     unknown = await login(client, email="nobody@example.com")
     assert wrong.status_code == unknown.status_code == 401
-    assert wrong.json() == unknown.json()
+    # Identical apart from the per-request id (15D).
+    without_id = [
+        {k: v for k, v in r.json()["error"].items() if k != "request_id"} for r in (wrong, unknown)
+    ]
+    assert without_id[0] == without_id[1]
     assert wrong.json()["error"]["code"] == "invalid_credentials"
 
 

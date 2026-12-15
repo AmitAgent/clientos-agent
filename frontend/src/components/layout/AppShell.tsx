@@ -7,6 +7,7 @@ import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { UserMenu } from "@/components/layout/UserMenu";
+import { NotificationBell } from "@/features/intervention/NotificationBell";
 import type { UserRead } from "@/lib/api";
 import { NAV_ITEMS } from "@/config/navigation";
 import { cn } from "@/lib/utils";
@@ -72,11 +73,13 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
             <Menu />
           </Button>
           <span className="font-medium">{current}</span>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <NotificationBell />
             <UserMenu user={user} />
           </div>
         </header>
-        <div className="hidden items-center justify-end border-b px-8 py-3 md:flex">
+        <div className="hidden items-center justify-end gap-2 border-b px-8 py-3 md:flex">
+          <NotificationBell />
           <UserMenu user={user} />
         </div>
         <main className="flex-1 p-4 md:p-8">{children}</main>

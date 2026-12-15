@@ -205,3 +205,52 @@ async def test_failed_job_shows_its_error_in_the_api(client, db_session):
     resp = await client.get(f"/jobs/{created.id}", headers=auth(user))
     assert resp.json()["status"] == "failed"
     assert "always fails" in resp.json()["error"]
+
+
+# --- 15D: a provider outage opens the circuit breaker and jobs retry later ----------------------
+
+provider_calls: list[int] = []
+
+
+class _DownProvider:
+    def __init__(self, settings):
+        pass
+
+    async def send(self, message):
+        from app.integrations.email.base import EmailSendError
+
+        provider_calls.append(1)
+        raise EmailSendError("connection timed out")
+
+
+@job("test_send_through_provider")
+async def _send_through_provider(ctx: JobContext, payload):
+    from app.integrations.email.base import get_email_provider
+
+    provider = get_email_provider("test_down", get_settings())
+    await provider.send(None)
+    return {}
+
+
+async def test_provider_outage_opens_breaker_and_jobs_retry(db_session, monkeypatch):
+    from app.core import circuit
+    from app.integrations.email.base import register_email_provider
+
+    register_email_provider("test_down", _DownProvider)
+    circuit.reset_breakers()
+    monkeypatch.setattr(get_settings(), "circuit_failure_threshold", 2)
+    provider_calls.clear()
+    _, ws = await make_workspace(db_session, "a@example.com")
+    jobs = [
+        await enqueue_job(
+            db_session, ws.id, "test_send_through_provider", enqueue=FakeQueue(), max_tries=5
+        )
+        for _ in range(4)
+    ]
+    outcomes = [await process_job(db_session, j.id, attempt=1) for j in jobs]
+    assert outcomes == ["retry"] * 4  # queued again, not failed
+    assert len(provider_calls) == 2  # after two failures the breaker stopped calling SES
+    assert circuit.get_breaker("email:test_down").state == circuit.State.OPEN
+    await db_session.refresh(jobs[-1])
+    assert "circuit open" in jobs[-1].error and jobs[-1].status == "queued"
+    circuit.reset_breakers()

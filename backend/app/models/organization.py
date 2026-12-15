@@ -26,6 +26,8 @@ class Organization(TenantScopedMixin, Model):
     normalized_name: Mapped[str] = mapped_column(String(300), index=True)
     industry: Mapped[str | None] = mapped_column(String(100), default=None)
     website: Mapped[str | None] = mapped_column(String(500), default=None)
+    # 17B: the page with the organization's enquiry form, when known.
+    contact_form_url: Mapped[str | None] = mapped_column(String(500), default=None)
     normalized_domain: Mapped[str | None] = mapped_column(String(255), default=None)
     country: Mapped[str | None] = mapped_column(String(100), default=None)
     state: Mapped[str | None] = mapped_column(String(100), default=None)

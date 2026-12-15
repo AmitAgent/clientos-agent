@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, CurrentWorkspace
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.lead import Lead, LeadActivity
 from app.models.organization import Organization
@@ -37,8 +38,10 @@ from app.services import leads as service
 from app.services.lead_stages import LABELS, LeadStage, matrix, parse
 from app.services.tenancy import get_scoped, scoped_select
 
-router = APIRouter(prefix="/leads", tags=["leads"])
-org_router = APIRouter(prefix="/organizations/{org_id}/lead", tags=["leads"])
+router = APIRouter(prefix="/leads", tags=["leads"], dependencies=Authorized)
+org_router = APIRouter(
+    prefix="/organizations/{org_id}/lead", tags=["leads"], dependencies=Authorized
+)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

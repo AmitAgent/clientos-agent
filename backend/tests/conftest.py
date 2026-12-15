@@ -7,6 +7,7 @@ from app.core.config import Settings, get_settings
 from app.integrations.llm import get_llm_client
 from app.main import create_app
 from app.services.email_validation import set_mx_lookup
+from app.services.realtime import RecordingBroker, set_broker
 from tests.helpers.fake_llm import ReplayLLMClient
 
 CASSETTES = Path(__file__).parent / "fixtures" / "llm"
@@ -34,6 +35,15 @@ def no_dns():
     set_mx_lookup(lookup)
     yield
     set_mx_lookup(None)
+
+
+@pytest.fixture(autouse=True)
+def realtime_events():
+    """Realtime events (12D) are recorded, not sent to Redis; a test that needs Redis opts in."""
+    broker = RecordingBroker()
+    set_broker(broker)
+    yield broker
+    set_broker(None)
 
 
 @pytest.fixture

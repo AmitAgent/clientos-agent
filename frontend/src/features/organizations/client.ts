@@ -5,6 +5,7 @@ export interface OrganizationDetail {
   name: string;
   industry: string | null;
   website: string | null;
+  contact_form_url?: string | null;
   normalized_domain: string | null;
   country: string | null;
   state: string | null;
@@ -63,6 +64,13 @@ export interface Contact {
   email_validity: string;
   email_validity_reason?: string | null;
   email_role_account?: boolean;
+  erased_at?: string | null;
+  voice_opt_in?: boolean | null;
+  dnd_status?: "unknown" | "clear" | "registered";
+  dnd_checked_at?: string | null;
+  linkedin_url?: string | null;
+  messenger_id?: string | null;
+  instagram_id?: string | null;
 }
 
 export type OrganizationPayload = Record<string, string | null>;
@@ -163,6 +171,17 @@ export const updateContact = (orgId: string, contactId: string, body: ContactPay
   request<Contact>(`${base}/${orgId}/contacts/${contactId}`, { method: "PATCH", body });
 export const deleteContact = (orgId: string, contactId: string) =>
   request<void>(`${base}/${orgId}/contacts/${contactId}`, { method: "DELETE" });
+
+/** Personal data erasure (15C): owners and admins. The email and phone stay suppressed. */
+export const eraseContact = (orgId: string, contactId: string, reason: string) =>
+  request<Record<string, unknown>>(`${base}/${orgId}/contacts/${contactId}/erase`, {
+    method: "POST",
+    body: { reason },
+  });
+
+/** Download URL for a contact's personal data export (15C). */
+export const contactExportUrl = (orgId: string, contactId: string) =>
+  `${base}/${orgId}/contacts/${contactId}/export`;
 
 export const getDuplicates = (id: string) =>
   request<{ duplicates: DuplicateCandidate[] }>(`${base}/${id}/duplicates`);

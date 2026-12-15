@@ -22,6 +22,7 @@ import {
   type QueueResult,
 } from "@/features/campaigns/campaign-client";
 import { DraftStatusBadge, label, useCampaignRefresh } from "@/features/campaigns/ui";
+import { useCan } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 const EDITABLE = new Set(["draft", "pending_approval", "approved", "rejected"]);
@@ -91,7 +92,9 @@ function DraftBody({ draft, onReplaced }: { draft: Draft; onReplaced: (id: strin
 
   const changed =
     body !== draft.body || (draft.channel === "email" && subject !== (draft.subject ?? ""));
-  const editable = draft.is_current && EDITABLE.has(draft.status);
+  const canEdit = useCan("outreach.edit");
+  const canApprove = useCan("outreach.approve");
+  const editable = canEdit && draft.is_current && EDITABLE.has(draft.status);
   const violations = draft.lint.violations ?? [];
   const over = body.length > draft.max_chars;
 
@@ -232,7 +235,7 @@ function DraftBody({ draft, onReplaced }: { draft: Draft; onReplaced: (id: strin
             </>
           ) : (
             <>
-              {draft.status === "pending_approval" && (
+              {canApprove && draft.status === "pending_approval" && (
                 <Button
                   type="button"
                   disabled={act.isPending || violations.length > 0}
@@ -242,7 +245,7 @@ function DraftBody({ draft, onReplaced }: { draft: Draft; onReplaced: (id: strin
                   Approve
                 </Button>
               )}
-              {draft.status === "approved" && (
+              {canApprove && draft.status === "approved" && (
                 <Button type="button" disabled={act.isPending} onClick={() => act.mutate("send")}>
                   Send now
                 </Button>
@@ -326,6 +329,7 @@ function SendOutcome({
 }
 
 function TaskCard({ task, onClosed }: { task: AssistedTask; onClosed: () => Promise<unknown> }) {
+  const canEdit = useCan("outreach.edit");
   const [status, setStatus] = useState(task.status);
   const finish = useMutation({
     mutationFn: (action: "done" | "dismiss") => finishTask(task.id, action),
@@ -337,7 +341,7 @@ function TaskCard({ task, onClosed }: { task: AssistedTask; onClosed: () => Prom
   return (
     <div className="mt-2 space-y-2">
       <p className="text-muted-foreground">{task.reason}</p>
-      {status === "open" ? (
+      {status === "open" && canEdit ? (
         <div className="flex flex-wrap gap-2">
           {task.link && (
             <a
@@ -361,7 +365,7 @@ function TaskCard({ task, onClosed }: { task: AssistedTask; onClosed: () => Prom
             Dismiss
           </Button>
         </div>
-      ) : (
+      ) : status === "open" ? null : (
         <p>{status === "done" ? "Recorded as sent." : "Dismissed; the draft is approved again."}</p>
       )}
       {finish.isError && <ErrorNote error={finish.error} />}

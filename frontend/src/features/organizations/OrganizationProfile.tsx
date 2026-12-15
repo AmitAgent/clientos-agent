@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
+import { PipelinePanel } from "@/features/agents/PipelinePanel";
 import { BuilderPanel } from "@/features/builder/BuilderPanel";
 import { ConversationsTab } from "@/features/communications/ConversationsTab";
 import { LeadTab } from "@/features/leads/LeadTab";
@@ -167,6 +168,7 @@ export function OrganizationProfile({ id }: { id: string }) {
             <OrganizationForm key={org.updated_at} organization={org} />
             <DuplicatesPanel org={org} />
             <MergeHistory org={org} />
+            {!archived && <PipelinePanel orgId={id} />}
             <div className="border-t pt-6">
               <h2 className="text-sm font-medium">{archived ? "Unarchive" : "Archive"}</h2>
               <p className="mt-1 text-sm text-muted-foreground">

@@ -10,12 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import CurrentWorkspace
 from app.api.settings import sending_domains
 from app.core.config import get_settings
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.campaign import Campaign, CampaignStatus
 from app.services import deliverability
 from app.services.tenancy import scoped_select
 
-router = APIRouter(prefix="/deliverability", tags=["deliverability"])
+router = APIRouter(prefix="/deliverability", tags=["deliverability"], dependencies=Authorized)
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 

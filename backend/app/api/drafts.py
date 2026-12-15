@@ -12,13 +12,14 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, CurrentWorkspace
+from app.api.deps import CurrentUser, CurrentWorkspace, audit_action
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.integrations.llm.base import LLMError, get_llm_client
 from app.jobs.outreach_drafts import OUTREACH_DRAFTS_JOB
@@ -45,7 +46,7 @@ from app.services.dispatch import dispatch_message
 from app.services.jobs import enqueue_job
 from app.services.tenancy import scoped_select
 
-router = APIRouter(tags=["drafts"])
+router = APIRouter(tags=["drafts"], dependencies=Authorized)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
@@ -160,7 +161,11 @@ async def list_drafts(
 
 @router.post("/drafts/approve", response_model=list[BulkResult])
 async def bulk_approve(
-    body: BulkApprove, user: CurrentUser, workspace: CurrentWorkspace, session: Session
+    body: BulkApprove,
+    request: Request,
+    user: CurrentUser,
+    workspace: CurrentWorkspace,
+    session: Session,
 ) -> list[BulkResult]:
     """Approve several drafts; each one succeeds or fails on its own."""
     results = []
@@ -168,6 +173,14 @@ async def bulk_approve(
         try:
             draft = await outreach.get_draft(session, workspace.id, draft_id)
             await outreach.approve(session, draft, user)
+            await audit_action(
+                request,
+                session,
+                "draft.approve",
+                target_type="message_draft",
+                target_id=draft.id,
+                details={"bulk": True},
+            )
             await session.commit()
             results.append(BulkResult(draft_id=draft_id, ok=True))
         except AppError as exc:
@@ -219,10 +232,17 @@ async def edit_draft(
 
 @router.post("/drafts/{draft_id}/approve", response_model=DraftRead)
 async def approve(
-    draft_id: uuid.UUID, user: CurrentUser, workspace: CurrentWorkspace, session: Session
+    draft_id: uuid.UUID,
+    request: Request,
+    user: CurrentUser,
+    workspace: CurrentWorkspace,
+    session: Session,
 ) -> DraftRead:
     draft = await outreach.get_draft(session, workspace.id, draft_id)
     await outreach.approve(session, draft, user)
+    await audit_action(
+        request, session, "draft.approve", target_type="message_draft", target_id=draft.id
+    )
     await session.commit()
     return await read_draft(session, draft)
 

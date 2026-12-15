@@ -6,7 +6,9 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-ChannelName = Literal["email", "whatsapp", "sms", "voice"]
+ChannelName = Literal[
+    "email", "whatsapp", "sms", "voice", "form", "linkedin", "messenger", "instagram"
+]
 Language = Literal["en", "hi"]
 
 
@@ -28,8 +30,18 @@ class CampaignCreate(BaseModel):
         return self
 
 
+class VoiceScript(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    purpose: str | None = Field(default=None, max_length=200)
+    questions: list[str] = Field(default_factory=list, max_length=2)
+    language: Language = "en"
+
+
 class CampaignUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    voice_script: VoiceScript | None = None
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
@@ -56,6 +68,7 @@ class CampaignRead(BaseModel):
     window_start_hour: int
     window_end_hour: int
     criteria: dict[str, Any]
+    voice_script: dict[str, Any] = {}
     started_at: datetime | None
     paused_at: datetime | None
     completed_at: datetime | None

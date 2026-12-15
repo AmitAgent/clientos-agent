@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import CurrentUser, CurrentWorkspace
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.integrations.embeddings.base import EmbeddingError
 from app.integrations.vector.base import VectorStoreError
@@ -45,7 +46,7 @@ from app.services.retrieval import RetrievalError, RetrievedChunk, retrieve
 from app.services.taxonomy import get_taxonomy
 from app.services.tenancy import get_scoped, scoped_select
 
-router = APIRouter(prefix="/knowledge", tags=["knowledge"])
+router = APIRouter(prefix="/knowledge", tags=["knowledge"], dependencies=Authorized)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 ACTIVE = {DocStatus.PENDING.value, DocStatus.INDEXING.value}

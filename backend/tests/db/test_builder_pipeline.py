@@ -19,6 +19,7 @@ from app.integrations.embeddings.fake import FakeEmbeddingProvider
 from app.integrations.vector.memory import MemoryVectorStore
 from app.jobs.runner import process_job
 from app.main import create_app
+from app.models.audit_log import AuditLog
 from app.models.builder import (
     BuilderRun,
     GuardrailOverride,
@@ -542,6 +543,10 @@ async def test_full_walkthrough_to_an_approved_proposal(builder, db_session, llm
         f"/proposals/{draft['id']}/status", headers=builder.headers, json={"status": "draft"}
     )
     assert resp.status_code == 409 and resp.json()["error"]["code"] == "invalid_transition"
+    # 15B: one audit entry per successful override and status change; refusals write none.
+    logged = (await db_session.scalars(select(AuditLog.action).order_by(AuditLog.seq))).all()
+    assert logged.count("proposal.override") == len(draft["lint"]["violations"])
+    assert logged.count("proposal.status") == 2
 
 
 async def test_override_needs_a_reason(builder):
@@ -573,6 +578,14 @@ async def test_override_needs_a_reason(builder):
     assert resp.status_code == 422
 
 
+async def audit_count(builder, action):
+    # The audit log (15B) of the builder's workspace.
+    session = builder.db
+    return await session.scalar(
+        select(func.count()).select_from(AuditLog).where(AuditLog.action == action)
+    )
+
+
 async def test_impact_overrides_make_a_new_version(builder):
     await through_proposal(builder)
     automation = (await builder.get("/builder/automation")).json()[0]
@@ -591,6 +604,7 @@ async def test_impact_overrides_make_a_new_version(builder):
     assert after["version"] == before["version"] + 1
     row = next(w for w in after["workload"] if w["automation_id"] == automation["id"])
     assert row["inputs"]["people"]["basis"] == "confirmed"
+    assert await audit_count(builder, "impact.override") == 1
     resp = await builder.client.put(
         f"{builder.base}/builder/impact/overrides",
         headers=builder.headers,
@@ -696,6 +710,7 @@ async def test_html_export_has_every_section_and_no_price(builder, db_session, t
     assert "Acme Software" in html and "hello@acme.example" in html
     assert "price_band" not in html and "day_rate" not in html
     assert "<li>" in html and "font/ttf;base64," in html
+    assert await audit_count(builder, "proposal.export") == 1
     resp = await builder.client.get(
         f"/proposals/{proposal['id']}/export", headers=tenant.headers_b, params={"format": "html"}
     )

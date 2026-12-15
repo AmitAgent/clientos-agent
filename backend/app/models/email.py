@@ -16,6 +16,7 @@ from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstrai
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.crypto import EncryptedText
 from app.db.base import Model, TenantScopedMixin
 
 
@@ -57,7 +58,7 @@ class UnmatchedEmail(TenantScopedMixin, Model):
     from_address: Mapped[str] = mapped_column(String(320))
     to_address: Mapped[str | None] = mapped_column(String(320), default=None)
     subject: Mapped[str | None] = mapped_column(String(500), default=None)
-    body: Mapped[str] = mapped_column(Text, default="")
+    body: Mapped[str] = mapped_column(EncryptedText, default="")  # encrypted (15C)
     source: Mapped[str] = mapped_column(String(50))
     auto_reply: Mapped[bool] = mapped_column(default=False)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -207,27 +207,30 @@ async def honor_stop(
     workspace_id: uuid.UUID,
     phone: str,
     contact: OrganizationContact | None,
+    channel: str = "whatsapp",
 ) -> None:
-    """Suppress the number on WhatsApp; withdraw what is waiting to go to them there."""
+    """Suppress the number on the channel (WhatsApp, or SMS in 17A); withdraw what is waiting
+    to go to them there."""
+    name = "SMS" if channel == "sms" else "WhatsApp"
     await consent.add_suppression(
         session,
         workspace_id,
         identifier_type="phone",
         value=phone,
-        channel=SuppressionChannel.WHATSAPP.value,
+        channel=SuppressionChannel(channel).value,
         source=SuppressionSource.REPLY.value,
-        reason="Asked to stop on WhatsApp.",
+        reason=f"Asked to stop on {name}.",
         organization_id=contact.organization_id if contact else None,
     )
     if contact is None:
         return
-    contact.whatsapp_opt_in = False
-    reason = "They asked to stop on WhatsApp."
+    setattr(contact, f"{channel}_opt_in", False)
+    reason = f"They asked to stop on {name}."
     for log in await session.scalars(
         select(CommunicationLog).where(
             CommunicationLog.workspace_id == workspace_id,
             CommunicationLog.contact_id == contact.id,
-            CommunicationLog.channel == "whatsapp",
+            CommunicationLog.channel == channel,
             CommunicationLog.direction == Direction.OUTBOUND.value,
             CommunicationLog.status == MessageStatus.QUEUED.value,
         )
@@ -238,7 +241,7 @@ async def honor_stop(
         select(MessageDraft).where(
             MessageDraft.workspace_id == workspace_id,
             MessageDraft.contact_id == contact.id,
-            MessageDraft.channel == "whatsapp",
+            MessageDraft.channel == channel,
             MessageDraft.is_current.is_(True),
             MessageDraft.status.in_(
                 [
@@ -256,7 +259,7 @@ async def honor_stop(
         select(AssistedTask).where(
             AssistedTask.workspace_id == workspace_id,
             AssistedTask.contact_id == contact.id,
-            AssistedTask.channel == "whatsapp",
+            AssistedTask.channel == channel,
             AssistedTask.status == TaskStatus.OPEN.value,
         )
     ):

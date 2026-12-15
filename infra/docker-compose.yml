@@ -73,6 +73,67 @@ services:
       timeout: 3s
       retries: 20
 
+  # --- The application itself, from the 15F images (profile "app") -------------------------
+  # Build and start:  make images && docker compose -f infra/docker-compose.yml \
+  #   --env-file infra/.env --profile app up -d
+  # Development values only. The UI is on http://127.0.0.1:3001, the API on :8001, so they do
+  # not clash with `make backend-dev` / `make frontend-dev`.
+  migrate:
+    profiles: ["app"]
+    image: clientos-backend:${BACKEND_TAG:-local}
+    command: ["migrate"]
+    environment: &backend-env
+      APP_ENV: development
+      LOG_JSON: "true"
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-clientos}:${POSTGRES_PASSWORD:-clientos_dev_password}@postgres:5432/${POSTGRES_DB:-clientos}
+      REDIS_URL: redis://redis:6379/0
+      QDRANT_URL: http://qdrant:6333
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      CORS_ORIGINS: http://127.0.0.1:3001,http://localhost:3001
+      PUBLIC_BASE_URL: http://127.0.0.1:8001
+      APP_BASE_URL: http://127.0.0.1:3001
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    profiles: ["app"]
+    image: clientos-backend:${BACKEND_TAG:-local}
+    command: ["api"]
+    container_name: clientos-api
+    mem_limit: 512m
+    environment: *backend-env
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    profiles: ["app"]
+    image: clientos-backend:${BACKEND_TAG:-local}
+    command: ["worker"]
+    container_name: clientos-worker
+    mem_limit: 512m
+    environment: *backend-env
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    profiles: ["app"]
+    image: clientos-frontend:${FRONTEND_TAG:-local}
+    container_name: clientos-web
+    mem_limit: 256m
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      api: { condition: service_healthy }
+
 volumes:
   clientos_postgres_data:
   clientos_redis_data:

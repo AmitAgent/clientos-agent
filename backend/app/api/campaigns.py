@@ -9,12 +9,13 @@ the campaign is refused (409 ``already_in_campaign`` when nothing new was added)
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, CurrentWorkspace
+from app.api.deps import CurrentUser, CurrentWorkspace, audit_action
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.campaign import Campaign, CampaignTarget, TargetStatus
 from app.models.message_draft import MessageDraft
@@ -35,7 +36,7 @@ from app.schemas.campaign import (
 from app.services import campaigns as service
 from app.services.tenancy import scoped_select
 
-router = APIRouter(prefix="/campaigns", tags=["campaigns"])
+router = APIRouter(prefix="/campaigns", tags=["campaigns"], dependencies=Authorized)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 TargetStatusName = Annotated[str | None, Query(max_length=20)]
@@ -53,6 +54,7 @@ def read_campaign(campaign: Campaign, counts: dict[str, int]) -> CampaignRead:
         window_start_hour=campaign.window_start_hour,
         window_end_hour=campaign.window_end_hour,
         criteria=campaign.criteria or {},
+        voice_script=campaign.voice_script or {},
         started_at=campaign.started_at,
         paused_at=campaign.paused_at,
         completed_at=campaign.completed_at,
@@ -118,11 +120,23 @@ async def update_campaign(
 
 @router.post("/{campaign_id}/status", response_model=CampaignRead)
 async def change_status(
-    campaign_id: uuid.UUID, body: CampaignAction, workspace: CurrentWorkspace, session: Session
+    campaign_id: uuid.UUID,
+    body: CampaignAction,
+    request: Request,
+    workspace: CurrentWorkspace,
+    session: Session,
 ) -> CampaignRead:
     """activate (draft), pause (active), resume (paused), complete, archive."""
     campaign = await service.get_campaign(session, workspace.id, campaign_id)
     await service.change_status(session, campaign, body.action)
+    await audit_action(
+        request,
+        session,
+        "campaign.status",
+        target_type="campaign",
+        target_id=campaign.id,
+        details={"action": body.action},
+    )
     await session.commit()
     return await campaign_read(session, campaign)
 

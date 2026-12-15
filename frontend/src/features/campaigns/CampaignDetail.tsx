@@ -35,6 +35,8 @@ import {
   label,
   useCampaignRefresh,
 } from "@/features/campaigns/ui";
+import { VoiceScriptForm } from "@/features/calls/VoiceScriptForm";
+import { useCan } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 50;
@@ -60,6 +62,8 @@ const ACTIONS: Record<Campaign["status"], { action: CampaignAction; text: string
 /** One campaign (8D, 8F): status and controls, counts per target status, the target picker, and
  * the targets table with skip reasons, draft status, review and bulk approval. */
 export function CampaignDetail({ id }: { id: string }) {
+  const canEdit = useCan("outreach.edit");
+  const canApprove = useCan("outreach.approve");
   const router = useRouter();
   const params = useSearchParams();
   const openDraft = params.get("draft");
@@ -182,7 +186,7 @@ export function CampaignDetail({ id }: { id: string }) {
   if (campaign.isPending) return <Loading label="Loading campaign" />;
   if (campaign.isError) return <ErrorNote error={campaign.error} />;
   const c = campaign.data;
-  const editable = ["draft", "active", "paused"].includes(c.status);
+  const editable = canEdit && ["draft", "active", "paused"].includes(c.status);
   const approvable = (targets.data?.items ?? []).filter(
     (t) => t.draft_id && t.draft_status === "pending_approval",
   );
@@ -213,7 +217,7 @@ export function CampaignDetail({ id }: { id: string }) {
           {c.description && <p className="text-sm">{c.description}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
-          {ACTIONS[c.status].map(({ action, text }) => (
+          {(canApprove ? ACTIONS[c.status] : []).map(({ action, text }) => (
             <Button
               key={action}
               type="button"
@@ -226,6 +230,10 @@ export function CampaignDetail({ id }: { id: string }) {
           ))}
         </div>
       </div>
+
+      {c.channel === "voice" && (
+        <VoiceScriptForm campaignId={c.id} script={c.voice_script ?? {}} editable={editable} />
+      )}
 
       {c.status === "paused" && (
         <p
@@ -275,22 +283,26 @@ export function CampaignDetail({ id }: { id: string }) {
           >
             {generating ? "Writing drafts..." : `Write drafts (${c.counts.pending ?? 0} pending)`}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={approve.isPending || selected.size === 0}
-            onClick={() => approve.mutate()}
-          >
-            Approve selected ({selected.size})
-          </Button>
-          <Button
-            type="button"
-            disabled={send.isPending || c.status !== "active" || !c.counts.approved}
-            title={c.status !== "active" ? "Activate the campaign to send." : undefined}
-            onClick={() => send.mutate()}
-          >
-            Send approved ({c.counts.approved ?? 0})
-          </Button>
+          {canApprove && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={approve.isPending || selected.size === 0}
+                onClick={() => approve.mutate()}
+              >
+                Approve selected ({selected.size})
+              </Button>
+              <Button
+                type="button"
+                disabled={send.isPending || c.status !== "active" || !c.counts.approved}
+                title={c.status !== "active" ? "Activate the campaign to send." : undefined}
+                onClick={() => send.mutate()}
+              >
+                Send approved ({c.counts.approved ?? 0})
+              </Button>
+            </>
+          )}
         </div>
       )}
 

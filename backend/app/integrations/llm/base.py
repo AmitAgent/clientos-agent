@@ -190,7 +190,22 @@ def get_llm_client(settings: Settings, provider: str | None = None) -> LLMClient
             f"Unknown LLM provider '{name}'. Available providers: {listed}. "
             "Check LLM_PROVIDER in backend/.env."
         )
-    return factory(settings)
+    return _with_breaker(factory(settings), name)
+
+
+def _with_breaker(client: LLMClient, name: str) -> LLMClient:
+    """15D: an outage (``LLMUnavailable``) opens the provider's circuit breaker."""
+    from app.core.circuit import Guarded, get_breaker
+
+    return Guarded(
+        client,
+        get_breaker(f"llm:{name}"),
+        "generate",
+        counts=lambda exc: isinstance(exc, LLMUnavailable),
+        open_error=lambda b: LLMUnavailable(
+            f"The {name} model provider is failing; paused for {b.retry_after()}s (circuit open)."
+        ),
+    )
 
 
 def validate_request(messages: Sequence[Message], max_tokens: int, temperature: float) -> None:

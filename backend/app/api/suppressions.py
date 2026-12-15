@@ -9,12 +9,13 @@ logged; the record stays as history.
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, CurrentWorkspace
+from app.api.deps import CurrentUser, CurrentWorkspace, audit_action
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.organization import Organization
 from app.models.organization_contact import OrganizationContact
@@ -33,7 +34,7 @@ from app.schemas.consent import (
 from app.services import consent
 from app.services.tenancy import get_scoped, scoped_select
 
-router = APIRouter(prefix="/suppressions", tags=["suppressions"])
+router = APIRouter(prefix="/suppressions", tags=["suppressions"], dependencies=Authorized)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
@@ -151,6 +152,7 @@ async def get_suppression(
 async def remove_suppression(
     suppression_id: uuid.UUID,
     body: SuppressionRemove,
+    request: Request,
     user: CurrentUser,
     workspace: CurrentWorkspace,
     session: Session,
@@ -159,6 +161,14 @@ async def remove_suppression(
     if record is None:
         raise AppError("suppression_not_found", "Suppression not found.", 404)
     await consent.remove_suppression(session, record, user=user, reason=body.reason)
+    await audit_action(
+        request,
+        session,
+        "suppression.remove",
+        target_type="suppression",
+        target_id=record.id,
+        details={"identifier_type": record.identifier_type, "reason": body.reason},
+    )
     await session.commit()
     await session.refresh(record)
     return SuppressionRead.model_validate(record)

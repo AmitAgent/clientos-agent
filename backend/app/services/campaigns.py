@@ -159,6 +159,16 @@ async def evaluate(session: AsyncSession, campaign: Campaign, target: CampaignTa
     """Re-run the consent gate for a pending or skipped target."""
     org = await session.get(Organization, target.organization_id)
     assert org is not None
+    from app.services.clients import active_client
+
+    if await active_client(session, org.workspace_id, org.id) is not None:
+        # 18H: acquisition campaigns never go to active clients.
+        target.checked_at = now()
+        target.status = TargetStatus.SKIPPED.value
+        target.contact_id = None
+        target.blocks = [{"code": "active_client", "message": "An active client."}]
+        target.skip_reason = "An active client: acquisition campaigns skip clients."
+        return
     contact, decision = await consent.best_contact(session, org, campaign.channel)
     target.checked_at = now()
     target.blocks = [b.as_dict() for b in decision.blocks]

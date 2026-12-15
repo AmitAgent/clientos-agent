@@ -11,6 +11,7 @@ from app.api.deps import CurrentUser, CurrentWorkspace
 from app.api.organizations import DOMAIN_INDEX, Session, _get_organization
 from app.core.errors import AppError
 from app.core.events import ORGANIZATION_MERGE_REVERTED, ORGANIZATION_MERGED, dispatcher
+from app.core.permissions import Authorized
 from app.models.organization import Organization
 from app.models.organization_merge import OrganizationMerge
 from app.schemas.merge import MergeRead, MergeRequest, MergeResult
@@ -18,7 +19,7 @@ from app.schemas.organization import OrganizationRead
 from app.services.merge import merge_organizations, revert_merge
 from app.services.tenancy import scoped_select
 
-router = APIRouter(prefix="/organizations", tags=["organizations"])
+router = APIRouter(prefix="/organizations", tags=["organizations"], dependencies=Authorized)
 
 
 def _to_read(merge: OrganizationMerge, names: dict[uuid.UUID, str]) -> MergeRead:

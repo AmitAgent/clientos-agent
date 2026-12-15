@@ -1,0 +1,11 @@
+# Secret scan configuration (14F): the default rules, minus one known false positive.
+[extend]
+useDefault = true
+
+# LLM test cassettes key each recorded request by its SHA-256 ("key": "<64 hex>"): a hash of the
+# prompt, not a credential.
+[allowlist]
+description = "LLM cassette request hashes"
+condition = "AND"
+paths = ['''^backend/tests/fixtures/llm/.*\.json$''']
+regexes = ['''^[0-9a-f]{64}$''']

@@ -24,6 +24,7 @@ const schema = z.object({
   name: z.string().trim().min(1, "Name is required").max(300, "At most 300 characters"),
   industry: optional(100),
   website: optional(500),
+  contact_form_url: optional(500),
   phone: optional(50),
   country: optional(100),
   state: optional(100),
@@ -40,6 +41,7 @@ function toValues(org?: OrganizationDetail): Values {
     name: org?.name ?? "",
     industry: org?.industry ?? "",
     website: org?.website ?? "",
+    contact_form_url: org?.contact_form_url ?? "",
     phone: org?.phone_e164 ?? "",
     country: org?.country ?? "",
     state: org?.state ?? "",
@@ -106,6 +108,17 @@ export function OrganizationForm({ organization }: { organization?: Organization
         </Field>
         <Field label="Website" htmlFor="website" error={errors.website?.message}>
           <Input id="website" placeholder="example.com" {...register("website")} />
+        </Field>
+        <Field
+          label="Contact form page"
+          htmlFor="contact_form_url"
+          error={errors.contact_form_url?.message}
+        >
+          <Input
+            id="contact_form_url"
+            placeholder="https://example.com/contact"
+            {...register("contact_form_url")}
+          />
         </Field>
         <Field label="Phone" htmlFor="phone" error={errors.phone?.message}>
           <Input id="phone" placeholder="+91 98765 43210" {...register("phone")} />

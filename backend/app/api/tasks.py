@@ -14,13 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, CurrentWorkspace
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.assisted_task import AssistedTask, TaskStatus
 from app.schemas.whatsapp import AssistedTaskRead
 from app.services import dispatch
 from app.services.tenancy import get_scoped, scoped_select
 
-router = APIRouter(prefix="/tasks", tags=["tasks"])
+router = APIRouter(prefix="/tasks", tags=["tasks"], dependencies=Authorized)
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 

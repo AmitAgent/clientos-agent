@@ -10,10 +10,11 @@ from fastapi import APIRouter, Query
 
 from app.api.deps import CurrentUser
 from app.core.errors import AppError
+from app.core.permissions import Authorized
 from app.schemas.industry_packs import IndustryPackRead, IndustryPackSummary, PackList
 from app.services.industry_packs import HYPOTHESIS_NOTE, IndustryPack, get_packs, pack_for
 
-router = APIRouter(prefix="/industry-packs", tags=["industry-packs"])
+router = APIRouter(prefix="/industry-packs", tags=["industry-packs"], dependencies=Authorized)
 
 
 def summary(pack: IndustryPack) -> IndustryPackSummary:

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 
 import { Input } from "@/components/ui/input";
 import { Badge, Empty, ErrorNote, Loading } from "@/features/builder/ui";
@@ -13,6 +14,7 @@ import {
   type ConversationFilters,
   type ConversationSummary,
 } from "@/features/communications/conversation-client";
+import { pollWhenOffline, useLive } from "@/lib/realtime";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 50;
@@ -45,10 +47,11 @@ export function InboxPage() {
     limit: PAGE_SIZE,
     offset: page * PAGE_SIZE,
   };
+  const live = useLive();
   const list = useQuery({
     queryKey: ["conversations", filters],
     queryFn: () => listConversations(filters),
-    refetchInterval: 20000,
+    refetchInterval: pollWhenOffline(live, 20000),
   });
 
   const open = (id: string | null) => {
@@ -84,7 +87,19 @@ export function InboxPage() {
           <option value="">All channels</option>
           <option value="email">Email</option>
           <option value="whatsapp">WhatsApp</option>
+          <option value="voice">Calls</option>
+          <option value="sms">SMS</option>
+          <option value="linkedin">LinkedIn</option>
+          <option value="form">Website forms</option>
+          <option value="messenger">Messenger</option>
+          <option value="instagram">Instagram</option>
         </select>
+        <Link href="/communications/calls" className="text-sm underline">
+          Calls
+        </Link>
+        <Link href="/communications/channels" className="text-sm underline">
+          Channels
+        </Link>
         <div role="group" aria-label="Show" className="flex gap-1">
           {(
             [

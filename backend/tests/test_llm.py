@@ -226,7 +226,8 @@ async def test_api_key_never_appears_in_logs_or_errors(caplog):
 def test_provider_comes_from_config_only():
     settings = get_settings().model_copy(update={"llm_provider": "fake"})
     client = get_llm_client(settings)
-    assert isinstance(client, FakeLLMClient) and isinstance(client, LLMClient)
+    # Clients come wrapped in a circuit breaker (15D).
+    assert isinstance(client.wrapped, FakeLLMClient) and isinstance(client, LLMClient)
     assert client.models["fast"].model == f"fake:{settings.llm_model_fast}"
 
     groq_settings = settings.model_copy(
@@ -238,7 +239,7 @@ def test_provider_comes_from_config_only():
         }
     )
     real = get_llm_client(groq_settings)
-    assert isinstance(real, GroqClient)
+    assert isinstance(real.wrapped, GroqClient)
     assert real._api_key == KEY
     assert real._models["fast"].model == "llama-3.1-8b-instant"
     assert real._max_attempts == 5

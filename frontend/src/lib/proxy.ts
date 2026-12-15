@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 
 import { SESSION_COOKIE } from "@/lib/auth-constants";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+// Server only: API_URL at runtime (containers, 15F), else the build-time NEXT_PUBLIC_API_URL.
+const API_URL = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
 function fail(status: number, code: string, message: string) {
   return NextResponse.json({ error: { code, message } }, { status });
@@ -56,6 +57,11 @@ export async function forward(request: Request, backendPath: string, search = ""
   };
   const disposition = upstream.headers.get("content-disposition");
   if (disposition) responseHeaders["Content-Disposition"] = disposition;
+  // 15D: the backend's request id and rate limit hints reach the browser.
+  for (const name of ["x-request-id", "retry-after", "x-ratelimit-remaining"]) {
+    const value = upstream.headers.get(name);
+    if (value) responseHeaders[name] = value;
+  }
   return new NextResponse(await upstream.arrayBuffer(), {
     status: upstream.status,
     headers: responseHeaders,

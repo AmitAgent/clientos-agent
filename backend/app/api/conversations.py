@@ -31,6 +31,7 @@ from app.api.drafts import read_drafts
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.events import MESSAGE_RECEIVED, dispatcher
+from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.communication import (
     CommunicationLog,
@@ -59,12 +60,21 @@ from app.schemas.conversation import (
 )
 from app.schemas.draft import QueueResult, SendDecisionRead
 from app.schemas.whatsapp import AssistedTaskRead
-from app.services import communications, conversations, decline_handler, identity_resolution
+from app.services import (
+    communications,
+    conversations,
+    decline_handler,
+    identity_resolution,
+    notify,
+    qualification,
+)
+from app.services.conversations import ConversationDeps
 from app.services.dispatch import dispatch_message
+from app.services.escalation_rules import rule_triggers
 from app.services.replies import reply_sender
 from app.services.tenancy import get_scoped, scoped_select
 
-router = APIRouter(tags=["conversations"])
+router = APIRouter(tags=["conversations"], dependencies=Authorized)
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 OPEN_DRAFTS = (DraftStatus.PENDING_APPROVAL.value, DraftStatus.APPROVED.value)
@@ -453,8 +463,25 @@ async def correct_classification(
         )
         if log is not None and conversation is not None:
             actions.append(await decline_handler.handle(session, conversation, log, row))
+    elif label != previous and rule_triggers(label.value, ""):
+        # Corrected to a label the owner must handle (12A): escalate by the rules.
+        log = await session.get(CommunicationLog, row.communication_log_id)
+        conversation = (
+            await session.get(ConversationSession, row.session_id) if row.session_id else None
+        )
+        if log is not None and conversation is not None:
+            found = await qualification.after_classification(
+                session,
+                conversation,
+                log,
+                row,
+                ConversationDeps(settings=get_settings(), llm=None, knowledge=None),
+            )
+            if found:
+                actions.append(found)
     row.actions = actions
     await session.commit()
+    await notify.flush_pending(session)
     await session.refresh(row)
     return ClassificationRead.model_validate(row)
 

@@ -30,6 +30,8 @@ MARKERS = {
     "classify": "You sort replies a small software company receives",
     "summary": "You keep the notes for a sales conversation",
     "reply": "You draft replies for a small software company",
+    "qualify": "You decide whether the owner of a small software company must personally step in",
+    "handover": "You brief the owner of a small software company",
 }
 
 
