@@ -75,7 +75,7 @@ db-revision: ## Create a migration: make db-revision m="message"
 
 # --- Containers (15F) -------------------------------------------------------
 images: ## Build the backend and frontend images and print their sizes
-	@docker build -t clientos-backend:local --build-arg GIT_SHA=$$(git rev-parse --short HEAD) backend
+	@docker build -t clientos-backend:local --build-arg GIT_SHA=$$(git rev-parse --short HEAD) -f backend/Dockerfile .
 	@docker build -t clientos-frontend:local frontend
 	@docker image ls --format '{{.Repository}}:{{.Tag}}  {{.Size}}' | grep -E '^clientos-(backend|frontend):local'
 
