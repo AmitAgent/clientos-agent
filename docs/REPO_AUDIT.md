@@ -1,5 +1,7 @@
 # Repository Audit (subphase 1A)
 
+> **Historical snapshot.** This describes the repository on 2026-12-10, before any application code existed. It is kept as the baseline 1A recorded. For the current state, see [IMPLEMENTATION_TRACKER.md](IMPLEMENTATION_TRACKER.md) and the [root README](../README.md).
+
 **Date:** 2026-12-10 · **Commit audited:** `8843e34` (docs: add ClientOS AI implementation roadmap)
 
 ## 1. What the repository contained

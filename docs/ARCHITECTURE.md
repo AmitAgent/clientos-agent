@@ -1,6 +1,6 @@
 # ClientOS AI — Architecture
 
-Living document. Created in subphase 1A from roadmap section 2; later subphases extend it (for example 1I documents the tenancy mixin).
+Living document. Created in subphase 1A from roadmap section 2 and extended by every later subphase; it now covers phases 1 to 19 as built. The code is the final authority where the two differ.
 
 ## Repository layout
 

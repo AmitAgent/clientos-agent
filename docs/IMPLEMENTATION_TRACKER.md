@@ -4,9 +4,11 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 **Statuses:** `Pending`, `In Progress`, `Blocked`, `Partial`, `Done`, `Deferred`. Update the Status column only after the subphase completion criteria are all met. Splitting a subphase adds rows `<ID>.1`, `<ID>.2` and keeps the original row as the parent.
 
-**Progress:** 88 of 136 subphases done (104 MVP, 32 post-MVP).
+**Progress:** 88 of 136 subphases `Done`, 46 `Partial`, 2 `Blocked` (104 MVP, 32 post-MVP). Every subphase has code in `main`. `Partial` means built and tested with fakes (or in CI) but still waiting for a real-provider run, a browser check or the owner's input; it does not mean unfinished code. Phases 1 to 14: 69 Done, 35 Partial. Phases 15 to 19: 19 Done, 11 Partial, 2 Blocked.
 
-**Next subphase:** 15A, the first post-MVP subphase. Before the MVP is signed off: 14G needs the dry run to owned mailboxes and the pilot recorded in docs/MVP_ACCEPTANCE.md; 14E needs the browser journey extended past the pipeline run (draft approval, reply, intervention) against a stack with real providers or a scripted fake model. Still open from earlier phases: 13F needs a browser check (12A needs its false-negative review on real replies and 12C a real-model briefing run; 12F needs a browser check; 12G needs the ICS file opened in a calendar app; 11B, 11E need real-model runs and 11B a manual opt-out and complaint recall review; 11F needs the owner to approve knowledge/company/objections.md; 11G needs a browser check; 10A needs a Meta webhook verified through a tunnel; 2I, 3A, 4B, 4C, 4E, 6B, 6D, 6E, 6G, 6H, 6K, 6P, 8E and 9B need their manual real-provider runs; 4G, 5D, 6N, 6O, 7C, 8D and 8F need a browser check; 5E needs the owner's company knowledge; 9F needs the guide followed for the owner's domain)
+**Next work:** verification, not new features. In order: (1) set `LLM_PROVIDER=groq` and `SEARCH_PROVIDER=tavily` with keys and run the research and builder pipeline on one real organization (closes the real-model runs); (2) click through the screens marked below as needing a browser check; (3) fill in `knowledge/company/*.md` and run `make knowledge-import`; (4) run the dry run and pilot in `docs/MVP_ACCEPTANCE.md` (14G); (5) the Cloud Run deployment (15G) and real voice calls (16D) once the owner has the accounts (see Blocked items).
+
+**Open items by subphase.** Before the MVP is signed off: 14G needs the dry run to owned mailboxes and the pilot recorded in docs/MVP_ACCEPTANCE.md; 14E needs the browser journey extended past the pipeline run (draft approval, reply, intervention) against a stack with real providers or a scripted fake model. Still open from earlier phases: 13F needs a browser check (12A needs its false-negative review on real replies and 12C a real-model briefing run; 12F needs a browser check; 12G needs the ICS file opened in a calendar app; 11B, 11E need real-model runs and 11B a manual opt-out and complaint recall review; 11F needs the owner to approve knowledge/company/objections.md; 11G needs a browser check; 10A needs a Meta webhook verified through a tunnel; 2I, 3A, 4B, 4C, 4E, 6B, 6D, 6E, 6G, 6H, 6K, 6P, 8E and 9B need their manual real-provider runs; 4G, 5D, 6N, 6O, 7C, 8D and 8F need a browser check; 5E needs the owner's company knowledge; 9F needs the guide followed for the owner's domain)
 
 ## Master checklist
 
@@ -151,19 +153,21 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 
 ## MVP milestones
 
+`Partial` here means the milestone's code is built and the remaining subphases wait for real-provider runs or browser checks.
+
 | Milestone | Focus | Subphases | Status |
 |---|---|---|---|
-| M1 | Foundation | 1A, 1B, 1C, 1D, 1E, 1F, 1G, 1H, 1I, 1J, 1K | In Progress |
-| M2 | Organizations (manual path) | 2A, 2B, 2C, 2D, 2E, 2F, 2G | Pending |
-| M3 | AI platform core | 3A, 3B, 3C, 3D, 3E, 3F | Pending |
-| M4 | Organization intelligence | 4A, 4B, 4C, 4D, 4E, 4F, 4G | Pending |
-| M5 | Knowledge base and industry packs | 5A, 5B, 5C, 5D, 5E | Pending |
-| M6 | AI Software Solution Builder | 6A, 6B, 6C, 6D, 6E, 6F, 6G, 6H, 6I, 6J, 6K, 6L, 6M, 6N, 6O, 6P | In Progress |
-| M7 | Basic lead CRM | 7A, 7B, 7C | In Progress |
-| M8 | Discovery (optional before pilot) | 2H, 2I, 2J | Pending |
-| M9 | Outreach and channels | 8A, 8B, 8C, 8D, 8E, 8F, 8G, 9A, 9B, 9C, 9D, 9E, 9F, 9G, 9H, 10A, 10B, 10C, 10D | In Progress |
-| M10 | Conversations and human intervention | 11A, 11B, 11C, 11D, 11E, 11F, 11G, 12A, 12B, 12C, 12D, 12E, 12F, 12G | In Progress |
-| M11 | Orchestration and release | 13A, 13B, 13C, 13D, 13E, 13F, 14A, 14B, 14C, 14D, 14E, 14F, 14G | In Progress |
+| M1 | Foundation | 1A, 1B, 1C, 1D, 1E, 1F, 1G, 1H, 1I, 1J, 1K | Done |
+| M2 | Organizations (manual path) | 2A, 2B, 2C, 2D, 2E, 2F, 2G | Done |
+| M3 | AI platform core | 3A, 3B, 3C, 3D, 3E, 3F | Partial (5 of 6 done) |
+| M4 | Organization intelligence | 4A, 4B, 4C, 4D, 4E, 4F, 4G | Partial (3 of 7 done) |
+| M5 | Knowledge base and industry packs | 5A, 5B, 5C, 5D, 5E | Partial (3 of 5 done) |
+| M6 | AI Software Solution Builder | 6A, 6B, 6C, 6D, 6E, 6F, 6G, 6H, 6I, 6J, 6K, 6L, 6M, 6N, 6O, 6P | Partial (7 of 16 done) |
+| M7 | Basic lead CRM | 7A, 7B, 7C | Partial (2 of 3 done) |
+| M8 | Discovery (optional before pilot) | 2H, 2I, 2J | Partial (2 of 3 done) |
+| M9 | Outreach and channels | 8A, 8B, 8C, 8D, 8E, 8F, 8G, 9A, 9B, 9C, 9D, 9E, 9F, 9G, 9H, 10A, 10B, 10C, 10D | Partial (13 of 19 done) |
+| M10 | Conversations and human intervention | 11A, 11B, 11C, 11D, 11E, 11F, 11G, 12A, 12B, 12C, 12D, 12E, 12F, 12G | Partial (6 of 14 done) |
+| M11 | Orchestration and release | 13A, 13B, 13C, 13D, 13E, 13F, 14A, 14B, 14C, 14D, 14E, 14F, 14G | Partial (10 of 13 done) |
 
 ## Blocked or deferred items
 
@@ -301,3 +305,4 @@ Source of truth for progress. Details for every ID are in `docs/IMPLEMENTATION_R
 | 2026-12-13 | 19C | Quality: classification accuracy from corrections (a correction changes it, tested), opportunity and proposal acceptance, actual vs estimate, guardrail findings. |
 | 2026-12-13 | 19D | Analytics page (Partial: not viewed in a browser): filters, funnel tiles, daily chart with hover and table view (palette validated light and dark), breakdowns, costs, quality; CSV export of each report (tested). |
 | 2026-12-13 | 19E | Monitoring in Settings: queue, failures with the last failed jobs, providers, AI spend against the budget; a failed job shows up (tested). |
+| 2026-12-15 | all | Documentation sync with the code in `main` (no code changed, no status changed): rewrote the root, backend, frontend, infra and knowledge READMEs; added running-the-app, real-provider and built-image sections to docs/DEV_SETUP.md; marked docs/REPO_AUDIT.md as a historical snapshot; rewrote the Progress header and the milestone table of this tracker from the checklist (88 Done, 46 Partial, 2 Blocked). Checked in a Linux sandbox from a fresh clone: all migrations apply to an empty Postgres; ruff and mypy (309 files) clean; the backend suite passes except the 5 tests that need the Mailpit container; the MVP end-to-end and security suites pass; frontend typecheck, ESLint and `next build` pass; API login, workspace, organization create and list endpoints answered over HTTP. Not run: a browser, any real provider, Docker, or the Mailpit tests, so no Partial row was closed. |
