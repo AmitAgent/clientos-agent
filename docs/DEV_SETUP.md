@@ -1,6 +1,6 @@
 # ClientOS AI — Developer Setup
 
-Living document. Extended by later subphases (backend 1C, frontend 1E, and so on).
+Living document. Covers running the whole stack locally. For what each part does, see the [root README](../README.md); for the current state of every subphase, see [IMPLEMENTATION_TRACKER.md](IMPLEMENTATION_TRACKER.md).
 
 ## Prerequisites
 
@@ -29,7 +29,7 @@ Per-service limits in `infra/docker-compose.yml`:
 | Mailpit | 64 MB | fake SMTP inbox |
 | Qdrant 1.15 | 768 MB | vector store for the knowledge base (5A); about 160 MB idle |
 
-The backend, worker and Next.js run on the host, not in containers.
+By default the backend, worker and Next.js run on the host, not in containers. The `app` Compose profile can run them as containers too (see "Running the built images").
 
 ## Local infrastructure
 
@@ -56,7 +56,7 @@ All ports bind to `127.0.0.1` only. Credentials in `.env.example` are dev-only.
 make infra-verify
 ```
 
-This runs the three checks from the 1B test plan: `SELECT 1` through `psql` returns `1`, `redis-cli ping` returns `PONG`, and the Mailpit UI answers on port 8025. The equivalent manual commands are:
+This checks Postgres (`SELECT 1` through `psql`), Redis (`PONG`), the Mailpit UI on port 8025 and Qdrant on port 6333. The equivalent manual commands for the first three are:
 
 ```bash
 docker exec clientos-postgres psql -U clientos -d clientos -tAc "SELECT 1"
@@ -160,3 +160,47 @@ pre-commit install
 ```
 
 Before merging to `main`, confirm the GitHub Actions run is green.
+
+## Running the whole app locally
+
+Use three terminals after `make infra-up`, `make db-migrate` and `make create-user`:
+
+```bash
+make backend-dev     # API on :8000
+make worker          # research, builder, sends, imports and notifications run here
+make frontend-dev    # dashboard on :3000
+```
+
+The worker is required for anything that shows a progress bar (research, builder stages, pipeline runs, CSV import, outreach drafts, email and WhatsApp sends). If a run sits at "queued", the worker is not running.
+
+With the default `fake` providers the whole flow works offline: add an organization, start a pipeline run from its profile, and review the generated research, proposal and drafts. The fake model returns canned output, so the content is only useful for checking that the screens and gates work.
+
+## Using real providers
+
+Set these in `backend/.env`, restart the API and worker, then run the matching smoke command.
+
+| Provider | Settings | Check |
+|---|---|---|
+| LLM | `LLM_PROVIDER=groq`, `GROQ_API_KEY` | `make llm-smoke p=groq tier=smart q="hello"` |
+| Search | `SEARCH_PROVIDER=tavily`, `TAVILY_API_KEY` | `make search q="Name" c=City p=tavily` |
+| Embeddings | `EMBEDDING_PROVIDER`, `EMBEDDING_API_KEY` | upload a document on the Knowledge page and wait for "indexed" |
+| Discovery | `DISCOVERY_PROVIDER=google_places`, `GOOGLE_PLACES_API_KEY` | `make discover p=google_places n=5` |
+| Email | SES settings in `docs/EMAIL_SETUP.md` | Settings, Integrations, send a test email |
+
+Then fill in `knowledge/company/*.md` and run `make knowledge-import approve=1 w=<workspace-id>` so drafts and proposals are grounded in your own services and pricing (`docs/KNOWLEDGE_SETUP.md`). Settings, Integrations shows the status of every provider without exposing keys.
+
+## Running the built images
+
+```bash
+make images     # build the backend and frontend images and print their sizes
+make app-up     # UI on http://localhost:3001, API on http://localhost:8001
+make app-down
+```
+
+## Browser test (14E)
+
+With a stack running, `E2E_BASE_URL=http://localhost:3000 E2E_EMAIL=... E2E_PASSWORD=... make e2e-ui` runs the Playwright journey in `frontend/e2e/`.
+
+## Backups and recovery
+
+`make backup to=./backups` dumps Postgres and snapshots Qdrant; `make restore-drill` restores into a scratch database and compares every table. See `docs/RUNBOOK.md`.
