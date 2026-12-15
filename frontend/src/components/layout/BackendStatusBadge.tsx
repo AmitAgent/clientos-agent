@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type Status = "checking" | "online" | "offline";
@@ -23,7 +22,8 @@ export function BackendStatusBadge() {
 
     async function check() {
       try {
-        await api.health();
+        const res = await fetch("/api/health", { cache: "no-store" });
+        if (!res.ok) throw new Error("unhealthy");
         if (!cancelled) setStatus("online");
       } catch {
         if (!cancelled) setStatus("offline");
