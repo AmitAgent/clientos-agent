@@ -4,6 +4,7 @@
 #   Worker:     docker run clientos-backend worker
 #   Migrations: docker run clientos-backend migrate
 #   Backup:     docker run -e BACKUP_TARGET=gs://bucket/env clientos-backend backup
+#   API+worker: docker run clientos-backend all                 (free tier, one container)
 # Configuration comes from environment variables only (no .env in the image).
 
 ARG PYTHON_VERSION=3.13
@@ -24,7 +25,7 @@ FROM python:${PYTHON_VERSION}-slim AS runtime
 # Chromium renders proposal PDFs (6O); fonts keep Hindi text readable. Set
 # --build-arg WITH_CHROMIUM=false for a smaller image without PDF export.
 # postgresql-client gives pg_dump / pg_restore for backups (15H).
-ARG WITH_CHROMIUM=true
+ARG WITH_CHROMIUM=false
 RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-client \
     && if [ "$WITH_CHROMIUM" = "true" ]; then \
