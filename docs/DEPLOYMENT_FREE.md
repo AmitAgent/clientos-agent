@@ -12,7 +12,7 @@ long-running AI jobs finish reliably here.
 | API and worker | Render Free web service (Docker, `backend/`, command `all`) | One container, one process each for FastAPI and ARQ |
 | PostgreSQL | Neon Free | Direct host, `ssl=require` |
 | Redis | Render Key Value Free | Internal URL; data can be wiped on restart |
-| Vectors | Qdrant Cloud Free | Suspends after 1 week unused, deleted after 4 |
+| Vectors | None for now (`VECTOR_STORE=memory`) | Nothing persisted; Qdrant Cloud later (it asks for a payment method even for a free cluster) |
 | CI | GitHub Actions (`ci.yml`) | `deploy.yml` targets Cloud Run: leave it disabled here |
 
 ## Limits that shape the design (checked December 2026; re-check before relying on them)
@@ -23,7 +23,7 @@ long-running AI jobs finish reliably here.
   Keep the compute at 0.25 CU.
 - **Upstash (not used):** 500K commands per month. ARQ polls every 0.5s by default, so it would
   use the quota in days. Adding a card upgrades the database to pay-as-you-go.
-- **Qdrant:** free cluster is 1 GB RAM. Open the dashboard at least once a week.
+- **Qdrant (deferred):** creating a free cluster now requires a payment method (shown as not charged). A free cluster suspends after 1 week unused and is deleted after 4.
 
 Consequences: no uptime pinger (keeping both services awake exceeds the hours and keeps Neon
 running); nightly cron jobs (purges, billing reminders, cost sync) only run if the service is
@@ -42,7 +42,9 @@ awake at that time; the first request after idle is slow.
    cd backend
    DATABASE_URL='postgresql+asyncpg://...?ssl=require' uv run alembic upgrade head
    ```
-5. **Qdrant Cloud.** Create a Free cluster; keep the URL and an API key.
+5. **Qdrant (skipped for now).** Use `VECTOR_STORE=memory`. Knowledge indexing and retrieval are
+   lost whenever the service sleeps or restarts, so knowledge-based features come back empty
+   until you re-upload. See "Adding Qdrant later".
 6. **Render Key Value.** Free plan, same region as the services; keep the *internal* URL.
 7. **Backend service.** New Web Service, Docker, root `backend`, Free, Docker Command `all`
    (if Render replaces the entrypoint, use `docker-entrypoint.sh all`), health check `/health`.
@@ -63,7 +65,7 @@ awake at that time; the first request after idle is slow.
 | `JWT_SECRET`, `FIELD_ENCRYPTION_KEYS`, `METRICS_TOKEN` | generated in step 2 |
 | `FORWARDED_ALLOW_IPS` | `*` |
 | `WEB_CONCURRENCY` | `1` |
-| `VECTOR_STORE`, `QDRANT_URL`, `QDRANT_API_KEY` | `qdrant`, cluster URL, key |
+| `VECTOR_STORE` | `memory` (leave `QDRANT_URL` and `QDRANT_API_KEY` unset) |
 | `LLM_PROVIDER`, `GROQ_API_KEY` | `groq`, your key |
 | `SEARCH_PROVIDER`, `TAVILY_API_KEY` | `tavily` and key, or leave `fake` |
 | `EMBEDDING_PROVIDER`, `EMBEDDING_API_KEY` | your provider, or leave `fake` |
@@ -102,7 +104,15 @@ workspaces and confirm neither can read the other's data.
 | Container killed or restarting | Out of 512 MB RAM: check `WEB_CONCURRENCY=1` and a Chromium-free image |
 | Login works, pages fail | Wrong `API_URL` or `CORS_ORIGINS` |
 | Jobs stay queued | Worker not running (read the startup logs) or Redis URL wrong |
-| Vectors missing | Qdrant cluster suspended: reactivate it and re-ingest knowledge |
+| Knowledge or retrieval empty | Expected with `VECTOR_STORE=memory` after a sleep or restart: re-upload the knowledge. With Qdrant: cluster suspended, reactivate it and re-ingest |
+
+## Adding Qdrant later
+
+1. Create a Free cluster at cloud.qdrant.io (a payment method is required, free clusters are not
+   charged; choose Seoul, the closest free region to Singapore) and an API key.
+2. On the backend service set `VECTOR_STORE=qdrant`, `QDRANT_URL` and `QDRANT_API_KEY`.
+3. Re-ingest the knowledge documents from the dashboard.
+4. Open the Qdrant dashboard at least weekly so the cluster does not suspend.
 
 ## Leaving the free tier
 
