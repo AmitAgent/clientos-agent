@@ -4,21 +4,21 @@ Next.js (App Router) + TypeScript + Tailwind + shadcn/ui dashboard with TanStack
 
 ## Sections
 
-| Section | Route | Source |
-|---|---|---|
-| Overview | `/` | `features/overview` |
-| Organizations (list, new, profile with Research, Solutions, Lead, Communications, Contacts tabs) | `/organizations` | `features/organizations`, `research`, `builder`, `leads`, `communications` |
-| AI Software Builder | `/builder?org=<id>` | `features/builder`, `features/proposals` |
-| Campaigns (list, 3-step wizard, detail with draft approval) | `/campaigns` | `features/campaigns` |
-| Communications (inbox, calls, channels) | `/communications` | `features/communications`, `calls`, `channels` |
-| Leads and CRM (board and table) | `/leads` | `features/leads` |
-| Human Intervention | `/intervention` | `features/intervention` |
-| Clients and Reputation | `/clients` | `features/clients` |
-| Projects and Delivery | `/projects` | `features/clients` |
-| Support and Maintenance | `/support` | `features/clients` |
-| Analytics | `/analytics` | `features/analytics` |
-| Agent Management (agents, knowledge, runs) | `/agents`, `/agents/knowledge`, `/agents/executions` | `features/agents`, `features/knowledge` |
-| Settings (integrations, policy, members, audit log, notifications) | `/settings` | `features/settings`, `features/access` |
+| Section                                                                                          | Route                                                | Source                                                                     |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------- | -------------------------------------------------------------------------- |
+| Overview                                                                                         | `/`                                                  | `features/overview`                                                        |
+| Organizations (list, new, profile with Research, Solutions, Lead, Communications, Contacts tabs) | `/organizations`                                     | `features/organizations`, `research`, `builder`, `leads`, `communications` |
+| AI Software Builder                                                                              | `/builder?org=<id>`                                  | `features/builder`, `features/proposals`                                   |
+| Campaigns (list, 3-step wizard, detail with draft approval)                                      | `/campaigns`                                         | `features/campaigns`                                                       |
+| Communications (inbox, calls, channels)                                                          | `/communications`                                    | `features/communications`, `calls`, `channels`                             |
+| Leads and CRM (board and table)                                                                  | `/leads`                                             | `features/leads`                                                           |
+| Human Intervention                                                                               | `/intervention`                                      | `features/intervention`                                                    |
+| Clients and Reputation                                                                           | `/clients`                                           | `features/clients`                                                         |
+| Projects and Delivery                                                                            | `/projects`                                          | `features/clients`                                                         |
+| Support and Maintenance                                                                          | `/support`                                           | `features/clients`                                                         |
+| Analytics                                                                                        | `/analytics`                                         | `features/analytics`                                                       |
+| Agent Management (agents, knowledge, runs)                                                       | `/agents`, `/agents/knowledge`, `/agents/executions` | `features/agents`, `features/knowledge`                                    |
+| Settings (integrations, policy, members, audit log, notifications)                               | `/settings`                                          | `features/settings`, `features/access`                                     |
 
 `src/config/navigation.ts` is the single source of truth for the sidebar. `components/layout/PagePlaceholder.tsx` is no longer used by any page and can be deleted.
 
@@ -34,10 +34,10 @@ Next.js (App Router) + TypeScript + Tailwind + shadcn/ui dashboard with TanStack
 
 Copy `.env.example` to `.env.local`.
 
-| Variable | Used by | Default |
-|---|---|---|
-| `NEXT_PUBLIC_API_URL` | Build-time backend URL | `http://127.0.0.1:8000` |
-| `API_URL` | Server-side runtime override (containers) | falls back to `NEXT_PUBLIC_API_URL` |
+| Variable              | Used by                                   | Default                             |
+| --------------------- | ----------------------------------------- | ----------------------------------- |
+| `NEXT_PUBLIC_API_URL` | Build-time backend URL                    | `http://127.0.0.1:8000`             |
+| `API_URL`             | Server-side runtime override (containers) | falls back to `NEXT_PUBLIC_API_URL` |
 
 If the site is served from another origin, add it to `CORS_ORIGINS` in `backend/.env`.
 
