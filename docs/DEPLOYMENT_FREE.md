@@ -46,7 +46,7 @@ awake at that time; the first request after idle is slow.
    lost whenever the service sleeps or restarts, so knowledge-based features come back empty
    until you re-upload. See "Adding Qdrant later".
 6. **Render Key Value.** Free plan, same region as the services; keep the *internal* URL.
-7. **Backend service.** New Web Service, Docker, root `backend`, Free, Docker Command `all`
+7. **Backend service.** New Web Service, Docker, Root Directory empty (repo root), Dockerfile Path `./backend/Dockerfile`, Free, Docker Command `all`
    (if Render replaces the entrypoint, use `docker-entrypoint.sh all`), health check `/health`.
 8. **Frontend service.** New Web Service, Docker, root `frontend`, Free, health check `/login`,
    variable `API_URL` = the backend URL.

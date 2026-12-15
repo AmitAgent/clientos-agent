@@ -1,5 +1,5 @@
 # ClientOS AI backend (15F): one image for the API, the worker and migrations.
-#   docker build -t clientos-backend backend
+#   docker build -f backend/Dockerfile -t clientos-backend .   (context = repo root)
 #   API:        docker run clientos-backend                      (uvicorn on :8000)
 #   Worker:     docker run clientos-backend worker
 #   Migrations: docker run clientos-backend migrate
@@ -14,10 +14,10 @@ COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 # Dependencies first, so code changes do not reinstall them.
-COPY pyproject.toml uv.lock ./
+COPY backend/pyproject.toml backend/uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
-COPY . .
+COPY backend/ ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
@@ -35,7 +35,9 @@ RUN apt-get update \
 RUN groupadd --system app && useradd --system --gid app --home /app app
 WORKDIR /app
 COPY --from=build --chown=app:app /app /app
-COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# The app reads knowledge/ from one level above its own folder (BACKEND_DIR.parent).
+COPY --chown=app:app knowledge /knowledge
+COPY --chmod=755 backend/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

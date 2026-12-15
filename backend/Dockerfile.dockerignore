@@ -1,0 +1,16 @@
+# Build context is the repo root: send only backend/ and knowledge/.
+*
+!backend
+!knowledge
+backend/.venv
+backend/tests
+backend/evals
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
