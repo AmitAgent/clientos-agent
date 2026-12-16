@@ -7,16 +7,68 @@ doc_type: capabilities
 
 ## Overview
 
-TODO: What Institute OS is and who it is for, in one paragraph.
+Institute OS is our education ERP and SaaS product for schools and coaching institutes. It manages admissions, students and guardians, fees, attendance, exams, parent views, staff and notifications in one system. Release status: Institute OS has been built and tested in development only. No production release or real-client deployment is confirmed. Do not present any module as live or available to clients today. Describe them as built in development, and say that availability and fit are confirmed with the owner.
 
-## Modules
+## Status levels used in this document
 
-TODO: Each module (for example admissions, fees, attendance, exams, parent app) with what it does today. Leave out anything not yet released.
+Built and tested in development means the code is merged into the main branch with automated tests, but it has not been released to any client. Built with mock services only means the feature works against test stand-ins, not real accounts. Planned means it is on the roadmap and not built. Released to clients: none at this time.
+
+## Public website and admission enquiry (built and tested in development)
+
+A configurable public institute website with a contact form, and a public admission enquiry form with a staff list. Phone numbers need at least 10 digits. Everything public is closed by default and must be switched on.
+
+## Students, guardians and admissions (built and tested in development)
+
+Student and guardian records with verified links between them. Admission applications with duplicate review, admission numbers and enrollment.
+
+## Academic structure for schools and coaching (built and tested in development)
+
+School structure: academic years, classes, sections and subjects, with student placement. Coaching structure: courses and batches with timings, seats, subject links and batch assignments. Seed data and screens exist for both.
+
+## Staff and teachers (built and tested in development)
+
+Staff records with a home branch and account link. Teacher assignments to classes and batches, and a check for who can teach a group.
+
+## Fees, invoices, payments and receipts (built and tested in development)
+
+Fee heads and fee structures, fee accounts, invoice generation with balances, invoice cancellation and revisions. Payment recording with allocation and reversals. Receipts (including PDF) and finance reports. Amounts in the demo data are sample values.
+
+## Attendance (built and tested in development)
+
+Attendance sessions, marking, corrections and an owner view.
+
+## Exams and marks (built and tested in development)
+
+Grade scales, exams, marks entry, approval by a separate approver, and corrections.
+
+## Homework, resources, timetable and syllabus (built and tested in development)
+
+Homework and resource uploads with private storage, with parent view and downloads. Timetable with clash checks, syllabus units and lesson progress.
+
+## Parent portal and notices (built and tested in development)
+
+Guardian sign-in and read-only parent views of their own child: receipts, attendance and notices. Parents can set notification preferences.
+
+## Owner dashboard, tasks and approvals (built and tested in development)
+
+An owner dashboard with students, attendance and fee reports and waiting work. Tasks, temporary access grants, and an approval engine that includes fee changes.
+
+## Notifications and WhatsApp receipts (built with mock services only)
+
+WhatsApp receipt delivery with retries, consent checks, delivery status and resend. A notification system with settings, opt-outs, email channel and history. These run against mock providers only. No WhatsApp Business account and no email provider is connected, so real WhatsApp or email delivery is not available yet.
+
+## AI content workspace and YouTube connection (built with mock services only)
+
+An AI workspace for content with an AI budget guard, and a YouTube channel connection using Google sign-in with encrypted tokens. These run against mock services only. No AI provider key and no Google Cloud project are connected, so real AI or YouTube features are not available yet.
 
 ## Integrations
 
-TODO: Payment gateways, WhatsApp, SMS, accounting or other systems it connects to.
+Not verified with real accounts: WhatsApp Business, email delivery, Google and YouTube, and AI text providers. Payment gateways, SMS and accounting systems are not confirmed as built. Do not claim any integration is available.
 
 ## Limits
 
-TODO: What it does not do yet, so agents do not over-promise.
+- No production release or real-client deployment is confirmed.
+- A manual check on a real phone has not been done, and the final quality gate has not been run.
+- Real WhatsApp, email, AI and YouTube accounts are not connected.
+- Certificate automation, and video, thumbnail, live-broadcast and weekly autopilot AI features are planned only.
+- The platform runs as a web application. Do not promise automation percentages or savings.
