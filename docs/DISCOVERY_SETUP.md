@@ -41,6 +41,10 @@ The cost values are estimates, not invoices. **Check them against Google's curre
 [Places SKU details](https://developers.google.com/maps/billing-and-pricing/sku-details/places)** and adjust the
 settings if they changed. Failed requests are counted too, so the estimate errs high.
 
+Area search: Google restricts a text search only to a rectangle, so the provider searches the rectangle around the
+circle and drops places outside the radius. Dropped places still use up a call, so a run can cost more calls per
+organization added. Google returns at most 60 results per search: for a large area, run several smaller circles.
+
 Retries: 429 and 5xx responses and network errors are retried up to 3 attempts with exponential backoff (0.5 s,
 1 s). 400, 401 and 403 are not retried and surface as a readable `DiscoveryError`.
 
@@ -53,8 +57,8 @@ and the [Service Specific Terms](https://cloud.google.com/maps-platform/terms/ma
 - **Place IDs may be stored indefinitely.** The provider returns them as `source_ref`. Google recommends
   refreshing IDs older than 12 months.
 - **Other Places content (name, address, phone, website, category) must not be pre-fetched, cached or stored**
-  beyond the exceptions the terms allow. Latitude/longitude may be cached for at most 30 days; we do not request
-  them.
+  beyond the exceptions the terms allow. Latitude/longitude may be cached for at most 30 days. We request
+  them only in an area search, to check the distance, and never store them.
 - **Attribution**: Places data shown without a Google map must carry Google attribution. Every result has
   `attribution = "Data from Google Maps"`; the review UI (2J) must display it.
 

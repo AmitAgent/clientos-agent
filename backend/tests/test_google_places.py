@@ -4,10 +4,11 @@ import json
 
 import httpx
 import pytest
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from app.core.config import get_settings
 from app.integrations.discovery import DiscoveryError, get_provider
+from app.integrations.discovery.geo import bounding_box, distance_km
 from app.integrations.discovery.google_places import (
     ATTRIBUTION,
     SEARCH_FIELD_MASK,
@@ -15,7 +16,7 @@ from app.integrations.discovery.google_places import (
     build_query,
     map_place,
 )
-from app.schemas.discovery import DiscoveryCriteria
+from app.schemas.discovery import DiscoveryCriteria, SearchArea
 
 KEY = "test-key-123"
 CRITERIA = DiscoveryCriteria(
@@ -273,3 +274,61 @@ def test_factory_requires_a_key_and_reads_settings():
     assert isinstance(p, GooglePlacesProvider)
     assert p._api_key == "abc"
     assert p._max_cost == 0.2 and p._max_results == 15
+
+
+# --- Area search -------------------------------------------------------------------------------
+
+BIRAUL = SearchArea(latitude=25.95, longitude=86.25, radius_km=10)
+
+
+def at(i: int, latitude: float, longitude: float):
+    return place(i, location={"latitude": latitude, "longitude": longitude})
+
+
+def test_the_bounding_box_encloses_the_circle():
+    box = bounding_box(BIRAUL)
+    low, high = box["low"], box["high"]
+    for lat, lon in (
+        (low["latitude"], BIRAUL.longitude),
+        (high["latitude"], BIRAUL.longitude),
+        (BIRAUL.latitude, low["longitude"]),
+        (BIRAUL.latitude, high["longitude"]),
+    ):
+        assert 10 <= distance_km(BIRAUL.latitude, BIRAUL.longitude, lat, lon) < 10.3
+
+
+def test_the_bounding_box_can_cross_the_date_line():
+    box = bounding_box(SearchArea(latitude=0, longitude=179.99, radius_km=10))
+    assert box["low"]["longitude"] > 0 > box["high"]["longitude"] >= -180
+
+
+async def test_area_search_restricts_the_request_and_drops_places_outside_the_circle():
+    corner = bounding_box(BIRAUL)["high"]  # inside the rectangle, outside the circle
+    google = FakeGoogle(
+        {
+            "places": [
+                at(1, 25.96, 86.26),
+                at(2, corner["latitude"], corner["longitude"]),
+                place(3),  # no coordinates: the distance cannot be checked
+            ],
+            "nextPageToken": "more",
+        },
+        {"places": [at(4, 25.9, 86.25)]},
+    )
+    criteria = CRITERIA.model_copy(update={"area": BIRAUL})
+    result = await provider(google).discover(criteria)
+
+    assert [o.source_ref for o in result.organizations] == ["ChIJplace1", "ChIJplace4"]
+    first, second = google.bodies()
+    assert first["textQuery"] == "private school CBSE"
+    assert first["locationRestriction"] == {"rectangle": bounding_box(BIRAUL)}
+    assert second == {**first, "pageToken": "more"}
+    assert google.requests[0].headers["X-Goog-FieldMask"].endswith(",places.location")
+
+
+@pytest.mark.parametrize(
+    "bad", [{"latitude": 95}, {"longitude": 181}, {"radius_km": 0}, {"radius_km": 51}]
+)
+def test_impossible_areas_are_refused(bad):
+    with pytest.raises(ValidationError):
+        SearchArea(**{**BIRAUL.model_dump(), **bad})

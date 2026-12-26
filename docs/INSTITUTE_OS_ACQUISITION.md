@@ -25,7 +25,7 @@ When a fact changes, update the capability file and `backend/app/services/produc
 
 | Need | State | Where |
 |---|---|---|
-| Discovery of institutes | Exists (Google Places); free-text location, **no radius** | `services/discovery.py` |
+| Discovery of institutes | Exists (Google Places); free-text location or a radius | `services/discovery.py` |
 | CSV import, duplicate merge | Exists | `services/csv_import.py`, `services/duplicates.py` |
 | Research with sources | Exists | `services/research.py` |
 | Campaigns, approval, edit, reject | Exists | `services/campaigns.py`, `services/outreach.py` |
@@ -35,7 +35,7 @@ When a fact changes, update the capability file and `backend/app/services/produc
 | **Institute OS campaign mode** | **Added by this change** | `services/products.py` |
 | Contacts from discovery | **Missing**: add them by hand on the organization | |
 | Student strength and its source | Exists: form, list filter, CSV import, merge | `services/student_strength.py` |
-| Radius search | **Missing** (Phase 3) | |
+| Radius search | Exists: center and radius up to 50 km | `integrations/discovery/geo.py` |
 | Field-visit brief | **Missing** (Phase 4) | |
 | Onboarding handoff to Institute OS | **Missing**; lead-to-client conversion exists (Phase 5) | |
 
@@ -91,7 +91,9 @@ WhatsApp opt-in during the visit.
 
 1. Discover three times (location `Biraul, Bihar`, `Benipur, Bihar`, `Darbhanga, Bihar`; industry
    `Education`; target type `private school`), then again for `coaching institute`.
-2. Check distance and student strength by hand. Record strength on the
+   To search by distance instead, enter a center (latitude, longitude copied from Google Maps) and a
+   radius in km.
+2. Check student strength by hand. Record strength on the
    organization with its source and the date you checked it. Leave it empty when unknown; never
    estimate it. The app refuses a strength without a source.
 3. Add each office contact with its email, marked as publicly listed, and note where it came from.
@@ -112,7 +114,7 @@ Do one at a time, each with its own migration, tests and pull request.
 - **Phase 2, qualification (done):** `student_strength`, `student_strength_source`,
   `student_strength_verified_at` on organizations (migration `b7e2d5a91c34`; unknown stays empty),
   shown and filterable; CSV import columns.
-- **Phase 3, area search:** a latitude, longitude and radius option on discovery criteria, passed to
+- **Phase 3, area search (done):** a latitude, longitude and radius option on discovery criteria, passed to
   Google Places.
 - **Phase 4, visit brief:** a read-only page built from the organization, contacts, research,
   communications and product questions.

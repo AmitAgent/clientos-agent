@@ -2,11 +2,19 @@
 
 import { request } from "@/features/organizations/client";
 
+export interface SearchArea {
+  latitude: number;
+  longitude: number;
+  radius_km: number;
+}
+
 export interface DiscoveryCriteria {
   industry: string;
   location: string;
   target_type: string | null;
   keywords: string[];
+  /** Runs from before the area search have no value. */
+  area?: SearchArea | null;
   quantity: number;
 }
 

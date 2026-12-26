@@ -23,7 +23,13 @@ import httpx
 
 from app.core.config import Settings
 from app.integrations.discovery.base import DiscoveryError, register_provider
-from app.schemas.discovery import DiscoveredOrganization, DiscoveryCriteria, DiscoveryResult
+from app.integrations.discovery.geo import bounding_box, distance_km
+from app.schemas.discovery import (
+    DiscoveredOrganization,
+    DiscoveryCriteria,
+    DiscoveryResult,
+    SearchArea,
+)
 
 NAME = "google_places"
 SEARCH_URL = "https://places.googleapis.com/v1/places:searchText"
@@ -44,6 +50,8 @@ PLACE_FIELDS = (
     "businessStatus",
 )
 SEARCH_FIELD_MASK = ",".join(f"places.{f}" for f in PLACE_FIELDS) + ",nextPageToken"
+# Coordinates are asked for only to check the distance in an area search, and are never stored.
+AREA_FIELD_MASK = SEARCH_FIELD_MASK + ",places.location"
 DETAILS_FIELD_MASK = ",".join(PLACE_FIELDS)
 
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
@@ -68,9 +76,19 @@ class Budget:
 
 
 def build_query(criteria: DiscoveryCriteria) -> str:
-    """ "private school CBSE in Patna, Bihar, India"."""
+    """ "private school CBSE in Patna, Bihar, India". An area search names no place: the
+    rectangle says where, and a place name would narrow the results to that town."""
     what = " ".join([criteria.target_type or criteria.industry, *criteria.keywords])
-    return f"{what} in {criteria.location}"
+    return what if criteria.area else f"{what} in {criteria.location}"
+
+
+def in_area(place: dict[str, Any], area: SearchArea) -> bool:
+    """Google can only restrict a search to a rectangle, so the circle is checked here."""
+    point = place.get("location") or {}
+    lat, lon = point.get("latitude"), point.get("longitude")
+    if lat is None or lon is None:
+        return False
+    return distance_km(area.latitude, area.longitude, lat, lon) <= area.radius_km
 
 
 def _component(place: dict[str, Any], *types: str) -> str | None:
@@ -205,6 +223,10 @@ class GooglePlacesProvider:
         }
         if self._region:
             body["regionCode"] = self._region.upper()
+        area = criteria.area
+        if area:
+            body["locationRestriction"] = {"rectangle": bounding_box(area)}
+            body["pageSize"] = MAX_PAGE_SIZE  # some results will fall outside the circle
 
         found: list[DiscoveredOrganization] = []
         seen: set[str] = set()
@@ -216,7 +238,7 @@ class GooglePlacesProvider:
                         client,
                         "POST",
                         SEARCH_URL,
-                        SEARCH_FIELD_MASK,
+                        AREA_FIELD_MASK if area else SEARCH_FIELD_MASK,
                         self._search_cost,
                         budget,
                         body,
@@ -225,6 +247,8 @@ class GooglePlacesProvider:
                     truncated = True
                     break
                 for place in data.get("places") or []:
+                    if area and not in_area(place, area):
+                        continue
                     org = map_place(place, criteria.industry)
                     if org is None or org.source_ref in seen:
                         continue

@@ -14,11 +14,29 @@ import {
   startDiscovery,
   type DiscoveryOutcome,
   type DiscoveryRun,
+  type SearchArea,
 } from "@/features/organizations/discovery-client";
 import { cn } from "@/lib/utils";
 
 const MAX_QUANTITY = 100;
+const MAX_RADIUS_KM = 50;
 const POLL_MS = 1500;
+
+/** Reads "26.0123, 86.2456", the format Google Maps copies. Returns an error message if invalid. */
+function parseArea(center: string, radius: string): SearchArea | null | string {
+  if (!center.trim() && !radius.trim()) return null;
+  const match = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(center.trim());
+  if (!match) return "Center must be a latitude and longitude, for example 26.0123, 86.2456.";
+  const [latitude, longitude] = [Number(match[1]), Number(match[2])];
+  if (Math.abs(latitude) > 85 || Math.abs(longitude) > 180) {
+    return "Center is not a valid latitude and longitude.";
+  }
+  const km = Number(radius);
+  if (!radius.trim() || !(km >= 0.5 && km <= MAX_RADIUS_KM)) {
+    return `Radius must be from 0.5 to ${MAX_RADIUS_KM} km.`;
+  }
+  return { latitude, longitude, radius_km: km };
+}
 
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong.";
@@ -145,6 +163,8 @@ function CriteriaForm({
   const [targetType, setTargetType] = useState("");
   const [location, setLocation] = useState("");
   const [keywords, setKeywords] = useState("");
+  const [center, setCenter] = useState("");
+  const [radius, setRadius] = useState("");
   const [quantity, setQuantity] = useState("20");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -160,6 +180,11 @@ function CriteriaForm({
       setError(`Quantity must be a whole number from 1 to ${MAX_QUANTITY}.`);
       return;
     }
+    const area = parseArea(center, radius);
+    if (typeof area === "string") {
+      setError(area);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -171,6 +196,7 @@ function CriteriaForm({
           .split(",")
           .map((k) => k.trim())
           .filter(Boolean),
+        area,
         quantity: count,
       });
       onStarted(run);
@@ -225,6 +251,33 @@ function CriteriaForm({
             disabled={locked}
           />
         </Field>
+        <Field label="Center (optional)" htmlFor="discovery-center">
+          <Input
+            id="discovery-center"
+            placeholder="Latitude, longitude"
+            aria-describedby="discovery-area-help"
+            value={center}
+            onChange={(e) => setCenter(e.target.value)}
+            disabled={locked}
+          />
+        </Field>
+        <Field label="Radius in km (with a center)" htmlFor="discovery-radius">
+          <Input
+            id="discovery-radius"
+            type="number"
+            min={0.5}
+            max={MAX_RADIUS_KM}
+            step="any"
+            placeholder="15"
+            value={radius}
+            onChange={(e) => setRadius(e.target.value)}
+            disabled={locked}
+          />
+        </Field>
+        <p id="discovery-area-help" className="text-xs text-muted-foreground sm:col-span-2">
+          To search by distance, right-click the place in Google Maps and copy its coordinates.
+          Location is then only a label.
+        </p>
         <Field label="How many" htmlFor="discovery-quantity">
           <Input
             id="discovery-quantity"
@@ -270,7 +323,10 @@ function RunRow({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium">
-            {what} in {criteria.location}
+            {what}{" "}
+            {criteria.area
+              ? `within ${criteria.area.radius_km} km of ${criteria.location}`
+              : `in ${criteria.location}`}
           </p>
           <p
             className={cn(

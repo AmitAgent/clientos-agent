@@ -292,3 +292,15 @@ async def test_missing_api_key_fails_before_anything_is_queued(client, tenant, a
     assert resp["error"]["code"] == "discovery_unavailable"
     assert "GOOGLE_PLACES_API_KEY" in resp["error"]["message"]
     assert (await client.get("/discovery/runs", headers=tenant.a)).json() == []
+
+
+async def test_an_area_is_stored_with_the_run_and_checked(db_session, client, tenant):
+    area = {"latitude": 25.95, "longitude": 86.25, "radius_km": 10.0}
+    body = {**CRITERIA, "area": area}
+    started = await client.post("/discovery/runs", json=body, headers=tenant.a)
+    assert started.status_code == 202, started.text
+    assert started.json()["criteria"]["area"] == area
+
+    bad = {**CRITERIA, "area": {**area, "radius_km": 500}}
+    resp = await client.post("/discovery/runs", json=bad, headers=tenant.a)
+    assert resp.status_code == 422
