@@ -7,10 +7,10 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+import pytest_asyncio
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from sqlalchemy import select
-from sqlalchemy.engine import make_url
 
 from app.core.config import get_settings
 from app.db.session import get_session
@@ -47,6 +47,7 @@ from tests.db.test_builder_pipeline import (  # noqa: F401  fixtures
     tenant,
 )
 from tests.db.test_research_validation import classifier
+from tests.db_fixtures import test_database_url as make_test_url
 from tests.helpers.builder import SCHOOL_REPLIES, builder_llm
 from tests.helpers.orgs import load_org
 from tests.helpers.research import SiteFetcher, site_llm
@@ -114,20 +115,33 @@ class Recorder:
 # --- 13A: checkpoints and interrupts -----------------------------------------------------------
 
 
-async def test_demo_graph_waits_at_the_gate_and_resumes_after_a_worker_restart(db_session, tenant):
+def checkpoint_settings():
+    url = make_test_url().render_as_string(hide_password=False)
+    return get_settings().model_copy(update={"database_url": url})
+
+
+@pytest_asyncio.fixture(scope="session")
+async def checkpoint_tables(test_engine):
+    """Create the checkpoint tables before any test transaction is open. On a new database setup()
+    runs CREATE INDEX CONCURRENTLY, which waits for every open transaction: inside a test that uses
+    ``db_session`` it would wait for the test itself, forever."""
     from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-    url = make_url(get_settings().database_url)
-    url = url.set(database=f"{url.database}_test")  # the test database (tests/db/conftest.py)
-    settings = get_settings().model_copy(
-        update={"database_url": url.render_as_string(hide_password=False)}
-    )
+    async with AsyncPostgresSaver.from_conn_string(checkpoint_url(checkpoint_settings())) as saver:
+        await saver.setup()
+
+
+async def test_demo_graph_waits_at_the_gate_and_resumes_after_a_worker_restart(
+    checkpoint_tables, db_session, tenant
+):
+    from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+
+    settings = checkpoint_settings()
     url = checkpoint_url(settings)
     ctx = GraphContext(db_session, GraphDeps(settings=settings), tenant.a)
     config = config_for(ctx, thread())
 
     async with AsyncPostgresSaver.from_conn_string(url) as first:
-        await first.setup()
         graph = build_demo_graph(first)
         out = await graph.ainvoke({"value": 1}, config)
         assert out["value"] == 2 and "approved" not in out
