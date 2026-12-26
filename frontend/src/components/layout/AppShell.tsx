@@ -28,9 +28,9 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
       ?.title ?? "ClientOS AI";
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[16rem_1fr]">
+    <div className="min-h-screen md:grid md:grid-cols-[16rem_1fr] print:block">
       {/* Desktop and tablet-up sidebar */}
-      <aside className="sticky top-0 hidden h-screen overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:block">
+      <aside className="sticky top-0 hidden h-screen overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:block print:hidden">
         <Sidebar />
       </aside>
 
@@ -62,7 +62,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
       </div>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur md:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur md:hidden print:hidden">
           <Button
             variant="ghost"
             size="icon"
@@ -78,7 +78,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
             <UserMenu user={user} />
           </div>
         </header>
-        <div className="hidden items-center justify-end gap-2 border-b px-8 py-3 md:flex">
+        <div className="hidden items-center justify-end gap-2 border-b px-8 py-3 md:flex print:hidden">
           <NotificationBell />
           <UserMenu user={user} />
         </div>

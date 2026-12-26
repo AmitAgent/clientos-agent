@@ -142,7 +142,7 @@ cd backend && uv run python -m scripts.permission_matrix
 
 ### Routes by permission
 
-**`view`** (106)
+**`view`** (107)
 
 - `GET /agent-executions`
 - `GET /agents`
@@ -224,6 +224,7 @@ cd backend && uv run python -m scripts.permission_matrix
 - `GET /organizations/{org_id}/research/needs-confirmation`
 - `GET /organizations/{org_id}/research/runs`
 - `GET /organizations/{org_id}/research/runs/{run_id}`
+- `GET /organizations/{org_id}/visit-brief`
 - `GET /organizations/{org_id}/workflows`
 - `GET /organizations/{org_id}/workflows/{workflow_id}`
 - `GET /organizations/{org_id}/workflows/{workflow_id}/history`

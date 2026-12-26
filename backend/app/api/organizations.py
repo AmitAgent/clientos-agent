@@ -34,6 +34,8 @@ from app.schemas.organization import (
     OrganizationRead,
     OrganizationUpdate,
 )
+from app.schemas.visit_brief import VisitBrief
+from app.services import visit_brief
 from app.services.duplicates import DuplicateConfig, Match, Probe, find_duplicates
 from app.services.email_validation import validate_contact
 from app.services.merge import domain_alias_owner, has_active_merges
@@ -43,6 +45,7 @@ from app.services.normalization import (
     normalize_phone,
     normalize_website,
 )
+from app.services.products import INSTITUTE_OS, get_product
 from app.services.student_strength import MAX_STUDENTS, check_strength
 from app.services.tenancy import get_scoped, scoped_select
 
@@ -399,6 +402,18 @@ async def read_duplicates(
             session, workspace.id, Probe.from_organization(org), duplicate_config
         )
     )
+
+
+@router.get("/{org_id}/visit-brief", response_model=VisitBrief)
+async def read_visit_brief(
+    org_id: uuid.UUID,
+    workspace: CurrentWorkspace,
+    session: Session,
+    product: Annotated[str, Query(max_length=50)] = INSTITUTE_OS.key,
+) -> VisitBrief:
+    """What to know, ask and not promise when visiting this organization about a product."""
+    org = await _get_organization(session, org_id, workspace.id)
+    return await visit_brief.build(session, org, get_product(product))
 
 
 @router.patch("/{org_id}", response_model=OrganizationRead)

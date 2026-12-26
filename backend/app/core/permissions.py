@@ -126,6 +126,7 @@ ROUTES: dict[str, Permission] = {
     "PATCH /organizations/{org_id}": P.RECORDS_EDIT,
     "DELETE /organizations/{org_id}": P.RECORDS_EDIT,
     "GET /organizations/{org_id}/duplicates": P.VIEW,
+    "GET /organizations/{org_id}/visit-brief": P.VIEW,
     "POST /organizations/{org_id}/archive": P.RECORDS_EDIT,
     "POST /organizations/{org_id}/unarchive": P.RECORDS_EDIT,
     "GET /organizations/{org_id}/contacts": P.VIEW,

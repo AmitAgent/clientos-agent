@@ -36,7 +36,7 @@ When a fact changes, update the capability file and `backend/app/services/produc
 | Contacts from discovery | **Missing**: add them by hand on the organization | |
 | Student strength and its source | Exists: form, list filter, CSV import, merge | `services/student_strength.py` |
 | Radius search | Exists: center and radius up to 50 km | `integrations/discovery/geo.py` |
-| Field-visit brief | **Missing** (Phase 4) | |
+| Field-visit brief | Exists: **Visit brief** on the organization, printable | `services/visit_brief.py` |
 | Onboarding handoff to Institute OS | **Missing**; lead-to-client conversion exists (Phase 5) | |
 
 ## 3. What this change does
@@ -102,8 +102,8 @@ WhatsApp opt-in during the visit.
 6. Approve a small batch (5 to 10). Check recipient, source and every claim before sending.
 7. Track replies and lead stages; book demos for interested institutes.
 
-Questions for the visit: how are admissions and records kept, how are pending fees tracked, how are
-attendance and marks recorded, how do parents get information, which task takes the most time?
+Before a visit, open the organization and print its **Visit brief**: contacts, sourced facts, recent
+messages, the questions to ask and what not to promise. The questions are in `services/products.py`.
 
 50 discovered institutes does not mean 50 contactable ones.
 
@@ -116,7 +116,7 @@ Do one at a time, each with its own migration, tests and pull request.
   shown and filterable; CSV import columns.
 - **Phase 3, area search (done):** a latitude, longitude and radius option on discovery criteria, passed to
   Google Places.
-- **Phase 4, visit brief:** a read-only page built from the organization, contacts, research,
+- **Phase 4, visit brief (done):** a read-only page built from the organization, contacts, research,
   communications and product questions.
 - **Phase 5, onboarding:** owner, package and fee fields and a checklist after conversion. No
   passwords or student records.

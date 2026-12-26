@@ -129,6 +129,11 @@ export function OrganizationProfile({ id }: { id: string }) {
         {org.normalized_domain && (
           <p className="text-sm text-muted-foreground">{org.normalized_domain}</p>
         )}
+        {!merged && (
+          <Link href={`/organizations/${id}/visit-brief`} className="text-sm underline">
+            Visit brief
+          </Link>
+        )}
       </div>
 
       <div

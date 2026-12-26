@@ -20,6 +20,10 @@ class Product:
     offer: tuple[str, ...]
     # Topics to ask the institute about. Never stated as facts about them.
     ask_about: tuple[str, ...]
+    # Not built, or built only against test services: never promise these.
+    do_not_offer: tuple[str, ...]
+    # What to ask during a visit.
+    visit_questions: tuple[str, ...]
     # Fixed text added to every first message, per language. The model cannot change it.
     status_line: dict[str, str]
 
@@ -40,6 +44,21 @@ INSTITUTE_OS = Product(
         "attendance",
         "exam marks",
         "parent communication",
+    ),
+    do_not_offer=(
+        "WhatsApp receipts, email notifications, AI content tools or YouTube (test services only)",
+        "Online payment gateway, SMS, accounting integrations or a student portal (not confirmed)",
+        "Savings, percentages, release dates or custom development",
+    ),
+    visit_questions=(
+        "How are admissions and student records kept today?",
+        "How do you track fees that are still pending?",
+        "How are attendance and exam marks recorded?",
+        "How do parents get receipts, attendance and notices?",
+        "Which task takes the office the most time?",
+        "How many students do you have this year, and may we note that you told us?",
+        "Who decides on office software, and when would a demonstration suit them?",
+        "May we send you messages on WhatsApp? Record the answer on the contact.",
     ),
     status_line={
         "en": "Institute OS is newly developed and not yet in use at any institute. We will "
