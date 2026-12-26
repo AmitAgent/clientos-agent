@@ -65,3 +65,4 @@ class VisitBrief(BaseModel):
     offer: list[str]
     do_not_offer: list[str]
     questions: list[str]
+    demo_steps: list[str]

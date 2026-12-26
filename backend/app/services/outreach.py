@@ -513,10 +513,13 @@ async def reject(
     return draft
 
 
-def require_queueable(draft: MessageDraft, settings: Settings) -> None:
+def require_queueable(
+    draft: MessageDraft, settings: Settings, campaign: Campaign | None = None
+) -> None:
+    """Product campaigns always need approval, whatever ``REQUIRE_APPROVAL`` says."""
     require_current(draft)
     allowed = {DraftStatus.APPROVED.value}
-    if not settings.require_approval:
+    if not settings.require_approval and not (campaign and campaign.product_key):
         allowed.add(DraftStatus.PENDING_APPROVAL.value)
     if draft.status not in allowed:
         raise AppError(

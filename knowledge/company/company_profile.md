@@ -7,18 +7,22 @@ doc_type: company_profile
 
 ## Who we are
 
-Company name: TODO (shown on exported proposals)
+Company name: TODO (pending from the owner; shown on messages and exported proposals)
 
-TODO: Founding year, city, and the team behind it in two or three sentences.
+TODO (pending from the owner): Founding year, city, and the team behind it in two or three sentences.
+
+## What we offer
+
+Our product is Institute OS, an existing multi-tenant SaaS product for schools and coaching institutes. Each institute uses the same product with its own separate data. We introduce and demonstrate Institute OS; we do not offer these institutes custom software development.
 
 ## Who we serve
 
-TODO: The kinds of organizations you work with (for example schools and coaching centres in Bihar) and their typical size.
+Private schools and coaching institutes.
 
 ## What makes us different
 
-TODO: Two to four concrete reasons clients choose you. Only claims you can back up.
+TODO (pending from the owner): Two to four concrete reasons institutes choose you. Only claims you can back up.
 
 ## Contact
 
-TODO: Website, business email and phone number clients should use.
+TODO (pending from the owner): Website, business email and phone number institutes should use.

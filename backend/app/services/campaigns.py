@@ -45,7 +45,7 @@ ACTIONS: dict[str, tuple[set[str], str]] = {
     ),
 }
 EDITABLE = {CampaignStatus.DRAFT.value, CampaignStatus.ACTIVE.value, CampaignStatus.PAUSED.value}
-CRITERIA_KEYS = {"q", "state", "city", "industry", "source", "lead_stages"}
+CRITERIA_KEYS = {"q", "state", "city", "industry", "source", "lead_stages", "min_students"}
 
 
 def now() -> datetime:
@@ -112,6 +112,9 @@ def clean_criteria(criteria: dict[str, Any]) -> dict[str, Any]:
             stages = [str(s) for s in (value or []) if str(s).strip()]
             if stages:
                 cleaned[key] = stages
+        elif key == "min_students":
+            if value is not None:
+                cleaned[key] = int(value)
         elif isinstance(value, str) and value.strip():
             cleaned[key] = value.strip()
     return cleaned
@@ -142,6 +145,13 @@ def organizations_matching(workspace_id: uuid.UUID, criteria: dict[str, Any]) ->
         except ValueError:
             pass
         statement = statement.where(or_(*clauses))
+    if "min_students" in criteria:
+        statement = statement.where(
+            or_(
+                Organization.student_strength.is_(None),
+                Organization.student_strength >= criteria["min_students"],
+            )
+        )
     if "lead_stages" in criteria:
         statement = statement.where(
             Organization.id.in_(

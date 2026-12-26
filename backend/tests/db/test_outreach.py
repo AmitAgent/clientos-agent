@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.errors import AppError
 from app.db.session import get_session
 from app.integrations.channels.fake import FakeSender
 from app.integrations.email.fake import FakeEmailProvider
@@ -938,3 +939,31 @@ async def test_unknown_product_key_is_rejected(client, tenant):
         headers=tenant.a,
     )
     assert response.status_code == 422
+
+
+async def test_product_campaign_always_needs_approval(db_session, ready):
+    campaign = await db_session.get(Campaign, ready.draft.campaign_id)
+    campaign.product_key = "institute_os"
+    ready.draft.status = "pending_approval"
+    await db_session.flush()
+    assert await failing(db_session, ready.draft, require_approval=False) == ["approved"]
+    settings = get_settings().model_copy(update={"require_approval": False})
+    outreach.require_queueable(ready.draft, settings)  # a custom-software draft may pass
+    with pytest.raises(AppError):
+        outreach.require_queueable(ready.draft, settings, campaign)
+
+
+async def test_minimum_students_keeps_unknown_strength(client, tenant, db_session):
+    small, _ = await org_with_contact(db_session, tenant.ws_a, name="Small School")
+    large, _ = await org_with_contact(db_session, tenant.ws_a, name="Large School")
+    await org_with_contact(db_session, tenant.ws_a, name="Unknown School")
+    small.student_strength, small.student_strength_source = 200, "their website"
+    large.student_strength, large.student_strength_source = 201, "their website"
+    await db_session.commit()
+    campaign = await create_campaign(client, tenant.a, product_key="institute_os")
+    preview = await client.post(
+        f"/campaigns/{campaign['id']}/targets/preview",
+        json={"min_students": 201},
+        headers=tenant.a,
+    )
+    assert preview.json()["sample"] == ["Large School", "Unknown School"]

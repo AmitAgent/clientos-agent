@@ -71,6 +71,7 @@ from app.services import realtime
 from app.services.agent_tracking import BudgetExceeded, spent_today
 from app.services.jobs import EnqueueFn, enqueue_job
 from app.services.merge import MoveRowsMergeHandler, register_merge_handler
+from app.services.products import no_custom_software, product_for
 from app.services.tenancy import get_scoped, scoped_select
 
 logger = logging.getLogger(__name__)
@@ -181,10 +182,16 @@ async def start_run(
             "cancel it first.",
             409,
         )
+    product_key: str | None = None
     if campaign_id is not None:
         campaign = await get_scoped(session, Campaign, campaign_id, org.workspace_id)
         if campaign is None:
             raise AppError("campaign_not_found", "Campaign not found.", 404)
+        product_key = campaign.product_key
+    if product_key is None:
+        product = await product_for(session, org)
+        if product is not None:
+            raise AppError("product_prospect", no_custom_software(product), 409)
     await require_capacity(session, org.workspace_id, settings)
     run_id = uuid.uuid4()
     run = PipelineRun(
@@ -192,7 +199,11 @@ async def start_run(
         workspace_id=org.workspace_id,
         organization_id=org.id,
         thread_id=f"{THREAD_PREFIX}{run_id}",
-        options={"campaign_id": str(campaign_id) if campaign_id else None, "language": language},
+        options={
+            "campaign_id": str(campaign_id) if campaign_id else None,
+            "product_key": product_key,
+            "language": language,
+        },
         created_by_id=user.id,
         history=[],
         state={},
@@ -405,6 +416,7 @@ def initial_state(run: PipelineRun) -> dict[str, Any]:
         "organization_id": str(run.organization_id),
         "language": options.get("language") or "en",
         "campaign_id": options.get("campaign_id"),
+        "product_key": options.get("product_key"),
         "stage_runs": {},
     }
 

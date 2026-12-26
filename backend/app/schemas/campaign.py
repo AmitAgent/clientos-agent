@@ -6,6 +6,8 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.services.student_strength import MAX_STUDENTS
+
 ChannelName = Literal[
     "email", "whatsapp", "sms", "voice", "form", "linkedin", "messenger", "instagram"
 ]
@@ -92,6 +94,8 @@ class Criteria(BaseModel):
     industry: str | None = Field(default=None, max_length=100)
     source: str | None = Field(default=None, max_length=50)
     lead_stages: list[str] | None = None
+    # Leaves out organizations known to be smaller; an unknown strength stays in.
+    min_students: int | None = Field(default=None, ge=1, le=MAX_STUDENTS)
 
 
 class TargetsAdd(BaseModel):

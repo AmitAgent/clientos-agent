@@ -64,6 +64,8 @@ export interface Criteria {
   industry?: string;
   source?: string;
   lead_stages?: string[];
+  /** Leaves out organizations known to be smaller; unknown strength stays in. */
+  min_students?: number;
 }
 
 export interface TargetsPreview {
@@ -215,6 +217,7 @@ export function cleanCriteria(criteria: Criteria): Criteria {
     if (value) out[key] = value;
   }
   if (criteria.lead_stages?.length) out.lead_stages = criteria.lead_stages;
+  if (criteria.min_students) out.min_students = criteria.min_students;
   return out;
 }
 
