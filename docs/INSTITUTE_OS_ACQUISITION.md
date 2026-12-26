@@ -10,8 +10,12 @@ proposal is made for these prospects.
 
 `knowledge/company/institute_os_capabilities.md` is the source of truth. As of December 2026:
 
-- Institute OS is built and tested **in development only**. No production release or real-client
-  deployment is confirmed. A check on a real phone and the final quality gate have not been done.
+- Positioning, word for word: "Institute OS is an integrated digital management system for schools
+  and coaching institutes." The Hindi text is in `services/products.py`.
+- It is an already-built multi-tenant SaaS product. It has been tested with demo data and is now
+  preparing for its first real-institute pilot. Never call it a new software development project,
+  and never say an institute already uses it.
+- A check on a real phone and the final quality gate have not been done.
 - Built and tested in development: students and admissions, academic structure, staff, fees and
   receipts, attendance, exams and marks, homework and timetable, a read-only parent view, owner
   dashboard, public website and admission enquiry.
@@ -34,7 +38,7 @@ When a fact changes, update the capability file and `backend/app/services/produc
 | Email and WhatsApp sending | Exists; provider accounts not set up | `services/dispatch.py` |
 | Replies, lead stages, demos, clients | Exists | `services/replies.py`, `services/leads.py`, `services/demos.py` |
 | **Institute OS campaign mode** | **Added by this change** | `services/products.py` |
-| Contacts from discovery | **Missing**: add them by hand on the organization | |
+| Contacts from public pages | Exists: research saves emails and phone numbers from the official website, with source and verification status | `services/research_contacts.py` |
 | Student strength and its source | Exists: form, list filter, CSV import, merge | `services/student_strength.py` |
 | Radius search | Exists: center and radius up to 50 km | `integrations/discovery/geo.py` |
 | Field-visit brief | Exists: **Visit brief** on the organization, printable | `services/visit_brief.py` |
@@ -45,8 +49,8 @@ When a fact changes, update the capability file and `backend/app/services/produc
 - A campaign has an optional `product_key`. Empty means custom software, as before.
 - `product_key=institute_os` drafts with prompt `outreach_product_intro` v1, using the fixed product
   offer and discovery topics instead of custom-software workflows and opportunities.
-- Every draft carries a fixed line saying the product is newly developed and not yet in use at any
-  institute. Removing it by editing blocks approval.
+- Every draft carries a fixed line with the product positioning above. Removing it by editing
+  blocks approval.
 - The New campaign screen has a **Selling** selector.
 - Migration `a1f4c7d92e10` adds `campaigns.product_key`.
 
@@ -55,6 +59,7 @@ When a fact changes, update the capability file and `backend/app/services/produc
 - An organization in an Institute OS campaign that is not archived cannot be put through the
   custom software builder, from the Builder tab or a pipeline run. Archiving the campaign lifts this.
 - Institute OS messages always need a person's approval, even if `REQUIRE_APPROVAL` is turned off.
+  This includes replies to them.
 - The visit brief includes a demonstration plan (`demo_steps` in `services/products.py`).
 
 Unchanged: consent gate, send policy, approval, suppression, custom-software campaigns.
@@ -85,12 +90,27 @@ Follow [EMAIL_SETUP](EMAIL_SETUP.md) (domain verification, SPF, DKIM, DMARC, AWS
 [WHATSAPP_SETUP](WHATSAPP_SETUP.md) (business verification, webhook, templates). Keep
 `REQUIRE_APPROVAL` on.
 
+## Contacts saved by research
+
+Research saves each email address and phone number it reads on the institute's own website as a
+contact, with the page it came from (migration `d8a1c5e37f60`).
+
+| Status | Meaning | Email outreach |
+|---|---|---|
+| Found on the official website | Printed on their site, nothing doubtful | May be drafted; you approve it |
+| Check before use | Another company's domain, a named person, several phone numbers, or a site that search guessed | Blocked until you press **Mark verified** |
+| Verified by a person | You checked it | May be drafted; you approve it |
+
+It never changes a contact you entered, and does not bring back one that you deleted or corrected,
+or one that opted out or was erased. It saves at most 10 new contacts per run. It never records an
+opt-in, so WhatsApp, SMS and calls stay blocked as before.
+
 ## 5. WhatsApp: not a cold-outreach channel
 
 The app sends a business-initiated WhatsApp only as an approved Meta template to a contact who has
 **opted in**. A public phone number is not an opt-in, so such targets are skipped or become manual
 tasks. When a template is used, the recipient gets the **template text, not the draft**, so the
-Institute OS template must include the "newly developed" wording itself.
+Institute OS template must include the pilot status wording itself.
 
 For first contact use email to publicly listed office addresses, or a field visit. Ask for
 WhatsApp opt-in during the visit.
@@ -108,8 +128,9 @@ which the AI may quote to prospects.
 2. Check student strength by hand. Record strength on the
    organization with its source and the date you checked it. Leave it empty when unknown; never
    estimate it. The app refuses a strength without a source.
-3. Add each office contact with its email, marked as publicly listed, and note where it came from.
-4. Run research. "No public evidence found" is not the same as "uses no software".
+3. Run research. It saves the public contacts it finds. Open **Contacts**, check the ones marked
+   **Check before use**, and add by hand only what is missing.
+4. "No public evidence found" is not the same as "uses no software".
 5. New campaign, **Selling: Institute OS**, channel email. Add targets with
    **Minimum students** 201 and generate drafts. That leaves out institutes known to be smaller and
    keeps those with an unknown strength, for you to check.

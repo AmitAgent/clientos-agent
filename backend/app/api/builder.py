@@ -69,6 +69,7 @@ from app.services.builder import (
 )
 from app.services.jobs import enqueue_job
 from app.services.opportunity_scoring import Weights
+from app.services.products import product_for
 from app.services.tenancy import get_scoped
 
 router = APIRouter(
@@ -116,8 +117,11 @@ async def builder_overview(
     org_id: uuid.UUID, workspace: CurrentWorkspace, session: Session
 ) -> BuilderOverview:
     org = await get_org(session, workspace, org_id)
+    product = await product_for(session, org)
     return BuilderOverview(
-        organization_id=org.id, stages=await review.stage_states(session, org, read_run)
+        organization_id=org.id,
+        product=product.name if product else None,
+        stages=await review.stage_states(session, org, read_run),
     )
 
 

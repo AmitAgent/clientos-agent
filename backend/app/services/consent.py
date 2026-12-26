@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import or_
+from sqlalchemy import case, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,7 +33,12 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.lead import Lead
 from app.models.organization import Organization
-from app.models.organization_contact import ConsentBasis, EmailValidity, OrganizationContact
+from app.models.organization_contact import (
+    ConsentBasis,
+    ContactVerification,
+    EmailValidity,
+    OrganizationContact,
+)
 from app.models.suppression_record import (
     MANUAL_CHANNELS,
     SOCIAL_CHANNELS,
@@ -391,13 +396,20 @@ async def can_contact(
 
 
 async def contacts_of(session: AsyncSession, org: Organization) -> list[OrganizationContact]:
-    """Decision makers first, then oldest."""
+    """Decision makers first, then contacts a person entered or verified, then those research
+    found, then doubtful ones; oldest first within each."""
+    trust = case(
+        (OrganizationContact.verification_status == ContactVerification.NEEDS_CHECK.value, 2),
+        (OrganizationContact.verification_status == ContactVerification.FOUND.value, 1),
+        else_=0,
+    )
     return list(
         await session.scalars(
             scoped_select(OrganizationContact, org.workspace_id)
             .where(OrganizationContact.organization_id == org.id)
             .order_by(
                 OrganizationContact.is_decision_maker.desc(),
+                trust,
                 OrganizationContact.created_at,
                 OrganizationContact.id,
             )

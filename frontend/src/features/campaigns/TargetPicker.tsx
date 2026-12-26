@@ -28,9 +28,12 @@ const TEXT_FIELDS = [
  * match before adding, and reports how many the consent gate (8A) skipped. */
 export function TargetPicker({
   campaignId,
+  productKey,
   onAdded,
 }: {
   campaignId: string;
+  /** Set when the campaign introduces an existing product. */
+  productKey?: string | null;
   onAdded: (result: TargetsAdded) => void;
 }) {
   const [criteria, setCriteria] = useState<Criteria>({});
@@ -103,6 +106,8 @@ export function TargetPicker({
         <div className="flex flex-wrap gap-1">
           {(stages.data ?? [])
             .filter((s) => !s.closed)
+            // Reached by an approved custom software proposal, which a product campaign has not.
+            .filter((s) => !productKey || s.stage !== "solution_prepared")
             .map((s) => {
               const on = stageFilter.includes(s.stage);
               return (

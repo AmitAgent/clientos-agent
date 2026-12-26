@@ -28,7 +28,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
       ?.title ?? "ClientOS AI";
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[16rem_1fr] print:block">
+    <div className="min-h-screen md:grid md:grid-cols-[16rem_1fr] print:block print:min-h-0">
       {/* Desktop and tablet-up sidebar */}
       <aside className="sticky top-0 hidden h-screen overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:block print:hidden">
         <Sidebar />
@@ -82,7 +82,9 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
           <NotificationBell />
           <UserMenu user={user} />
         </div>
-        <main className="flex-1 p-4 md:p-8">{children}</main>
+        {/* Printed: the page margin (globals.css) replaces the padding, which could otherwise spill
+            onto an empty last page. */}
+        <main className="flex-1 p-4 md:p-8 print:p-0">{children}</main>
       </div>
     </div>
   );

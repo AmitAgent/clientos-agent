@@ -73,7 +73,9 @@ async def test_brief_separates_facts_from_things_to_check(client, tenant, db_ses
     assert data["student_strength"] is None
     assert data["messages"][0]["direction"] == "inbound"
     assert data["next_demo"] is not None
-    assert data["product"] == "Institute OS" and "not yet in use" in data["product_status"]
+    assert (
+        data["product"] == "Institute OS" and "first real-institute pilot" in data["product_status"]
+    )
     assert data["questions"] and data["do_not_offer"] and data["demo_steps"]
 
 

@@ -41,7 +41,7 @@ export interface PipelineRun {
   control: string | null;
   current_node: string | null;
   gate: Gate | null;
-  options: { campaign_id?: string | null; language?: string };
+  options: { campaign_id?: string | null; product_key?: string | null; language?: string };
   state: Record<string, unknown>;
   history: PipelineEvent[];
   error: string | null;

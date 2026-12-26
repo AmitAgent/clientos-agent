@@ -124,6 +124,26 @@ export function BuilderPanel({ orgId, readOnly = false }: { orgId: string; readO
     );
   }
 
+  if (overview.data.product) {
+    return (
+      <div className="space-y-2 rounded-lg border p-6 text-sm">
+        <p className="font-medium">This is a prospect for {overview.data.product}</p>
+        <p className="text-muted-foreground">
+          {overview.data.product} is an existing product, so there is nothing to design here. Use
+          its campaign and the visit brief.
+        </p>
+        <p className="flex gap-4">
+          <Link href={`/organizations/${orgId}/visit-brief`} className="underline">
+            Visit brief
+          </Link>
+          <Link href="/campaigns" className="underline">
+            Campaigns
+          </Link>
+        </p>
+      </div>
+    );
+  }
+
   const current = stages.find((s) => s.stage === selected) ?? stages[0];
 
   return (

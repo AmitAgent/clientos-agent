@@ -33,8 +33,14 @@ class Product:
     demo_steps: tuple[str, ...]
     # Handing a client over to the product, in order: (key, label). Keys are stored; keep them.
     onboarding_steps: tuple[tuple[str, str], ...]
-    # Fixed text added to every first message, per language. The model cannot change it.
-    status_line: dict[str, str]
+    # Fixed text added to every first message, per language: what the product is, in the owner's
+    # exact words, and how far it is. The model cannot change either.
+    positioning: dict[str, str]
+    pilot_status: dict[str, str]
+
+    @property
+    def status_line(self) -> dict[str, str]:
+        return {k: f"{text} {self.pilot_status[k]}" for k, text in self.positioning.items()}
 
 
 INSTITUTE_OS = Product(
@@ -91,11 +97,16 @@ INSTITUTE_OS = Product(
         ("training_done", "Office staff trained"),
         ("go_live_confirmed", "Institute confirmed it is using Institute OS"),
     ),
-    status_line={
-        "en": "Institute OS is newly developed and not yet in use at any institute. We will "
-        "confirm what is available for you in a demonstration.",
-        "hi": "Institute OS नया बना है और अभी किसी संस्थान में उपयोग में नहीं है। आपके लिए क्या "
-        "उपलब्ध है, यह हम डेमो में बताएँगे।",
+    positioning={
+        "en": "Institute OS is an integrated digital management system for schools and coaching "
+        "institutes.",
+        "hi": "Institute OS स्कूलों और कोचिंग संस्थानों के लिए एक एकीकृत डिजिटल प्रबंधन प्रणाली है।",
+    },
+    pilot_status={
+        "en": "It has been tested with demo data and is now preparing for its first real-institute "
+        "pilot.",
+        "hi": "इसका परीक्षण डेमो डेटा के साथ किया जा चुका है और अब हम किसी वास्तविक संस्थान में इसके "
+        "पहले पायलट की तैयारी कर रहे हैं।",
     },
 )
 

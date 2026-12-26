@@ -100,6 +100,8 @@ async def export_contact(
             "email": contact.email,
             "phone": contact.phone,
             "source": contact.source,
+            "source_url": contact.source_url,
+            "verification_status": contact.verification_status,
             "is_publicly_listed": contact.is_publicly_listed,
             "consent_basis": contact.consent_basis,
             "email_opt_in": contact.email_opt_in,
@@ -286,6 +288,7 @@ async def erase_contact(
 
     contact.name = contact.role = contact.email = contact.phone = None
     contact.email_validity_reason = None
+    contact.source_url = contact.verification_note = None
     contact.email_opt_in = contact.whatsapp_opt_in = None
     contact.sms_opt_in = contact.voice_opt_in = None
     contact.erased_at = datetime.now(UTC)

@@ -967,3 +967,85 @@ async def test_minimum_students_keeps_unknown_strength(client, tenant, db_sessio
         headers=tenant.a,
     )
     assert preview.json()["sample"] == ["Large School", "Unknown School"]
+
+
+POSITIONING = (
+    "Institute OS is an integrated digital management system for schools and coaching institutes."
+)
+
+
+def test_positioning_is_word_for_word_everywhere():
+    from app.services.company_knowledge import COMPANY_DIR
+
+    assert INSTITUTE_OS.positioning["en"] == POSITIONING
+    for language in ("en", "hi"):
+        assert INSTITUTE_OS.status_line[language].startswith(INSTITUTE_OS.positioning[language])
+    for name in ("company_profile", "services", "institute_os_capabilities"):
+        assert POSITIONING in (COMPANY_DIR / f"{name}.md").read_text(encoding="utf-8")
+
+
+HINDI_TOUCH = {
+    "subject": "स्कूल में फीस का रिकॉर्ड",
+    "opening": "हम आपके विद्यालय को यह संदेश लिख रहे हैं।",
+    "value": "Institute OS में फीस, चालान और रसीदें एक ही जगह रहती हैं।",
+    "question": "आपका कार्यालय अभी फीस की रसीदें कैसे संभालता है?",
+    "facts_used": [],
+}
+
+
+@pytest.mark.parametrize("kind", ["email", "whatsapp"])
+async def test_hindi_product_draft_carries_the_hindi_positioning(
+    client, tenant, db_session, sessions, kind
+):
+    org, _ = await org_with_contact(db_session, tenant.ws_a, whatsapp_opt_in=True)
+    await channel(db_session, tenant.ws_a, kind=kind)
+    created = await create_campaign(
+        client, tenant.a, product_key="institute_os", language="hi", channel=kind
+    )
+    await client.post(
+        f"/campaigns/{created['id']}/targets",
+        json={"organization_ids": [str(org.id)]},
+        headers=tenant.a,
+    )
+    result = await outreach.generate_for_campaign(
+        db_session,
+        await db_session.get(Campaign, uuid.UUID(created["id"])),
+        OutreachDeps(
+            settings=get_settings().model_copy(update={"guardrail_llm_judge": False}),
+            llm=FakeLLMClient([json.dumps(HINDI_TOUCH)]),
+            session_factory=sessions,
+        ),
+    )
+    assert result["drafted"] == 1, result
+    draft = await db_session.scalar(select(MessageDraft))
+    assert INSTITUTE_OS.positioning["hi"] in draft.body
+    assert INSTITUTE_OS.pilot_status["hi"] in draft.body
+    assert draft.status == "pending_approval" and draft.lint["blocking"] == 0, draft.lint
+
+
+async def test_nothing_reaches_an_institute_os_prospect_without_approval(db_session, ready):
+    """First touches and replies, with approval on or switched off in the environment."""
+    campaign = await db_session.get(Campaign, ready.draft.campaign_id)
+    campaign.product_key = "institute_os"
+    reply = MessageDraft(
+        workspace_id=ready.draft.workspace_id,
+        organization_id=ready.draft.organization_id,
+        contact_id=ready.draft.contact_id,
+        channel="email",
+        kind="reply",
+        body="Hello again",
+        status="pending_approval",
+    )
+    ready.draft.status = "pending_approval"
+    db_session.add(reply)
+    await db_session.flush()
+    for draft in (ready.draft, reply):
+        for required in (True, False):
+            settings = get_settings().model_copy(update={"require_approval": required})
+            result = await dispatch.dispatch_message(db_session, draft, settings, now=DAYTIME)
+            assert result.outcome == "denied" and result.log is None
+            assert "approved" in [r.rule for r in result.evaluation.rules if not r.ok]
+            assert draft.status == "pending_approval"
+    campaign.product_key = None  # a custom software prospect: the setting works as before
+    await db_session.flush()
+    assert "approved" not in await failing(db_session, reply, require_approval=False)

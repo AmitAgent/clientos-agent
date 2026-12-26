@@ -24,6 +24,15 @@ class ConsentBasis(StrEnum):
     LEGITIMATE_INTEREST = "legitimate_interest"  # a published business contact, B2B
 
 
+class ContactVerification(StrEnum):
+    """Whether the email or phone is really this organization's (services/research_contacts.py)."""
+
+    NOT_CHECKED = "not_checked"  # typed in or imported
+    FOUND = "found"  # research read it on the organization's own website
+    NEEDS_CHECK = "needs_check"  # research found it, but it may belong to someone else
+    VERIFIED = "verified"  # a person checked it
+
+
 class OrganizationContact(TenantScopedMixin, Model):
     __tablename__ = "organization_contacts"
 
@@ -35,6 +44,15 @@ class OrganizationContact(TenantScopedMixin, Model):
     email: Mapped[str | None] = mapped_column(String(320), default=None)
     phone: Mapped[str | None] = mapped_column(String(50), default=None)
     source: Mapped[str] = mapped_column(String(50), default="manual")
+    # The page research read it on, and why it needs a check.
+    source_url: Mapped[str | None] = mapped_column(String(2000), default=None)
+    verification_status: Mapped[str] = mapped_column(
+        String(20),
+        default=ContactVerification.NOT_CHECKED.value,
+        server_default=ContactVerification.NOT_CHECKED.value,
+    )
+    verification_note: Mapped[str | None] = mapped_column(String(300), default=None)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     is_publicly_listed: Mapped[bool] = mapped_column(default=False)
     is_decision_maker: Mapped[bool] = mapped_column(default=False)
     email_validity: Mapped[str] = mapped_column(String(20), default=EmailValidity.UNKNOWN.value)

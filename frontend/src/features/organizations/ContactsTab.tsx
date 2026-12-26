@@ -158,6 +158,40 @@ function ContactForm({
   );
 }
 
+/** Where the address came from and whether anyone checked it. */
+function Verification({ contact }: { contact: Contact }) {
+  const status = contact.verification_status ?? "not_checked";
+  if (contact.erased_at || (status === "not_checked" && !contact.source_url)) return null;
+  return (
+    <div className="text-xs">
+      <p className={status === "needs_check" ? "font-medium text-amber-700" : undefined}>
+        {status === "verified"
+          ? `Verified by a person${
+              contact.verified_at ? ` on ${new Date(contact.verified_at).toLocaleDateString()}` : ""
+            }`
+          : status === "found"
+            ? "Found on the official website, not yet verified by a person"
+            : status === "needs_check"
+              ? `Check before use: ${contact.verification_note ?? "it may belong to someone else."}`
+              : "Not verified"}
+      </p>
+      {contact.source_url && (
+        <p className="break-all text-muted-foreground">
+          Source:{" "}
+          <a
+            href={contact.source_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            {contact.source_url}
+          </a>
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function ContactsTab({ orgId, archived }: { orgId: string; archived: boolean }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -208,6 +242,16 @@ export function ContactsTab({ orgId, archived }: { orgId: string; archived: bool
     }
   }
 
+  async function verify(contact: Contact) {
+    setDeleteError(null);
+    try {
+      await updateContact(orgId, contact.id, { verified: true });
+      await queryClient.invalidateQueries({ queryKey: ["organization", orgId, "contacts"] });
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Could not verify the contact.");
+    }
+  }
+
   async function remove(contact: Contact) {
     const label = contact.name ?? contact.email ?? contact.phone ?? "this contact";
     if (!window.confirm(`Delete ${label}?`)) return;
@@ -252,7 +296,7 @@ export function ContactsTab({ orgId, archived }: { orgId: string; archived: bool
 
       {query.data && query.data.length === 0 && editing !== "new" && (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No contacts yet.
+          No contacts yet. Research saves the ones it finds on the official website.
         </div>
       )}
 
@@ -322,6 +366,7 @@ export function ContactsTab({ orgId, archived }: { orgId: string; archived: bool
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
+                <Verification contact={contact} />
               </div>
               <div className="flex flex-wrap gap-2">
                 {!archived && !contact.erased_at && canEdit && (
@@ -329,6 +374,12 @@ export function ContactsTab({ orgId, archived }: { orgId: string; archived: bool
                     <Button variant="outline" size="sm" onClick={() => setEditing(contact.id)}>
                       Edit
                     </Button>
+                    {contact.verification_status !== "verified" &&
+                      (contact.email || contact.phone) && (
+                        <Button variant="outline" size="sm" onClick={() => void verify(contact)}>
+                          Mark verified
+                        </Button>
+                      )}
                     <Button variant="ghost" size="sm" onClick={() => void remove(contact)}>
                       Delete
                     </Button>
