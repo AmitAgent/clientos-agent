@@ -12,6 +12,7 @@ import {
   ListError,
   PAGE_SIZE,
   SORT_OPTIONS,
+  STRENGTH_OPTIONS,
   listOrganizations,
   type Organization,
   type OrganizationFilters,
@@ -19,13 +20,15 @@ import {
 } from "@/features/organizations/api";
 import { cn } from "@/lib/utils";
 
-type TextFilters = Pick<OrganizationFilters, "q" | "state" | "industry" | "source">;
+type TextFilters = Pick<OrganizationFilters, "q" | "state" | "industry" | "source" | "strength">;
 
-const TEXT_FIELDS = ["q", "state", "industry", "source"] as const;
+const TEXT_FIELDS = ["q", "state", "industry", "source", "strength"] as const;
 const SORT_VALUES = new Set<string>(SORT_OPTIONS.map((o) => o.value));
-const EMPTY_TEXT: TextFilters = { q: "", state: "", industry: "", source: "" };
+const STRENGTH_VALUES = new Set<string>(STRENGTH_OPTIONS.map((o) => o.value));
+const EMPTY_TEXT: TextFilters = { q: "", state: "", industry: "", source: "", strength: "" };
 
-const textKey = (f: TextFilters) => JSON.stringify([f.q, f.state, f.industry, f.source]);
+const textKey = (f: TextFilters) =>
+  JSON.stringify([f.q, f.state, f.industry, f.source, f.strength]);
 
 function parseFilters(params: URLSearchParams): OrganizationFilters {
   const sort = params.get("sort") ?? "";
@@ -35,6 +38,9 @@ function parseFilters(params: URLSearchParams): OrganizationFilters {
     state: params.get("state") ?? "",
     industry: params.get("industry") ?? "",
     source: params.get("source") ?? "",
+    strength: STRENGTH_VALUES.has(params.get("strength") ?? "")
+      ? (params.get("strength") ?? "")
+      : "",
     sort: SORT_VALUES.has(sort) ? (sort as SortKey) : "name_asc",
     page: Number.isFinite(page) && page >= 1 ? page : 1,
   };
@@ -60,10 +66,10 @@ function location(org: Organization): string {
 export function OrganizationsTable() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { q, state, industry, source, sort, page } = parseFilters(searchParams);
+  const { q, state, industry, source, strength, sort, page } = parseFilters(searchParams);
 
-  const [draft, setDraft] = useState<TextFilters>({ q, state, industry, source });
-  const lastPushed = useRef(textKey({ q, state, industry, source }));
+  const [draft, setDraft] = useState<TextFilters>({ q, state, industry, source, strength });
+  const lastPushed = useRef(textKey({ q, state, industry, source, strength }));
 
   const navigate = useCallback(
     (next: OrganizationFilters, mode: "push" | "replace") => {
@@ -77,25 +83,26 @@ export function OrganizationsTable() {
 
   // URL to inputs: only for changes we did not push ourselves (for example the back button).
   useEffect(() => {
-    const key = textKey({ q, state, industry, source });
+    const key = textKey({ q, state, industry, source, strength });
     if (key === lastPushed.current) return;
     lastPushed.current = key;
-    setDraft({ q, state, industry, source });
-  }, [q, state, industry, source]);
+    setDraft({ q, state, industry, source, strength });
+  }, [q, state, industry, source, strength]);
 
   // Inputs to URL, debounced.
   useEffect(() => {
-    if (textKey(draft) === textKey({ q, state, industry, source })) return;
+    if (textKey(draft) === textKey({ q, state, industry, source, strength })) return;
     const id = window.setTimeout(() => {
       lastPushed.current = textKey(draft);
       navigate({ ...draft, sort, page: 1 }, "replace");
     }, 300);
     return () => window.clearTimeout(id);
-  }, [draft, q, state, industry, source, sort, navigate]);
+  }, [draft, q, state, industry, source, strength, sort, navigate]);
 
   const query = useQuery({
-    queryKey: ["organizations", q, state, industry, source, sort, page],
-    queryFn: ({ signal }) => listOrganizations({ q, state, industry, source, sort, page }, signal),
+    queryKey: ["organizations", q, state, industry, source, strength, sort, page],
+    queryFn: ({ signal }) =>
+      listOrganizations({ q, state, industry, source, strength, sort, page }, signal),
     placeholderData: keepPreviousData,
     retry: (count, error) =>
       !(error instanceof ListError && error.status >= 400 && error.status < 500) && count < 1,
@@ -112,11 +119,11 @@ export function OrganizationsTable() {
   useEffect(() => {
     if (data && data.total > 0 && data.items.length === 0 && page > 1) {
       const lastPage = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
-      navigate({ q, state, industry, source, sort, page: lastPage }, "replace");
+      navigate({ q, state, industry, source, strength, sort, page: lastPage }, "replace");
     }
-  }, [data, page, q, state, industry, source, sort, navigate]);
+  }, [data, page, q, state, industry, source, strength, sort, navigate]);
 
-  const hasFilters = Boolean(q || state || industry || source);
+  const hasFilters = Boolean(q || state || industry || source || strength);
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
@@ -129,12 +136,12 @@ export function OrganizationsTable() {
   }
 
   function goToPage(next: number) {
-    navigate({ q, state, industry, source, sort, page: next }, "push");
+    navigate({ q, state, industry, source, strength, sort, page: next }, "push");
   }
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_1fr]">
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -168,12 +175,24 @@ export function OrganizationsTable() {
           onChange={(e) => setDraft((d) => ({ ...d, source: e.target.value }))}
         />
         <select
+          aria-label="Filter by student strength"
+          className={controlClass}
+          value={draft.strength}
+          onChange={(e) => setDraft((d) => ({ ...d, strength: e.target.value }))}
+        >
+          {STRENGTH_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <select
           aria-label="Sort organizations"
           className={controlClass}
           value={sort}
           onChange={(e) =>
             navigate(
-              { q, state, industry, source, sort: e.target.value as SortKey, page: 1 },
+              { q, state, industry, source, strength, sort: e.target.value as SortKey, page: 1 },
               "replace",
             )
           }
@@ -255,6 +274,9 @@ export function OrganizationsTable() {
                     Phone
                   </th>
                   <th scope="col" className="px-4 py-3 font-medium">
+                    Students
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
                     Source
                   </th>
                 </tr>
@@ -276,6 +298,9 @@ export function OrganizationsTable() {
                     <td className="px-4 py-3">{org.industry ?? "-"}</td>
                     <td className="px-4 py-3">{location(org)}</td>
                     <td className="whitespace-nowrap px-4 py-3">{org.phone_e164 ?? "-"}</td>
+                    <td className="px-4 py-3">
+                      {org.student_strength?.toLocaleString() ?? "Unknown"}
+                    </td>
                     <td className="px-4 py-3">{org.source}</td>
                   </tr>
                 ))}

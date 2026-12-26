@@ -18,11 +18,22 @@ const SORT_PARAMS: Record<SortKey, { sort: string; order: string }> = {
   oldest: { sort: "created_at", order: "asc" },
 };
 
+/** "" is no filter; a number is a minimum. Unknown strength never matches a minimum. */
+export const STRENGTH_OPTIONS = [
+  { value: "", label: "Any student strength" },
+  { value: "known", label: "Strength recorded" },
+  { value: "unknown", label: "Strength unknown" },
+  { value: "200", label: "200+ students" },
+  { value: "500", label: "500+ students" },
+  { value: "1000", label: "1,000+ students" },
+] as const;
+
 export interface OrganizationFilters {
   q: string;
   state: string;
   industry: string;
   source: string;
+  strength: string;
   sort: SortKey;
   page: number;
 }
@@ -37,6 +48,7 @@ export interface Organization {
   state: string | null;
   city: string | null;
   phone_e164: string | null;
+  student_strength: number | null;
   source: string;
   created_at: string;
 }
@@ -66,6 +78,11 @@ export async function listOrganizations(
   for (const key of ["q", "state", "industry", "source"] as const) {
     const value = filters[key].trim();
     if (value) params.set(key, value);
+  }
+  if (filters.strength === "known" || filters.strength === "unknown") {
+    params.set("strength_known", String(filters.strength === "known"));
+  } else if (filters.strength) {
+    params.set("min_students", filters.strength);
   }
   const { sort, order } = SORT_PARAMS[filters.sort];
   params.set("sort", sort);

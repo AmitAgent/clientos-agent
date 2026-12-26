@@ -43,6 +43,7 @@ from app.services.normalization import (
     normalize_phone,
     normalize_website,
 )
+from app.services.student_strength import MAX_STUDENTS, check_strength
 from app.services.tenancy import get_scoped, scoped_select
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,11 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/organizations", tags=["organizations"], dependencies=Authorized)
 
 DOMAIN_INDEX = "uq_organizations_workspace_id_normalized_domain"
+STRENGTH_FIELDS = (
+    "student_strength",
+    "student_strength_source",
+    "student_strength_verified_at",
+)
 SORT_COLUMNS: dict[str, Any] = {
     "name": Organization.normalized_name,
     "city": Organization.city,
@@ -101,6 +107,19 @@ def _organization_columns(data: dict[str, Any], region: str) -> dict[str, Any]:
     except ValueError as exc:
         raise _invalid(str(exc)) from exc
     return columns
+
+
+def _check_strength(columns: dict[str, Any], org: Organization | None = None) -> None:
+    """The strength fields must make sense together after this change is applied."""
+    if org is not None and not any(field in columns for field in STRENGTH_FIELDS):
+        return
+    strength, source, verified_at = (
+        columns.get(field, getattr(org, field, None)) for field in STRENGTH_FIELDS
+    )
+    try:
+        check_strength(strength, source, verified_at)
+    except ValueError as exc:
+        raise _invalid(str(exc)) from exc
 
 
 def _contact_columns(data: dict[str, Any], region: str) -> dict[str, Any]:
@@ -242,6 +261,7 @@ async def create_organization(
     duplicate_config: DuplicateSettings,
 ) -> OrganizationCreated:
     columns = _organization_columns(body.model_dump(), region)
+    _check_strength(columns)
     await _ensure_domain_free(session, workspace.id, columns)
     org = Organization(workspace_id=workspace.id, **columns)
     session.add(org)
@@ -295,6 +315,9 @@ async def list_organizations(
     state: Annotated[str | None, Query(max_length=100)] = None,
     industry: Annotated[str | None, Query(max_length=100)] = None,
     source: Annotated[str | None, Query(max_length=50)] = None,
+    strength_known: bool | None = None,
+    min_students: Annotated[int | None, Query(ge=1, le=MAX_STUDENTS)] = None,
+    max_students: Annotated[int | None, Query(ge=1, le=MAX_STUDENTS)] = None,
     include_archived: bool = False,
     include_merged: bool = False,
     sort: Literal["name", "city", "created_at", "updated_at"] = "name",
@@ -314,6 +337,14 @@ async def list_organizations(
     ):
         if value and value.strip():
             statement = statement.where(func.lower(column) == value.strip().lower())
+    # Unknown strength never matches a range: an empty value is not a small one.
+    if strength_known is not None:
+        known = Organization.student_strength.is_not(None)
+        statement = statement.where(known if strength_known else ~known)
+    if min_students is not None:
+        statement = statement.where(Organization.student_strength >= min_students)
+    if max_students is not None:
+        statement = statement.where(Organization.student_strength <= max_students)
     needle = (q or "").strip()
     if needle:
         clauses = [
@@ -380,6 +411,7 @@ async def update_organization(
 ) -> OrganizationRead:
     org = await _get_active_organization(session, org_id, workspace.id)
     columns = _organization_columns(body.model_dump(exclude_unset=True), region)
+    _check_strength(columns, org)
     await _ensure_domain_free(session, workspace.id, columns, org.id)
     changed = _apply(org, columns)
     if changed:

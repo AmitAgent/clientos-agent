@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Literal, Protocol
 
 from sqlalchemy import MetaData, select
@@ -40,11 +40,18 @@ MERGEABLE_FIELDS: tuple[str, ...] = (
     "city",
     "address",
     "notes",
+    "student_strength",
 )
 FIELD_COLUMNS: dict[str, tuple[str, ...]] = {
     "name": ("name", "normalized_name"),
     "website": ("website", "normalized_domain"),
+    "student_strength": (
+        "student_strength",
+        "student_strength_source",
+        "student_strength_verified_at",
+    ),
 }
+DATE_COLUMNS = frozenset({"student_strength_verified_at"})
 
 # Tables that reference organizations but are part of the merge machinery itself.
 EXEMPT_TABLES = frozenset({"organizations", "organization_merges"})
@@ -361,6 +368,14 @@ async def _lock_pair(
     return {org.id: org for org in rows}
 
 
+def _to_json(value: Any) -> Any:
+    return value.isoformat() if isinstance(value, date) else value
+
+
+def _from_json(column: str, value: Any) -> Any:
+    return date.fromisoformat(value) if value and column in DATE_COLUMNS else value
+
+
 def default_side(winner: Organization, loser: Organization, name: str) -> Side:
     """Keep the winner's value unless it is blank and the loser has one."""
     if getattr(winner, name) is None and getattr(loser, name) is not None:
@@ -398,9 +413,9 @@ async def merge_organizations(
         if all(getattr(winner, c) == getattr(loser, c) for c in columns):
             continue
         field_choices[name] = "loser"
-        before[name] = {c: getattr(winner, c) for c in columns}
-        after[name] = {c: getattr(loser, c) for c in columns}
-        updates.update(after[name])
+        before[name] = {c: _to_json(getattr(winner, c)) for c in columns}
+        after[name] = {c: _to_json(getattr(loser, c)) for c in columns}
+        updates.update({c: getattr(loser, c) for c in columns})
 
     previous_domain = winner.normalized_domain
     # Retire the loser first so its domain leaves the unique index before the winner may take it.
@@ -468,9 +483,9 @@ async def revert_merge(
         await handler.revert(ctx, merge.handler_data.get(table, {}))
 
     for name, merged_values in merge.winner_after.items():
-        if all(getattr(winner, c) == v for c, v in merged_values.items()):
+        if all(_to_json(getattr(winner, c)) == v for c, v in merged_values.items()):
             for column, value in merge.winner_before[name].items():
-                setattr(winner, column, value)
+                setattr(winner, column, _from_json(column, value))
         else:
             ctx.conflicts.append(f"{name} was changed after the merge and was left as is.")
     # Free the winner's copy of the loser's domain before the loser rejoins the unique index.

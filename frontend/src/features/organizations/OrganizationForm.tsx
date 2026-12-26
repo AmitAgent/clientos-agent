@@ -31,6 +31,9 @@ const schema = z.object({
   city: optional(100),
   address: optional(1000),
   notes: optional(5000),
+  student_strength: z.string().trim().regex(/^\d*$/, "Whole number only, or leave it empty"),
+  student_strength_source: optional(500),
+  student_strength_verified_at: z.string(),
 });
 
 type Values = z.infer<typeof schema>;
@@ -48,6 +51,9 @@ function toValues(org?: OrganizationDetail): Values {
     city: org?.city ?? "",
     address: org?.address ?? "",
     notes: org?.notes ?? "",
+    student_strength: org?.student_strength?.toString() ?? "",
+    student_strength_source: org?.student_strength_source ?? "",
+    student_strength_verified_at: org?.student_strength_verified_at ?? "",
   };
 }
 
@@ -131,6 +137,41 @@ export function OrganizationForm({ organization }: { organization?: Organization
         </Field>
         <Field label="City" htmlFor="city" error={errors.city?.message}>
           <Input id="city" {...register("city")} />
+        </Field>
+        <Field
+          label="Student strength"
+          htmlFor="student_strength"
+          error={errors.student_strength?.message}
+        >
+          <Input
+            id="student_strength"
+            inputMode="numeric"
+            placeholder="Leave empty if unknown"
+            {...register("student_strength")}
+          />
+        </Field>
+        <Field
+          label="Strength verified on"
+          htmlFor="student_strength_verified_at"
+          error={errors.student_strength_verified_at?.message}
+        >
+          <Input
+            id="student_strength_verified_at"
+            type="date"
+            {...register("student_strength_verified_at")}
+          />
+        </Field>
+        <Field
+          label="Strength source"
+          htmlFor="student_strength_source"
+          error={errors.student_strength_source?.message}
+          className="sm:col-span-2"
+        >
+          <Input
+            id="student_strength_source"
+            placeholder="Where the number came from: school website, office call, visit"
+            {...register("student_strength_source")}
+          />
         </Field>
         <Field
           label="Address"

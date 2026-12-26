@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, text
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Model, TenantScopedMixin
@@ -37,6 +37,10 @@ class Organization(TenantScopedMixin, Model):
     source: Mapped[str] = mapped_column(String(50), default="manual")
     source_ref: Mapped[str | None] = mapped_column(String(255), default=None)
     notes: Mapped[str | None] = mapped_column(Text, default=None)
+    # Institute OS qualification: never estimated, so a strength always has a source.
+    student_strength: Mapped[int | None] = mapped_column(Integer, default=None)
+    student_strength_source: Mapped[str | None] = mapped_column(String(500), default=None)
+    student_strength_verified_at: Mapped[date | None] = mapped_column(Date, default=None)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     # Set when this organization was merged into another one (2G). A merged row is kept, read-only.
     merged_into_id: Mapped[uuid.UUID | None] = mapped_column(

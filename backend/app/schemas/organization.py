@@ -1,10 +1,12 @@
 """Request and response schemas for organizations and contacts (2B)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+
+from app.services.student_strength import MAX_STUDENTS
 
 
 def _blank_to_none(value: Any) -> Any:
@@ -23,6 +25,10 @@ Opt320 = Annotated[Annotated[str, Field(max_length=320)] | None, BeforeValidator
 Opt500 = Annotated[Annotated[str, Field(max_length=500)] | None, BeforeValidator(_blank_to_none)]
 Opt1000 = Annotated[Annotated[str, Field(max_length=1000)] | None, BeforeValidator(_blank_to_none)]
 Opt5000 = Annotated[Annotated[str, Field(max_length=5000)] | None, BeforeValidator(_blank_to_none)]
+OptStudents = Annotated[
+    Annotated[int, Field(ge=1, le=MAX_STUDENTS)] | None, BeforeValidator(_blank_to_none)
+]
+OptDate = Annotated[date | None, BeforeValidator(_blank_to_none)]
 Req50 = Annotated[str, BeforeValidator(_blank_to_none), Field(min_length=1, max_length=50)]
 ConsentBasisName = Literal["unknown", "consent", "existing_relationship", "legitimate_interest"]
 Req300 = Annotated[str, BeforeValidator(_blank_to_none), Field(min_length=1, max_length=300)]
@@ -43,6 +49,9 @@ class OrganizationCreate(BaseModel):
     source: Req50 = "manual"
     source_ref: Opt255 = None
     notes: Opt5000 = None
+    student_strength: OptStudents = None
+    student_strength_source: Opt500 = None
+    student_strength_verified_at: OptDate = None
 
 
 class OrganizationUpdate(BaseModel):
@@ -62,6 +71,9 @@ class OrganizationUpdate(BaseModel):
     source: Opt50 = None
     source_ref: Opt255 = None
     notes: Opt5000 = None
+    student_strength: OptStudents = None
+    student_strength_source: Opt500 = None
+    student_strength_verified_at: OptDate = None
 
     @model_validator(mode="after")
     def _required_fields_not_null(self) -> Self:
@@ -89,6 +101,9 @@ class OrganizationRead(BaseModel):
     source: str
     source_ref: str | None
     notes: str | None
+    student_strength: int | None = None
+    student_strength_source: str | None = None
+    student_strength_verified_at: date | None = None
     archived_at: datetime | None
     merged_into_id: uuid.UUID | None = None
     merged_at: datetime | None = None

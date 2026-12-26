@@ -18,6 +18,7 @@ from app.models.organization import Organization
 from app.models.organization_merge import OrganizationDomainAlias
 from app.services.duplicates import DuplicateConfig, DuplicateIndex, Match, Probe
 from app.services.normalization import normalize_name, normalize_phone, normalize_website
+from app.services.student_strength import check_strength, parse_strength, parse_verified_at
 
 MAX_ROWS = 5000
 MAX_FILE_BYTES = 2_000_000
@@ -34,6 +35,9 @@ FIELDS = (
     "city",
     "address",
     "notes",
+    "student_strength",
+    "student_strength_source",
+    "student_strength_verified_at",
 )
 MAX_LENGTHS = {
     "name": 300,
@@ -45,6 +49,9 @@ MAX_LENGTHS = {
     "city": 100,
     "address": 1000,
     "notes": 5000,
+    "student_strength": 20,
+    "student_strength_source": 500,
+    "student_strength_verified_at": 20,
 }
 ALIASES: dict[str, tuple[str, ...]] = {
     "name": (
@@ -67,6 +74,9 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "city": ("city", "town", "district"),
     "address": ("address", "street_address", "location"),
     "notes": ("notes", "note", "comments", "remarks", "description"),
+    "student_strength": ("student_strength", "students", "strength", "number_of_students"),
+    "student_strength_source": ("student_strength_source", "strength_source"),
+    "student_strength_verified_at": ("student_strength_verified_at", "strength_verified_at"),
 }
 _ALIAS_LOOKUP = {alias: field for field, names in ALIASES.items() for alias in names}
 
@@ -80,6 +90,9 @@ TEMPLATE_EXAMPLE = [
     "Lucknow",
     "12 Park Road",
     "Example row: delete it before importing",
+    "450",
+    "Told by the school office by phone",
+    "2026-12-20",
 ]
 
 
@@ -183,7 +196,9 @@ def validate_row(row: int, data: dict[str, str], region: str) -> RowResult:
     errors: list[str] = []
     for field, limit in MAX_LENGTHS.items():
         if len(data.get(field, "")) > limit:
-            errors.append(f"{field.capitalize()} is longer than {limit} characters.")
+            errors.append(
+                f"{field.capitalize().replace('_', ' ')} is longer than {limit} characters."
+            )
 
     columns: dict[str, Any] = {"source": IMPORT_SOURCE}
     name = data.get("name", "")
@@ -209,6 +224,21 @@ def validate_row(row: int, data: dict[str, str], region: str) -> RowResult:
     for field in ("industry", "country", "state", "city", "address", "notes"):
         if data.get(field):
             columns[field] = data[field]
+
+    try:
+        strength, verified = (
+            data.get("student_strength"),
+            data.get("student_strength_verified_at"),
+        )
+        values = {
+            "student_strength": parse_strength(strength) if strength else None,
+            "student_strength_source": data.get("student_strength_source") or None,
+            "student_strength_verified_at": parse_verified_at(verified) if verified else None,
+        }
+        check_strength(*values.values())  # type: ignore[arg-type]
+        columns.update({k: v for k, v in values.items() if v is not None})
+    except ValueError as exc:
+        errors.append(str(exc))
 
     if errors:
         result.status = "invalid"
