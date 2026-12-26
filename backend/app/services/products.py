@@ -24,6 +24,8 @@ class Product:
     do_not_offer: tuple[str, ...]
     # What to ask during a visit.
     visit_questions: tuple[str, ...]
+    # Handing a client over to the product, in order: (key, label). Keys are stored; keep them.
+    onboarding_steps: tuple[tuple[str, str], ...]
     # Fixed text added to every first message, per language. The model cannot change it.
     status_line: dict[str, str]
 
@@ -59,6 +61,18 @@ INSTITUTE_OS = Product(
         "How many students do you have this year, and may we note that you told us?",
         "Who decides on office software, and when would a demonstration suit them?",
         "May we send you messages on WhatsApp? Record the answer on the contact.",
+    ),
+    onboarding_steps=(
+        ("owner_confirmed", "Account owner confirmed, with a working phone or email"),
+        ("package_agreed", "Package and fees agreed in writing"),
+        ("availability_confirmed", "What is available today confirmed with the institute"),
+        ("structure_listed", "Classes and sections, or courses and batches, listed"),
+        ("staff_access_decided", "Decided which staff roles need access"),
+        ("institute_created", "Institute created in Institute OS"),
+        ("owner_signed_in", "Owner signed in and set their own password"),
+        ("records_entered", "Student records entered in Institute OS, never here"),
+        ("training_done", "Office staff trained"),
+        ("go_live_confirmed", "Institute confirmed it is using Institute OS"),
     ),
     status_line={
         "en": "Institute OS is newly developed and not yet in use at any institute. We will "

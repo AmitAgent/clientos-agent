@@ -142,7 +142,7 @@ cd backend && uv run python -m scripts.permission_matrix
 
 ### Routes by permission
 
-**`view`** (107)
+**`view`** (108)
 
 - `GET /agent-executions`
 - `GET /agents`
@@ -162,6 +162,7 @@ cd backend && uv run python -m scripts.permission_matrix
 - `GET /clients/{client_id}`
 - `GET /clients/{client_id}/case-study`
 - `GET /clients/{client_id}/feedback`
+- `GET /clients/{client_id}/onboarding`
 - `GET /clients/{client_id}/timeline`
 - `GET /communications/inbound`
 - `GET /communications/unmatched`
@@ -252,13 +253,15 @@ cd backend && uv run python -m scripts.permission_matrix
 - `GET /workspaces/current`
 - `GET /workspaces/current/members`
 
-**`records.edit`** (49)
+**`records.edit`** (51)
 
 - `PATCH /claims/{claim_id}`
 - `PATCH /clients/{client_id}`
 - `POST /clients/{client_id}/feedback`
 - `PATCH /clients/{client_id}/feedback/{feedback_id}`
 - `POST /clients/{client_id}/history`
+- `PATCH /clients/{client_id}/onboarding`
+- `POST /clients/{client_id}/onboarding`
 - `POST /clients/{client_id}/projects`
 - `POST /clients/{client_id}/renewals`
 - `POST /clients/{client_id}/revert`
@@ -407,9 +410,10 @@ cd backend && uv run python -m scripts.permission_matrix
 
 - `GET /invoices`
 
-**`billing.manage`** (3)
+**`billing.manage`** (4)
 
 - `POST /clients/{client_id}/invoices`
+- `PATCH /clients/{client_id}/onboarding/fees`
 - `PATCH /invoices/{invoice_id}`
 - `POST /invoices/{invoice_id}/payments`
 

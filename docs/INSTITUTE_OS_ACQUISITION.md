@@ -37,7 +37,7 @@ When a fact changes, update the capability file and `backend/app/services/produc
 | Student strength and its source | Exists: form, list filter, CSV import, merge | `services/student_strength.py` |
 | Radius search | Exists: center and radius up to 50 km | `integrations/discovery/geo.py` |
 | Field-visit brief | Exists: **Visit brief** on the organization, printable | `services/visit_brief.py` |
-| Onboarding handoff to Institute OS | **Missing**; lead-to-client conversion exists (Phase 5) | |
+| Onboarding handoff to Institute OS | Exists: **Onboarding** tab on the client; no automatic account creation | `services/onboarding.py` |
 
 ## 3. What this change does
 
@@ -101,15 +101,16 @@ WhatsApp opt-in during the visit.
 5. New campaign, **Selling: Institute OS**, channel email. Add targets and generate drafts.
 6. Approve a small batch (5 to 10). Check recipient, source and every claim before sending.
 7. Track replies and lead stages; book demos for interested institutes.
+8. When an institute agrees, convert the lead and start **Onboarding** on the client: account owner,
+   package, fees and the checklist. Create the institute in Institute OS yourself. Never record
+   passwords or student records in ClientOS Agent.
 
 Before a visit, open the organization and print its **Visit brief**: contacts, sourced facts, recent
 messages, the questions to ask and what not to promise. The questions are in `services/products.py`.
 
 50 discovered institutes does not mean 50 contactable ones.
 
-## 7. Next phases
-
-Do one at a time, each with its own migration, tests and pull request.
+## 7. Phases
 
 - **Phase 2, qualification (done):** `student_strength`, `student_strength_source`,
   `student_strength_verified_at` on organizations (migration `b7e2d5a91c34`; unknown stays empty),
@@ -118,8 +119,8 @@ Do one at a time, each with its own migration, tests and pull request.
   Google Places.
 - **Phase 4, visit brief (done):** a read-only page built from the organization, contacts, research,
   communications and product questions.
-- **Phase 5, onboarding:** owner, package and fee fields and a checklist after conversion. No
-  passwords or student records.
+- **Phase 5, onboarding (done):** owner, package and fee fields and a checklist after conversion
+  (migration `c3f8a6b20d47`). No passwords or student records.
 
 ## 8. Pilot acceptance
 

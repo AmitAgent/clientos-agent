@@ -20,6 +20,7 @@ from app.models.call import Call
 from app.models.campaign import Campaign, CampaignTarget
 from app.models.client import Client, ClientContact, ClientRelationshipEntry
 from app.models.client_feedback import ClientFeedback
+from app.models.client_onboarding import ClientOnboarding
 from app.models.communication import CommunicationChannel, CommunicationLog, ConversationSession
 from app.models.conversation import MessageClassification
 from app.models.cost_entry import CostEntry
@@ -54,6 +55,7 @@ __all__ = [
     "Client",
     "ClientContact",
     "ClientFeedback",
+    "ClientOnboarding",
     "ClientRelationshipEntry",
     "CostEntry",
     "Invoice",
