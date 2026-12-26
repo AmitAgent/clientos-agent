@@ -20,7 +20,7 @@ const SORT_PARAMS: Record<SortKey, { sort: string; order: string }> = {
 
 /** "" is no filter; a number is a minimum. Unknown strength never matches a minimum. */
 export const STRENGTH_OPTIONS = [
-  { value: "", label: "Any student strength" },
+  { value: "", label: "All sizes" },
   { value: "known", label: "Strength recorded" },
   { value: "unknown", label: "Strength unknown" },
   { value: "200", label: "200+ students" },
