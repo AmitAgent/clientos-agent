@@ -208,8 +208,9 @@ export function CampaignDetail({ id }: { id: string }) {
           </div>
           <p className="text-sm text-muted-foreground">
             {CHANNEL_LABELS[c.channel]}
-            {c.language === "hi" ? " in Hindi" : ""} · up to {c.daily_cap} a day ·{" "}
-            {hours(c.window_start_hour, c.window_end_hour)} India time
+            {c.language === "hi" ? " in Hindi" : ""}
+            {c.product_key === "institute_os" ? " · Institute OS" : ""} · up to {c.daily_cap} a day
+            · {hours(c.window_start_hour, c.window_end_hour)} India time
             {c.status === "paused" && c.paused_at
               ? ` · paused ${new Date(c.paused_at).toLocaleString()}`
               : ""}

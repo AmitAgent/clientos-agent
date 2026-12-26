@@ -48,6 +48,7 @@ def read_campaign(campaign: Campaign, counts: dict[str, int]) -> CampaignRead:
         name=campaign.name,
         description=campaign.description,
         channel=campaign.channel,
+        product_key=campaign.product_key,
         status=campaign.status,
         language=campaign.language,
         daily_cap=campaign.daily_cap,

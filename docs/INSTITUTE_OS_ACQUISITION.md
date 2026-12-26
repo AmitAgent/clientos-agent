@@ -1,0 +1,127 @@
+# Institute OS product acquisition mode
+
+How ClientOS Agent finds, contacts and converts schools and coaching institutes for Institute OS,
+our existing product. This is separate from the custom-software workflow, which does not change.
+
+> Website institute ko dikhati hai. Institute OS institute ko chalata hai.
+
+## 1. Product facts (read before any message goes out)
+
+`knowledge/company/institute_os_capabilities.md` is the source of truth. As of December 2026:
+
+- Institute OS is built and tested **in development only**. No production release or real-client
+  deployment is confirmed. A check on a real phone and the final quality gate have not been done.
+- Built and tested in development: students and admissions, academic structure, staff, fees and
+  receipts, attendance, exams and marks, homework and timetable, a read-only parent view, owner
+  dashboard, public website and admission enquiry.
+- Built with mock services only, so **do not offer**: WhatsApp receipts, email notifications, AI
+  content tools, YouTube connection.
+- Not confirmed: payment gateway, SMS, accounting integrations, student portal. Do not offer them.
+- Never promise savings, percentages or custom development.
+
+When a fact changes, update the capability file and `backend/app/services/products.py` together.
+
+## 2. What exists and what is missing
+
+| Need | State | Where |
+|---|---|---|
+| Discovery of institutes | Exists (Google Places); free-text location, **no radius** | `services/discovery.py` |
+| CSV import, duplicate merge | Exists | `services/csv_import.py`, `services/duplicates.py` |
+| Research with sources | Exists | `services/research.py` |
+| Campaigns, approval, edit, reject | Exists | `services/campaigns.py`, `services/outreach.py` |
+| Opt-out, suppression, consent | Exists | `services/consent.py` |
+| Email and WhatsApp sending | Exists; provider accounts not set up | `services/dispatch.py` |
+| Replies, lead stages, demos, clients | Exists | `services/replies.py`, `services/leads.py`, `services/demos.py` |
+| **Institute OS campaign mode** | **Added by this change** | `services/products.py` |
+| Contacts from discovery | **Missing**: add them by hand on the organization | |
+| Student strength and its source | **Missing** (Phase 2) | |
+| Radius search | **Missing** (Phase 3) | |
+| Field-visit brief | **Missing** (Phase 4) | |
+| Onboarding handoff to Institute OS | **Missing**; lead-to-client conversion exists (Phase 5) | |
+
+## 3. What this change does
+
+- A campaign has an optional `product_key`. Empty means custom software, as before.
+- `product_key=institute_os` drafts with prompt `outreach_product_intro` v1, using the fixed product
+  offer and discovery topics instead of custom-software workflows and opportunities.
+- Every draft carries a fixed line saying the product is newly developed and not yet in use at any
+  institute. Removing it by editing blocks approval.
+- The New campaign screen has a **Selling** selector.
+- Migration `a1f4c7d92e10` adds `campaigns.product_key`.
+
+Unchanged: consent gate, send policy, approval, suppression, custom-software campaigns.
+
+Known limit: reply drafts are not product-aware. They rely on the approved company knowledge, so
+import and approve the capability file (step 4 below) and review every reply.
+
+## 4. Setup before the first campaign
+
+1. **Migrate the database before deploying the new code** (`make db-migrate` locally). The
+   container's `all` command does not run migrations; `docker-entrypoint.sh migrate` does.
+2. Fill `knowledge/company/company_profile.md` (company name and contact) or set
+   `OUTREACH_COMPANY_NAME`. Without a sender name, drafting stops with `sender_unknown`.
+3. Fill `knowledge/company/pricing_policy.md` before anyone discusses price.
+4. Import and approve the knowledge: `make knowledge-import approve=1 w=<workspace-id>`.
+5. Set providers in the backend environment (never in Git):
+
+| Purpose | Variables |
+|---|---|
+| Drafting | `LLM_PROVIDER=groq`, `GROQ_API_KEY` |
+| Discovery | `DISCOVERY_PROVIDER=google_places`, `GOOGLE_PLACES_API_KEY`, `DISCOVERY_MAX_COST_USD` |
+| Research | `SEARCH_PROVIDER=tavily`, `TAVILY_API_KEY` |
+| Email (SES) | `SES_REGION`, `SES_CONFIGURATION_SET`, `SES_SNS_TOPIC_ARNS`, `SES_DKIM_TOKENS`, `PUBLIC_BASE_URL`, `EMAIL_FOOTER_ADDRESS` |
+| WhatsApp | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID` |
+| Test safety | `ALLOWED_RECIPIENTS` (your own addresses) |
+
+Follow [EMAIL_SETUP](EMAIL_SETUP.md) (domain verification, SPF, DKIM, DMARC, AWS credentials) and
+[WHATSAPP_SETUP](WHATSAPP_SETUP.md) (business verification, webhook, templates). Keep
+`REQUIRE_APPROVAL` on.
+
+## 5. WhatsApp: not a cold-outreach channel
+
+The app sends a business-initiated WhatsApp only as an approved Meta template to a contact who has
+**opted in**. A public phone number is not an opt-in, so such targets are skipped or become manual
+tasks. When a template is used, the recipient gets the **template text, not the draft**, so the
+Institute OS template must include the "newly developed" wording itself.
+
+For first contact use email to publicly listed office addresses, or a field visit. Ask for
+WhatsApp opt-in during the visit.
+
+## 6. Running the Biraul, Benipur, Darbhanga pilot
+
+1. Discover three times (location `Biraul, Bihar`, `Benipur, Bihar`, `Darbhanga, Bihar`; industry
+   `Education`; target type `private school`), then again for `coaching institute`.
+2. Check distance and student strength by hand. Record strength with its source in the
+   organization's notes, or write `Unknown`. Never estimate it.
+3. Add each office contact with its email, marked as publicly listed, and note where it came from.
+4. Run research. "No public evidence found" is not the same as "uses no software".
+5. New campaign, **Selling: Institute OS**, channel email. Add targets and generate drafts.
+6. Approve a small batch (5 to 10). Check recipient, source and every claim before sending.
+7. Track replies and lead stages; book demos for interested institutes.
+
+Questions for the visit: how are admissions and records kept, how are pending fees tracked, how are
+attendance and marks recorded, how do parents get information, which task takes the most time?
+
+50 discovered institutes does not mean 50 contactable ones.
+
+## 7. Next phases
+
+Do one at a time, each with its own migration, tests and pull request.
+
+- **Phase 2, qualification:** `student_strength`, `student_strength_source`,
+  `student_strength_verified_at` on organizations (nullable; unknown stays empty), shown and
+  filterable; CSV import columns.
+- **Phase 3, area search:** a latitude, longitude and radius option on discovery criteria, passed to
+  Google Places.
+- **Phase 4, visit brief:** a read-only page built from the organization, contacts, research,
+  communications and product questions.
+- **Phase 5, onboarding:** owner, package and fee fields and a checklist after conversion. No
+  passwords or student records.
+
+## 8. Pilot acceptance
+
+- [ ] An Institute OS campaign can be created and its drafts name no unverified feature.
+- [ ] Each first message is reviewed by a person before sending.
+- [ ] A test send to an `ALLOWED_RECIPIENTS` address arrives.
+- [ ] An opt-out suppresses further messages.
+- [ ] A custom-software campaign behaves as before.

@@ -83,6 +83,7 @@ The backend has about 1,060 tests, including an end-to-end MVP flow (`tests/e2e`
 |---|---|
 | [Developer setup](docs/DEV_SETUP.md) | Run everything locally |
 | [Implementation tracker](docs/IMPLEMENTATION_TRACKER.md) | Source of truth for progress |
+| [Institute OS acquisition](docs/INSTITUTE_OS_ACQUISITION.md) | Introducing the existing product to schools and coaching institutes |
 | [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) | Scope and completion criteria for every subphase |
 | [Architecture](docs/ARCHITECTURE.md) | Data model, APIs, agents, graphs |
 | [MVP acceptance](docs/MVP_ACCEPTANCE.md) | The eight MVP criteria and the pilot procedure |

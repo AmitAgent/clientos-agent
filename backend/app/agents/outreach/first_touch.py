@@ -32,6 +32,7 @@ from app.integrations.llm.structured import run_structured
 
 AGENT = "outreach.first_touch"
 PROMPT = ("outreach_first_touch", 1)
+PRODUCT_PROMPT = ("outreach_product_intro", 1)
 FACT_STATUSES = frozenset({"sourced", "confirmed"})
 MAX_FACTS = 20
 MAX_TOPICS = 12
@@ -81,6 +82,12 @@ class OutreachContext:
     hypotheses: list[str] = field(default_factory=list)
     # What we can build, from approved capability knowledge (5C) or an accepted opportunity.
     offer: list[str] = field(default_factory=list)
+    # Set for a campaign that introduces an existing product (services.products).
+    product: str | None = None
+    status_line: str | None = None
+
+    def prompt(self) -> tuple[str, int]:
+        return PRODUCT_PROMPT if self.product else PROMPT
 
     def facts(self) -> list[ContextClaim]:
         return [c for c in self.claims if c.status in FACT_STATUSES][:MAX_FACTS]
@@ -139,7 +146,9 @@ def limits(channel: str, email_max: int, short_max: int) -> int:
 
 
 def render(ctx: OutreachContext) -> RenderedPrompt:
-    return get_prompt(*PROMPT).render(
+    extra = {"product": ctx.product} if ctx.product else {}
+    return get_prompt(*ctx.prompt()).render(
+        **extra,
         organization={
             "name": ctx.org.name,
             "where": where(ctx.org),
@@ -176,7 +185,8 @@ def compose(output: FirstTouchOutput, ctx: OutreachContext, *, max_chars: int) -
 
     def body() -> str:
         middle = " ".join(opening)
-        parts = [greeting, middle, " ".join(value), question, signature, opt_out]
+        parts = [greeting, middle, " ".join(value), ctx.status_line or ""]
+        parts += [question, signature, opt_out]
         return "\n\n".join(p for p in parts if p)
 
     trimmed = False

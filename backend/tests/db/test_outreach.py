@@ -26,6 +26,7 @@ from app.models.organization_contact import OrganizationContact
 from app.services import communications, consent, dispatch, outreach
 from app.services.auth import create_user
 from app.services.outreach import OutreachDeps
+from app.services.products import INSTITUTE_OS
 from app.services.proposal_export import Branding
 from app.services.security import create_access_token
 from app.services.send_policy import evaluate_send
@@ -891,3 +892,49 @@ async def test_drafts_and_campaigns_are_isolated_by_workspace(client, tenant, db
     assert (await client.get("/drafts", headers=tenant.b)).json()["total"] == 0
     resp = await client.post(f"/drafts/{world.draft['id']}/approve", headers=tenant.b)
     assert resp.status_code == 404
+
+
+async def test_product_campaign_drafts_an_institute_os_introduction(
+    client, tenant, db_session, sessions
+):
+    org, _ = await org_with_contact(db_session, tenant.ws_a)
+    await channel(db_session, tenant.ws_a)
+    campaign = await create_campaign(client, tenant.a, product_key="institute_os")
+    assert campaign["product_key"] == "institute_os"
+    await client.post(
+        f"/campaigns/{campaign['id']}/targets",
+        json={"organization_ids": [str(org.id)]},
+        headers=tenant.a,
+    )
+    row = await db_session.get(Campaign, uuid.UUID(campaign["id"]))
+    llm = FakeLLMClient([json.dumps(FIRST_TOUCH)])
+    settings = get_settings().model_copy(update={"guardrail_llm_judge": False})
+    result = await outreach.generate_for_campaign(
+        db_session,
+        row,
+        OutreachDeps(settings=settings, llm=llm, session_factory=sessions),
+    )
+    assert result["drafted"] == 1, result
+    draft = (
+        await client.get("/drafts", params={"campaign_id": campaign["id"]}, headers=tenant.a)
+    ).json()["items"][0]
+    line = INSTITUTE_OS.status_line["en"]
+    assert line in draft["body"] and draft["status"] == "pending_approval"
+
+    edited = await client.patch(
+        f"/drafts/{draft['id']}",
+        json={"subject": draft["subject"], "body": draft["body"].replace(line, "")},
+        headers=tenant.a,
+    )
+    assert "missing_product_status" in [v["rule"] for v in edited.json()["lint"]["violations"]]
+    refused = await client.post(f"/drafts/{edited.json()['id']}/approve", headers=tenant.a)
+    assert refused.status_code == 409
+
+
+async def test_unknown_product_key_is_rejected(client, tenant):
+    response = await client.post(
+        "/campaigns",
+        json={"name": "x", "channel": "email", "product_key": "nope"},
+        headers=tenant.a,
+    )
+    assert response.status_code == 422

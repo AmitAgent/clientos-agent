@@ -18,6 +18,8 @@ class CampaignCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     channel: ChannelName
+    # An existing product to introduce; leave empty for a custom-software campaign.
+    product_key: Literal["institute_os"] | None = None
     language: Language = "en"
     daily_cap: int = Field(default=20, ge=1, le=500)
     window_start_hour: int = Field(default=10, ge=0, le=23)
@@ -62,6 +64,7 @@ class CampaignRead(BaseModel):
     name: str
     description: str | None
     channel: str
+    product_key: str | None = None
     status: str
     language: str
     daily_cap: int

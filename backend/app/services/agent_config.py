@@ -111,7 +111,7 @@ AGENTS: tuple[AgentSpec, ...] = (
         "Writes first messages grounded in research and the approved offer.",
         "8E",
         ("outreach.first_touch",),
-        ("outreach_first_touch",),
+        ("outreach_first_touch", "outreach_product_intro"),
     ),
     AgentSpec(
         "voice_conversation",

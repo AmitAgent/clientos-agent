@@ -26,6 +26,7 @@ export interface Campaign {
   description: string | null;
   channel: Channel;
   status: CampaignStatus;
+  product_key?: "institute_os" | null;
   language: "en" | "hi";
   daily_cap: number;
   window_start_hour: number;
@@ -48,6 +49,7 @@ export interface CampaignPayload {
   name: string;
   description?: string | null;
   channel: Channel;
+  product_key?: "institute_os" | null;
   language: "en" | "hi";
   daily_cap: number;
   window_start_hour: number;
