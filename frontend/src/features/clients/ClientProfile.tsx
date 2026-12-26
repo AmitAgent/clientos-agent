@@ -29,11 +29,20 @@ import {
   updateFeedback,
   type ClientDetail,
 } from "@/features/clients/clients-client";
+import { Onboarding } from "@/features/clients/Onboarding";
 import { TicketRow } from "@/features/clients/SupportPage";
 import { useCan } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
-const TABS = ["timeline", "projects", "feedback", "billing", "support", "summary"] as const;
+const TABS = [
+  "timeline",
+  "onboarding",
+  "projects",
+  "feedback",
+  "billing",
+  "support",
+  "summary",
+] as const;
 type Tab = (typeof TABS)[number];
 
 function useInvalidate(clientId: string) {
@@ -692,6 +701,7 @@ export function ClientProfile({ clientId }: { clientId: string }) {
         ))}
       </div>
       {tab === "timeline" && <Timeline client={c} canEdit={canEdit} />}
+      {tab === "onboarding" && <Onboarding client={c} canEdit={canEdit} />}
       {tab === "projects" && <Projects client={c} canEdit={canEdit} />}
       {tab === "feedback" && <FeedbackTab client={c} canEdit={canEdit} />}
       {tab === "billing" && canBill && <Billing client={c} />}

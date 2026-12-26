@@ -1,9 +1,9 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Strict(BaseModel):
@@ -80,6 +80,57 @@ class TimelineItem(BaseModel):
     ref_id: uuid.UUID
     channel: str | None = None
     direction: str | None = None
+
+
+# --- Onboarding to an existing product ---
+
+Fee = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
+
+
+class OnboardingStart(Strict):
+    product_key: str = Field(default="institute_os", max_length=50)
+
+
+class OnboardingUpdate(Strict):
+    """Only the fields that are sent change. Passwords and student records do not belong here."""
+
+    owner_contact_id: uuid.UUID | None = None
+    package: str | None = Field(default=None, max_length=200)
+    steps: dict[str, bool] = Field(default_factory=dict)
+
+
+class OnboardingFees(Strict):
+    setup_fee: Fee | None = None
+    recurring_fee: Fee | None = None
+    fee_period: Literal["monthly", "quarterly", "yearly"] | None = None
+    currency: str = Field(default="INR", pattern=r"^[A-Z]{3}$")
+
+    @model_validator(mode="after")
+    def _recurring_fee_has_a_period(self) -> Self:
+        if (self.recurring_fee is None) != (self.fee_period is None):
+            raise ValueError("a recurring fee and its period go together")
+        return self
+
+
+class OnboardingStep(BaseModel):
+    key: str
+    label: str
+    done: bool
+    done_at: datetime | None
+
+
+class OnboardingRead(BaseModel):
+    product: str
+    owner_contact_id: uuid.UUID | None
+    package: str | None
+    # False when the caller's role may not see amounts; the fees are then empty.
+    fees_visible: bool
+    setup_fee: Decimal | None
+    recurring_fee: Decimal | None
+    fee_period: str | None
+    currency: str
+    steps: list[OnboardingStep]
+    completed_at: datetime | None
 
 
 # --- Feedback (18C) ---

@@ -2,6 +2,8 @@
 
 * ``POST /leads/{lead_id}/convert``, ``POST /clients/{client_id}/revert``: conversion (18A).
 * ``/clients``: list (search, status), profile, timeline, history notes (18B).
+* ``/clients/{client_id}/onboarding``: handover to an existing product; fees follow the billing
+  permissions.
 * ``/clients/{client_id}/feedback``, ``GET /clients/{client_id}/case-study``: feedback with
   publishing permission; the case study holds only permitted feedback (18C).
 * ``/clients/{client_id}/projects``, ``/projects``: projects from proposals, requirements,
@@ -22,10 +24,10 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, CurrentWorkspace
+from app.api.deps import CurrentMember, CurrentUser, CurrentWorkspace
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.core.permissions import Authorized
+from app.core.permissions import Authorized, Permission, has_permission
 from app.db.session import get_session
 from app.integrations.embeddings.base import EmbeddingError
 from app.integrations.llm.base import LLMError, get_llm_client
@@ -34,12 +36,13 @@ from app.models.billing import OPEN_INVOICE, Invoice, InvoiceStatus, Payment
 from app.models.builder import SolutionProposal
 from app.models.client import Client, ClientContact, RelationshipKind
 from app.models.client_feedback import ClientFeedback
+from app.models.client_onboarding import ClientOnboarding
 from app.models.lead import Lead
 from app.models.organization_contact import OrganizationContact
 from app.models.project import Project, ProjectMilestone, ProjectRequirement
 from app.models.support_ticket import ServiceRenewal, SupportTicket, TicketStatus
 from app.schemas import clients as s
-from app.services import client_memory, clients, projects
+from app.services import client_memory, clients, onboarding, projects
 from app.services.knowledge import knowledge_deps
 from app.services.tenancy import get_scoped, scoped_select
 
@@ -222,6 +225,69 @@ async def add_history(
         ref_type="history",
         ref_id=entry.id,
     )
+
+
+# --- Onboarding to an existing product -----------------------------------------------------------
+
+
+def _onboarding(row: ClientOnboarding, member: CurrentMember) -> s.OnboardingRead:
+    return onboarding.read(row, show_fees=has_permission(member.role, Permission.BILLING_VIEW))
+
+
+@router.get("/clients/{client_id}/onboarding", response_model=s.OnboardingRead | None)
+async def read_onboarding(
+    client_id: uuid.UUID, workspace: CurrentWorkspace, member: CurrentMember, session: Session
+) -> s.OnboardingRead | None:
+    """The client's onboarding, or null when it was not started."""
+    row = await onboarding.find(session, await _client(session, workspace.id, client_id))
+    return _onboarding(row, member) if row else None
+
+
+@router.post("/clients/{client_id}/onboarding", response_model=s.OnboardingRead, status_code=201)
+async def start_onboarding(
+    client_id: uuid.UUID,
+    body: s.OnboardingStart,
+    workspace: CurrentWorkspace,
+    member: CurrentMember,
+    session: Session,
+) -> s.OnboardingRead:
+    client = await _client(session, workspace.id, client_id)
+    row = await onboarding.start(session, client, body.product_key, user_id=member.user_id)
+    await session.commit()
+    return _onboarding(row, member)
+
+
+@router.patch("/clients/{client_id}/onboarding", response_model=s.OnboardingRead)
+async def update_onboarding(
+    client_id: uuid.UUID,
+    body: s.OnboardingUpdate,
+    workspace: CurrentWorkspace,
+    member: CurrentMember,
+    session: Session,
+) -> s.OnboardingRead:
+    client = await _client(session, workspace.id, client_id)
+    row = await onboarding.for_change(session, client)
+    changes = body.model_dump(exclude_unset=True)
+    await onboarding.update(session, client, row, changes, user_id=member.user_id)
+    await session.commit()
+    return _onboarding(row, member)
+
+
+@router.patch("/clients/{client_id}/onboarding/fees", response_model=s.OnboardingRead)
+async def update_onboarding_fees(
+    client_id: uuid.UUID,
+    body: s.OnboardingFees,
+    workspace: CurrentWorkspace,
+    member: CurrentMember,
+    session: Session,
+) -> s.OnboardingRead:
+    """Replace the agreed fees."""
+    client = await _client(session, workspace.id, client_id)
+    row = await onboarding.for_change(session, client)
+    for field, value in body.model_dump().items():
+        setattr(row, field, value)
+    await session.commit()
+    return _onboarding(row, member)
 
 
 # --- Feedback (18C) ------------------------------------------------------------------------------
