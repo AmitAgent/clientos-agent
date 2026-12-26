@@ -154,6 +154,9 @@ CONTACT_SNAPSHOT_FIELDS = (
     "email",
     "phone",
     "source",
+    "source_url",
+    "verification_status",
+    "verification_note",
     "is_publicly_listed",
     "is_decision_maker",
     "email_validity",
@@ -186,7 +189,9 @@ def same_contact(a: OrganizationContact, b: OrganizationContact) -> bool:
 def _contact_snapshot(contact: OrganizationContact) -> dict[str, Any]:
     data = {name: getattr(contact, name) for name in CONTACT_SNAPSHOT_FIELDS}
     data["id"] = str(contact.id)
-    data["created_at"] = contact.created_at.isoformat() if contact.created_at else None
+    for name in ("created_at", "verified_at"):
+        value = getattr(contact, name)
+        data[name] = value.isoformat() if value else None
     return data
 
 
@@ -196,6 +201,8 @@ def _contact_from_snapshot(
     values = dict(data)
     values["id"] = uuid.UUID(values["id"])
     created = values.pop("created_at", None)
+    if values.get("verified_at"):
+        values["verified_at"] = datetime.fromisoformat(values["verified_at"])
     contact = OrganizationContact(
         workspace_id=workspace_id, organization_id=organization_id, **values
     )

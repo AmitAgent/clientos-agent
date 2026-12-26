@@ -62,6 +62,11 @@ export interface Contact {
   email: string | null;
   phone: string | null;
   source: string;
+  /** The page research read it on. */
+  source_url?: string | null;
+  verification_status?: "not_checked" | "found" | "needs_check" | "verified";
+  verification_note?: string | null;
+  verified_at?: string | null;
   is_publicly_listed: boolean;
   is_decision_maker: boolean;
   email_validity: string;

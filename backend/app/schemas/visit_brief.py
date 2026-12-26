@@ -13,6 +13,8 @@ class BriefContact(BaseModel):
     email: str | None
     phone: str | None
     is_decision_maker: bool
+    source_url: str | None
+    verification_status: str
     whatsapp_opt_in: bool | None
     # Opt-outs and suppressions of this person, in words.
     do_not_contact: list[str]

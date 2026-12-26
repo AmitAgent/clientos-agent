@@ -67,3 +67,5 @@ class OrganizationProfile(TenantScopedMixin, Model):
     confidence: Mapped[float | None] = mapped_column(Float, default=None)
     issues: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    # Fingerprints of contact details a person deleted or corrected: research skips them.
+    dismissed_contacts: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")

@@ -36,6 +36,8 @@ interface VisitBrief {
     email: string | null;
     phone: string | null;
     is_decision_maker: boolean;
+    source_url: string | null;
+    verification_status: string;
     whatsapp_opt_in: boolean | null;
     do_not_contact: string[];
   }[];
@@ -168,6 +170,12 @@ export function VisitBriefPage({ id }: { id: string }) {
               {c.role && `, ${c.role}`}
               {c.is_decision_maker && " (decision maker)"}
               <div>{[c.phone, c.email].filter(Boolean).join(" · ")}</div>
+              {c.verification_status === "needs_check" && (
+                <p className="font-medium">Not verified: ask if this is theirs.</p>
+              )}
+              {c.source_url && (
+                <p className="break-all text-xs text-muted-foreground">Source: {c.source_url}</p>
+              )}
               {c.do_not_contact.map((warning) => (
                 <p key={warning} className="font-medium text-red-700">
                   {warning}
@@ -213,7 +221,7 @@ export function VisitBriefPage({ id }: { id: string }) {
       <Section title="Questions to ask">
         <ol className="list-decimal space-y-3 pl-5 text-sm">
           {b.questions.map((question) => (
-            <li key={question} className="print:pb-6">
+            <li key={question} className="print:pb-4">
               {question}
             </li>
           ))}

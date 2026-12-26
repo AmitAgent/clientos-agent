@@ -615,9 +615,11 @@ def _record_pages(research: OrganizationResearch, runner: _Runner) -> None:
 def _load_builtin_steps() -> None:
     # Imported here: the steps import this module for StepContext and current_claims.
     from app.agents.org_research.classify import classify_step
+    from app.services.research_contacts import contacts_step
     from app.services.research_validation import confidence_step, validate_step
 
     register_research_step(10, "Validation", validate_step)
+    register_research_step(15, "Contacts", contacts_step)
     register_research_step(20, "Classification", classify_step)
     register_research_step(30, "Confidence", confidence_step)
 

@@ -104,6 +104,7 @@ export function ResearchTab({ orgId, readOnly }: { orgId: string; readOnly: bool
     for (const key of ["research", "research-claims", "research-needs", "research-runs"]) {
       void queryClient.invalidateQueries({ queryKey: [key, orgId] });
     }
+    void queryClient.invalidateQueries({ queryKey: ["organization", orgId, "contacts"] });
   }
 
   // When a run in progress finishes, reload the claims, the review list and the history.

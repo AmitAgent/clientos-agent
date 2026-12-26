@@ -17,7 +17,7 @@ from app.core.events import ORGANIZATION_CREATED, ORGANIZATION_UPDATED, dispatch
 from app.core.permissions import Authorized
 from app.db.session import get_session
 from app.models.organization import Organization
-from app.models.organization_contact import OrganizationContact
+from app.models.organization_contact import ContactVerification, OrganizationContact
 from app.schemas.duplicates import (
     DuplicateCandidateRead,
     DuplicateCheckRequest,
@@ -35,7 +35,7 @@ from app.schemas.organization import (
     OrganizationUpdate,
 )
 from app.schemas.visit_brief import VisitBrief
-from app.services import visit_brief
+from app.services import research_contacts, visit_brief
 from app.services.duplicates import DuplicateConfig, Match, Probe, find_duplicates
 from app.services.email_validation import validate_contact
 from app.services.merge import domain_alias_owner, has_active_merges
@@ -534,11 +534,27 @@ async def update_contact(
     contact = await _get_contact(session, org, contact_id)
     if contact.erased_at is not None:
         raise AppError("contact_erased", "This contact's personal data was erased.", 409)
-    columns = _contact_columns(body.model_dump(exclude_unset=True), region)
+    values = body.model_dump(exclude_unset=True)
+    verified = values.pop("verified", None)
+    columns = _contact_columns(values, region)
     merged = {f: columns.get(f, getattr(contact, f)) for f in ("name", "email", "phone")}
     if not any(merged.values()):
         raise _invalid("A contact needs at least a name, email or phone.")
+    before = {"email": contact.email, "phone": contact.phone}
     changed = _apply(contact, columns)
+    replaced = [f for f in before if f in changed]
+    if replaced and contact.source == research_contacts.SOURCE:
+        await research_contacts.dismiss(session, org, *(before[f] for f in replaced))
+    if any(before[f] for f in replaced):  # the source and the check were for the old value
+        contact.source_url = contact.verification_note = contact.verified_at = None
+        contact.verification_status = ContactVerification.NOT_CHECKED.value
+    if verified:
+        contact.verification_status = ContactVerification.VERIFIED.value
+        contact.verified_at = datetime.now(UTC)
+        contact.verification_note = None
+        if contact.source_url:
+            contact.is_publicly_listed = True
+        changed.append("verified")
     if "email" in changed:
         await validate_contact(contact, get_settings())  # 9C
     if changed:
@@ -568,6 +584,8 @@ async def delete_contact(
 ) -> Response:
     org = await _get_active_organization(session, org_id, workspace.id)
     contact = await _get_contact(session, org, contact_id)
+    if contact.source == research_contacts.SOURCE:
+        await research_contacts.dismiss(session, org, contact.email, contact.phone)
     await session.delete(contact)
     await session.commit()
     return Response(status_code=204)

@@ -76,6 +76,10 @@ async def outreach_draft(state: dict[str, Any], ctx: GraphContext) -> dict[str, 
             raise NodeFailed(exc.message) from exc
         await session.commit()
         target = await session.scalar(statement)
+    if target is not None and target.status == TargetStatus.SKIPPED.value:
+        # Research may have saved a contact since the target was skipped.
+        await campaigns.evaluate(session, campaign, target)
+        await session.commit()
     if target is None or target.status == TargetStatus.SKIPPED.value:
         why = target.skip_reason if target is not None else "it could not be added"
         raise NodeFailed(f"The organization cannot be contacted in this campaign: {why}")

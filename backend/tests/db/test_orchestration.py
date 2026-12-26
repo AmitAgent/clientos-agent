@@ -659,3 +659,31 @@ async def test_product_prospects_get_no_custom_software(runs, client, school, db
     campaign.status = "archived"
     await db_session.commit()
     await runs.start(school)
+
+
+async def test_a_skipped_target_is_checked_again_after_research(runs, school, db_session, tenant):
+    from app.graphs.pipeline import outreach_draft
+    from app.models.campaign import CampaignTarget
+    from app.models.organization_contact import OrganizationContact
+
+    campaign = await product_campaign(db_session, school)
+    target = await db_session.scalar(
+        select(CampaignTarget).where(CampaignTarget.campaign_id == campaign.id)
+    )
+    target.status = "skipped"
+    db_session.add(
+        OrganizationContact(
+            workspace_id=school.workspace_id,
+            organization_id=school.id,
+            email="office@sunrise-school.example",
+            source="research",
+            is_publicly_listed=True,
+        )
+    )
+    await db_session.commit()
+    ctx = GraphContext(db_session, await _deps(runs), tenant.a, user_id=tenant.user.id)
+    state = {**start(school), "campaign_id": str(campaign.id)}
+    with pytest.raises(Exception, match="company name|Company name|LLM"):
+        await outreach_draft(state, ctx)  # it got as far as writing the draft
+    await db_session.refresh(target)
+    assert target.status == "pending" and target.contact_id is not None

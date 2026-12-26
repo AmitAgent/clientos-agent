@@ -89,7 +89,8 @@ export function ExecutionsPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Agent runs</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Each run takes one organization through research, the builder and, with a campaign, the
-            first message. It stops at every review for you.
+            first message. An Institute OS campaign skips the builder. It stops at every review for
+            you.
           </p>
         </div>
         {runs.data && (
@@ -348,9 +349,12 @@ function RunDetail({ id, live }: { id: string; live: boolean }) {
 function Progress({ run }: { run: PipelineRun }) {
   const done = new Set(run.history.filter((e) => e.status === "done").map((e) => e.node));
   const failed = run.status === "failed" ? run.current_node : null;
-  const steps = run.options.campaign_id
-    ? STEPS
-    : STEPS.filter((s) => !["outreach_draft", "send"].includes(s));
+  // An existing product's campaign skips the builder; without a campaign nothing is written or sent.
+  const steps = run.options.product_key
+    ? ["research", "classify", "validate", "outreach_draft", "send"]
+    : run.options.campaign_id
+      ? STEPS
+      : STEPS.filter((s) => !["outreach_draft", "send"].includes(s));
   return (
     <ol className="flex flex-wrap gap-1" aria-label="Progress">
       {steps.map((step) => {

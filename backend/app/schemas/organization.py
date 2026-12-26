@@ -159,6 +159,8 @@ class ContactUpdate(BaseModel):
     whatsapp_opt_in: bool | None = None
     sms_opt_in: bool | None = None
     voice_opt_in: bool | None = None
+    # A person checked that the email or phone is this organization's.
+    verified: Literal[True] | None = None
 
     @model_validator(mode="after")
     def _required_fields_not_null(self) -> Self:
@@ -178,6 +180,10 @@ class ContactRead(BaseModel):
     email: str | None
     phone: str | None
     source: str
+    source_url: str | None = None
+    verification_status: str = "not_checked"
+    verification_note: str | None = None
+    verified_at: datetime | None = None
     is_publicly_listed: bool
     is_decision_maker: bool
     email_validity: str

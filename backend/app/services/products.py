@@ -92,10 +92,12 @@ INSTITUTE_OS = Product(
         ("go_live_confirmed", "Institute confirmed it is using Institute OS"),
     ),
     status_line={
-        "en": "Institute OS is newly developed and not yet in use at any institute. We will "
-        "confirm what is available for you in a demonstration.",
-        "hi": "Institute OS नया बना है और अभी किसी संस्थान में उपयोग में नहीं है। आपके लिए क्या "
-        "उपलब्ध है, यह हम डेमो में बताएँगे।",
+        "en": "Institute OS is an already-built multi-tenant SaaS platform for schools and "
+        "coaching institutes. It has been tested with demo data and is now preparing for its "
+        "first real-institute pilot.",
+        "hi": "Institute OS स्कूलों और कोचिंग संस्थानों के लिए पहले से तैयार multi-tenant SaaS "
+        "प्लेटफ़ॉर्म है। इसे डेमो डेटा के साथ टेस्ट किया गया है और अब यह किसी वास्तविक संस्थान में अपने "
+        "पहले पायलट की तैयारी में है।",
     },
 )
 

@@ -120,6 +120,8 @@ async def build(session: AsyncSession, org: Organization, product: Product) -> V
                 email=c.email,
                 phone=c.phone,
                 is_decision_maker=c.is_decision_maker,
+                source_url=c.source_url,
+                verification_status=c.verification_status,
                 whatsapp_opt_in=c.whatsapp_opt_in,
                 do_not_contact=await contact_warnings(session, org, c),
             )
