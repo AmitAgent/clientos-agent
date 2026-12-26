@@ -1,7 +1,8 @@
 # Institute OS product acquisition mode
 
 How ClientOS Agent finds, contacts and converts schools and coaching institutes for Institute OS,
-our existing product. This is separate from the custom-software workflow, which does not change.
+our existing multi-tenant SaaS product. This is not a custom software campaign: no blueprint or
+proposal is made for these prospects.
 
 > Website institute ko dikhati hai. Institute OS institute ko chalata hai.
 
@@ -49,6 +50,13 @@ When a fact changes, update the capability file and `backend/app/services/produc
 - The New campaign screen has a **Selling** selector.
 - Migration `a1f4c7d92e10` adds `campaigns.product_key`.
 
+- A pipeline run with an Institute OS campaign goes from research to the first message. The
+  workflow, opportunity, blueprint and proposal steps do not run.
+- An organization in an Institute OS campaign that is not archived cannot be put through the
+  custom software builder, from the Builder tab or a pipeline run. Archiving the campaign lifts this.
+- Institute OS messages always need a person's approval, even if `REQUIRE_APPROVAL` is turned off.
+- The visit brief includes a demonstration plan (`demo_steps` in `services/products.py`).
+
 Unchanged: consent gate, send policy, approval, suppression, custom-software campaigns.
 
 Known limit: reply drafts are not product-aware. They rely on the approved company knowledge, so
@@ -89,16 +97,22 @@ WhatsApp opt-in during the visit.
 
 ## 6. Running the Biraul, Benipur, Darbhanga pilot
 
+Target: private schools and coaching institutes within about 50 km of Biraul, Benipur and Darbhanga,
+preferably with more than 200 students. This is internal: keep it out of `knowledge/company/`,
+which the AI may quote to prospects.
+
 1. Discover three times (location `Biraul, Bihar`, `Benipur, Bihar`, `Darbhanga, Bihar`; industry
    `Education`; target type `private school`), then again for `coaching institute`.
-   To search by distance instead, enter a center (latitude, longitude copied from Google Maps) and a
-   radius in km.
+   For the 50 km radius, enter each town's center (latitude, longitude copied from Google Maps) and
+   50 km, the largest radius allowed. The circles overlap; duplicates are skipped.
 2. Check student strength by hand. Record strength on the
    organization with its source and the date you checked it. Leave it empty when unknown; never
    estimate it. The app refuses a strength without a source.
 3. Add each office contact with its email, marked as publicly listed, and note where it came from.
 4. Run research. "No public evidence found" is not the same as "uses no software".
-5. New campaign, **Selling: Institute OS**, channel email. Add targets and generate drafts.
+5. New campaign, **Selling: Institute OS**, channel email. Add targets with
+   **Minimum students** 201 and generate drafts. That leaves out institutes known to be smaller and
+   keeps those with an unknown strength, for you to check.
 6. Approve a small batch (5 to 10). Check recipient, source and every claim before sending.
 7. Track replies and lead stages; book demos for interested institutes.
 8. When an institute agrees, convert the lead and start **Onboarding** on the client: account owner,

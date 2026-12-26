@@ -9,7 +9,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.errors import AppError
+from app.models.campaign import Campaign, CampaignStatus, CampaignTarget
+from app.models.organization import Organization
 
 
 @dataclass(frozen=True)
@@ -24,6 +29,8 @@ class Product:
     do_not_offer: tuple[str, ...]
     # What to ask during a visit.
     visit_questions: tuple[str, ...]
+    # What to show in a demonstration, in order. Only things in ``offer``.
+    demo_steps: tuple[str, ...]
     # Handing a client over to the product, in order: (key, label). Keys are stored; keep them.
     onboarding_steps: tuple[tuple[str, str], ...]
     # Fixed text added to every first message, per language. The model cannot change it.
@@ -62,6 +69,16 @@ INSTITUTE_OS = Product(
         "Who decides on office software, and when would a demonstration suit them?",
         "May we send you messages on WhatsApp? Record the answer on the contact.",
     ),
+    demo_steps=(
+        "Use sample data only, never another institute's or this institute's real records",
+        "Start with the task they said takes the most time",
+        "Take an admission application through to an enrolled student with a guardian",
+        "Show classes and sections for a school, or courses and batches for coaching",
+        "Create an invoice, record a payment and open the receipt",
+        "Mark attendance for one class or batch, then enter marks for one exam",
+        "Open the read-only parent view of one child",
+        "Agree the next step. The owner answers questions about price and availability",
+    ),
     onboarding_steps=(
         ("owner_confirmed", "Account owner confirmed, with a working phone or email"),
         ("package_agreed", "Package and fees agreed in writing"),
@@ -90,3 +107,27 @@ def get_product(key: str) -> Product:
     if product is None:
         raise AppError("unknown_product", f"Unknown product '{key}'.", 422)
     return product
+
+
+async def product_for(session: AsyncSession, org: Organization) -> Product | None:
+    """The product this organization is a prospect for: it is in a product campaign that is not
+    archived (also when skipped there, for example for lack of an email address)."""
+    key = await session.scalar(
+        select(Campaign.product_key)
+        .join(CampaignTarget, CampaignTarget.campaign_id == Campaign.id)
+        .where(
+            Campaign.workspace_id == org.workspace_id,
+            CampaignTarget.organization_id == org.id,
+            Campaign.product_key.is_not(None),
+            Campaign.status != CampaignStatus.ARCHIVED.value,
+        )
+        .limit(1)
+    )
+    return get_product(key) if key else None
+
+
+def no_custom_software(product: Product) -> str:
+    return (
+        f"This is a prospect for {product.name}, an existing product: no custom software is "
+        f"designed for it. Use its {product.name} campaign and the visit brief instead."
+    )

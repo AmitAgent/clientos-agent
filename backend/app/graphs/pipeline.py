@@ -3,6 +3,9 @@
     research (subgraph, 13B) → builder (subgraph, 13C)
       → [with a campaign] outreach_draft → [draft gate] → send
 
+A campaign for an existing product (``product_key``) goes from research straight to
+``outreach_draft``: no workflows, blueprint or proposal are made for its prospects.
+
 * ``outreach_draft`` adds the organization to the run's campaign (if it is not a target yet; the
   campaign's eligibility rules apply, 8C) and writes its first-touch draft (8E), unless a current
   draft that is not rejected exists.
@@ -165,6 +168,10 @@ async def send(state: dict[str, Any], ctx: GraphContext) -> dict[str, Any]:
     return {"send_outcome": outcome, "send_reason": None, "_detail": f"message {outcome}"}
 
 
+def after_research(state: dict[str, Any]) -> str:
+    return "outreach_draft" if state.get("product_key") else "builder"
+
+
 def after_builder(state: dict[str, Any]) -> str:
     return "outreach_draft" if state.get("campaign_id") else END
 
@@ -181,7 +188,7 @@ def pipeline_graph() -> StateGraph[Any, Any, Any, Any]:
     graph.add_node("draft_gate", node("draft_gate", draft_gate))
     graph.add_node("send", node("send", send))
     graph.add_edge(START, "research")
-    graph.add_edge("research", "builder")
+    graph.add_conditional_edges("research", after_research, ["builder", "outreach_draft"])
     graph.add_conditional_edges("builder", after_builder, ["outreach_draft", END])
     graph.add_edge("outreach_draft", "draft_gate")
     graph.add_conditional_edges("draft_gate", after_draft_gate, ["draft_gate", "send"])

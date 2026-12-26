@@ -35,7 +35,8 @@ export function PipelinePanel({ orgId }: { orgId: string }) {
       <p className="mt-1 text-sm text-muted-foreground">
         Research, workflows, opportunities and a proposal in one run, stopping for your review at
         each step. With a campaign it also writes the first message and sends it once you approve
-        it.
+        it. An Institute OS campaign skips the workflows, opportunities and proposal: research, then
+        the first message.
       </p>
       {canRun && (
         <div className="mt-3 flex flex-wrap items-end gap-3">

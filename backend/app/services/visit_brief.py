@@ -145,4 +145,5 @@ async def build(session: AsyncSession, org: Organization, product: Product) -> V
         offer=list(product.offer),
         do_not_offer=list(product.do_not_offer),
         questions=list(product.visit_questions),
+        demo_steps=list(product.demo_steps),
     )

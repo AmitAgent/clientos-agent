@@ -7,7 +7,7 @@ doc_type: capabilities
 
 ## Overview
 
-Institute OS is our education ERP and SaaS product for schools and coaching institutes. It manages admissions, students and guardians, fees, attendance, exams, parent views, staff and notifications in one system. Release status: Institute OS has been built and tested in development only. No production release or real-client deployment is confirmed. Do not present any module as live or available to clients today. Describe them as built in development, and say that availability and fit are confirmed with the owner.
+Institute OS is our education ERP, a multi-tenant SaaS product for schools and coaching institutes. It manages admissions, students and guardians, fees, attendance, exams, parent views, staff and notifications in one system. Release status: Institute OS has been built and tested in development only. No production release or real-client deployment is confirmed. Do not present any module as live or available to clients today. Describe them as built in development, and say that availability and fit are confirmed with the owner.
 
 ## Status levels used in this document
 

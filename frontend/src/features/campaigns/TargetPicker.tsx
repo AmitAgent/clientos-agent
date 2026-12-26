@@ -77,7 +77,27 @@ export function TargetPicker({
             />
           </div>
         ))}
+        <div className="space-y-1">
+          <label htmlFor="target-min-students" className="text-sm font-medium">
+            Minimum students
+          </label>
+          <Input
+            id="target-min-students"
+            type="number"
+            min={1}
+            className="w-44"
+            placeholder="201"
+            value={criteria.min_students ?? ""}
+            onChange={(event) =>
+              setCriteria({ ...criteria, min_students: Number(event.target.value) || undefined })
+            }
+          />
+        </div>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Minimum students leaves out institutes known to be smaller. Those with an unknown number
+        stay in, so check them by hand.
+      </p>
       <fieldset className="space-y-1">
         <legend className="text-sm font-medium">Lead stages</legend>
         <div className="flex flex-wrap gap-1">

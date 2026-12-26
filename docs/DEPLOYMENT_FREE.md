@@ -55,6 +55,19 @@ awake at that time; the first request after idle is slow.
 10. **Create the owner:** run `make create-user` (check the Makefile for its arguments) with
     `DATABASE_URL` pointing at Neon, then log in.
 
+## Updating an existing deployment
+
+Render deploys `main` as soon as a pull request is merged, and the `all` command does **not** run
+migrations. When a release contains new files in `backend/alembic/versions/`:
+
+1. Take a `pg_dump` of the Neon database.
+2. **Before merging**, check out the pull request's branch and run the command from step 4 above
+   against Neon. Migrations are written so that the
+   previous release keeps working (see `DEPLOYMENT.md`). If the change is
+   already merged, pull `main` and run it now.
+3. Check it: `uv run alembic current` with the same `DATABASE_URL` shows the revision marked `(head)`.
+4. Merge, then open `/health/db`.
+
 ## Backend environment variables
 
 | Variable | Value |

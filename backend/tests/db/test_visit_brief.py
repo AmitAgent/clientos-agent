@@ -74,7 +74,7 @@ async def test_brief_separates_facts_from_things_to_check(client, tenant, db_ses
     assert data["messages"][0]["direction"] == "inbound"
     assert data["next_demo"] is not None
     assert data["product"] == "Institute OS" and "not yet in use" in data["product_status"]
-    assert data["questions"] and data["do_not_offer"]
+    assert data["questions"] and data["do_not_offer"] and data["demo_steps"]
 
 
 async def test_brief_warns_about_opt_outs_and_suppressions(client, tenant, db_session):  # noqa: F811

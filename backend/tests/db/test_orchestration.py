@@ -595,3 +595,67 @@ async def test_monitor_redacts_contact_details(runs, school, db_session, tenant)
     detail = await runs.get(run["id"])
     (execution,) = detail["executions"]
     assert execution["error"] == "Bounced for [email], call [phone]"
+
+
+# --- Existing product campaigns (Institute OS): no custom software builder ------------------------
+
+
+async def product_campaign(db_session, org, *, target=True, status="active"):
+    from app.models.campaign import Campaign, CampaignTarget
+
+    campaign = Campaign(
+        workspace_id=org.workspace_id,
+        name="Institute OS",
+        channel="email",
+        product_key="institute_os",
+        status=status,
+    )
+    db_session.add(campaign)
+    await db_session.flush()
+    if target:
+        db_session.add(
+            CampaignTarget(
+                workspace_id=org.workspace_id, campaign_id=campaign.id, organization_id=org.id
+            )
+        )
+    await db_session.commit()
+    return campaign
+
+
+async def test_product_campaign_run_goes_from_research_to_the_draft(
+    runs, school, db_session, monkeypatch
+):
+    from app.graphs import pipeline as graph
+
+    drafted = []
+
+    async def draft_target(session, campaign, target, deps, *, user_id=None):
+        drafted.append(target.organization_id)
+        raise graph.AppError("stop", "Stopped by the test.", 409)
+
+    monkeypatch.setattr(graph.outreach, "draft_target", draft_target)
+    campaign = await product_campaign(db_session, school)
+    run = await runs.start(school, campaign_id=str(campaign.id))
+    run = await runs.work(run["id"])
+    assert run["gate"]["gate"] == "research_review"
+    run = await runs.act(run["id"], "resume", action="continue")
+    run = await runs.work(run["id"])
+
+    assert drafted == [school.id] and run["current_node"] == "outreach_draft"
+    assert not run["state"].get("stage_runs")
+    nodes = {e["node"] for e in run["history"]}
+    assert not nodes & {"workflows", "opportunities", "blueprint", "proposal"}
+
+
+async def test_product_prospects_get_no_custom_software(runs, client, school, db_session, tenant):
+    campaign = await product_campaign(db_session, school)
+    refused = await runs.start(school, expect=409)
+    assert refused["error"]["code"] == "product_prospect"
+    stage = await client.post(
+        f"/organizations/{school.id}/builder/workflows", headers=tenant.headers_a
+    )
+    assert stage.status_code == 409 and "Institute OS" in stage.text
+
+    campaign.status = "archived"
+    await db_session.commit()
+    await runs.start(school)

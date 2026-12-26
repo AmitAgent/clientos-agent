@@ -49,6 +49,7 @@ interface VisitBrief {
   offer: string[];
   do_not_offer: string[];
   questions: string[];
+  demo_steps: string[];
 }
 
 const getVisitBrief = (id: string) => request<VisitBrief>(`/api/organizations/${id}/visit-brief`);
@@ -215,6 +216,14 @@ export function VisitBriefPage({ id }: { id: string }) {
             <li key={question} className="print:pb-6">
               {question}
             </li>
+          ))}
+        </ol>
+      </Section>
+
+      <Section title="Demonstration plan">
+        <ol className="list-decimal space-y-1 pl-5 text-sm">
+          {b.demo_steps.map((step) => (
+            <li key={step}>{step}</li>
           ))}
         </ol>
       </Section>

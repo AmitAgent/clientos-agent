@@ -14,6 +14,8 @@ class PipelineState(TypedDict, total=False):
     language: str  # proposal language: en or hi
     campaign_id: str | None  # without one, the pipeline ends after the builder
 
+    product_key: str | None  # an existing product's campaign: the builder does not run
+
     # Research (13B)
     research_id: str
     research_status: str  # succeeded | failed

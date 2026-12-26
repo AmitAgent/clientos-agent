@@ -191,7 +191,7 @@ async def evaluate_send(
 
     # approved
     allowed_status = {DraftStatus.APPROVED.value}
-    if not settings.require_approval:
+    if not settings.require_approval and not (campaign and campaign.product_key):
         allowed_status.add(DraftStatus.PENDING_APPROVAL.value)
     if not draft.is_current:
         result.add("approved", False, "A newer version of this draft exists.")

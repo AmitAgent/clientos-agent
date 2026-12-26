@@ -281,7 +281,12 @@ async def queue(
 ) -> QueueResult:
     """Send one approved draft now if the send policy allows; the decision says why not."""
     draft = await outreach.get_draft(session, workspace.id, draft_id)
-    outreach.require_queueable(draft, get_settings())
+    campaign = (
+        await campaigns.get_campaign(session, workspace.id, draft.campaign_id)
+        if draft.campaign_id
+        else None
+    )
+    outreach.require_queueable(draft, get_settings(), campaign)
     return await _queue(session, draft, user)
 
 

@@ -103,6 +103,7 @@ from app.services.opportunity_scoring import (
     order_with_manual,
     rank,
 )
+from app.services.products import no_custom_software, product_for
 from app.services.research import current_claims
 from app.services.retrieval import retrieve
 from app.services.tenancy import get_scoped, scoped_select
@@ -272,7 +273,10 @@ async def supersede(session: AsyncSession, org: Organization, model: Any, **wher
 
 
 async def blocked_reason(session: AsyncSession, org: Organization, stage: str) -> str | None:
-    """Why ``stage`` cannot run yet, or None when its prerequisite is met."""
+    """Why ``stage`` cannot run (yet), or None when it can."""
+    product = await product_for(session, org)
+    if product is not None:
+        return no_custom_software(product)
     if stage == Stage.WORKFLOWS:
         profile = await get_profile(session, org.workspace_id, org.id)
         if profile is None or profile.last_researched_at is None:
