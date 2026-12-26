@@ -655,9 +655,14 @@ async def test_product_prospects_get_no_custom_software(runs, client, school, db
         f"/organizations/{school.id}/builder/workflows", headers=tenant.headers_a
     )
     assert stage.status_code == 409 and "Institute OS" in stage.text
+    overview = f"/organizations/{school.id}/builder"
+    assert (await client.get(overview, headers=tenant.headers_a)).json()[
+        "product"
+    ] == "Institute OS"
 
     campaign.status = "archived"
     await db_session.commit()
+    assert (await client.get(overview, headers=tenant.headers_a)).json()["product"] is None
     await runs.start(school)
 
 

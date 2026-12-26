@@ -322,6 +322,7 @@ export function CampaignDetail({ id }: { id: string }) {
       {picking && editable && (
         <TargetPicker
           campaignId={id}
+          productKey={c.product_key}
           onAdded={() => {
             void refresh();
           }}

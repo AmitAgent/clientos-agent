@@ -38,6 +38,8 @@ export interface StageState {
 
 export interface BuilderOverview {
   organization_id: string;
+  /** The existing product this organization is a prospect for; the builder does not apply then. */
+  product: string | null;
   stages: StageState[];
 }
 

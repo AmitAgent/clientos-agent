@@ -88,8 +88,8 @@ export function ExecutionsPage() {
           </Link>
           <h1 className="text-2xl font-semibold tracking-tight">Agent runs</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Each run takes one organization through research, the builder and, with a campaign, the
-            first message. An Institute OS campaign skips the builder. It stops at every review for
+            Each run takes one organization through research and, with a campaign, the first
+            message. Custom software runs also go through the builder. It stops at every review for
             you.
           </p>
         </div>

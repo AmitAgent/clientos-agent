@@ -7,7 +7,7 @@ doc_type: services
 
 ## Overview
 
-Institute OS is an already-built multi-tenant SaaS platform for schools and coaching institutes. It has been tested with demo data and is now preparing for its first real-institute pilot. It is the one product we offer: institutes use it as it is, each with its own separate data. This is not custom software development.
+Institute OS is an integrated digital management system for schools and coaching institutes. It has been tested with demo data and is now preparing for its first real-institute pilot. It is already built and is the one product we offer: institutes use it as it is, each with its own separate data. This is not custom software development.
 
 ## Who we serve
 

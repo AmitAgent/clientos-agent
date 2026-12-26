@@ -201,6 +201,7 @@ export function NewCampaign() {
           </p>
           <TargetPicker
             campaignId={campaign.id}
+            productKey={campaign.product_key}
             onAdded={(result) => setAdded((list) => [...list, result])}
           />
           <div className="flex gap-2">

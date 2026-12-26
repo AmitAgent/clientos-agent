@@ -174,7 +174,11 @@ export function VisitBriefPage({ id }: { id: string }) {
                 <p className="font-medium">Not verified: ask if this is theirs.</p>
               )}
               {c.source_url && (
-                <p className="break-all text-xs text-muted-foreground">Source: {c.source_url}</p>
+                <p className="break-all text-xs text-muted-foreground">
+                  Source: {c.source_url}
+                  {c.verification_status === "verified" && " (verified by a person)"}
+                  {c.verification_status === "found" && " (not yet verified by a person)"}
+                </p>
               )}
               {c.do_not_contact.map((warning) => (
                 <p key={warning} className="font-medium text-red-700">
@@ -221,7 +225,7 @@ export function VisitBriefPage({ id }: { id: string }) {
       <Section title="Questions to ask">
         <ol className="list-decimal space-y-3 pl-5 text-sm">
           {b.questions.map((question) => (
-            <li key={question} className="print:pb-4">
+            <li key={question} className="print:pb-3">
               {question}
             </li>
           ))}

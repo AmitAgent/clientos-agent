@@ -50,3 +50,7 @@
     @apply bg-background text-foreground antialiased;
   }
 }
+
+@page {
+  margin: 10mm;
+}

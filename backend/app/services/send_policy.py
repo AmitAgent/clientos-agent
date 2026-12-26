@@ -62,6 +62,7 @@ from app.models.organization_contact import OrganizationContact
 from app.models.sms_template import SmsTemplate, SmsTemplateStatus
 from app.models.whatsapp import WhatsAppTemplate
 from app.services import consent, whatsapp_templates, workspace_settings
+from app.services.products import product_for
 
 NOT_SENT = (MessageStatus.FAILED.value, MessageStatus.BOUNCED.value)
 
@@ -191,7 +192,8 @@ async def evaluate_send(
 
     # approved
     allowed_status = {DraftStatus.APPROVED.value}
-    if not settings.require_approval and not (campaign and campaign.product_key):
+    product = (campaign and campaign.product_key) or await product_for(session, org)
+    if not settings.require_approval and not product:  # replies have no campaign of their own
         allowed_status.add(DraftStatus.PENDING_APPROVAL.value)
     if not draft.is_current:
         result.add("approved", False, "A newer version of this draft exists.")

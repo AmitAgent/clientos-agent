@@ -10,9 +10,11 @@ proposal is made for these prospects.
 
 `knowledge/company/institute_os_capabilities.md` is the source of truth. As of December 2026:
 
-- Institute OS is an already-built multi-tenant SaaS platform for schools and coaching institutes.
-  It has been tested with demo data and is now preparing for its first real-institute pilot. Never
-  call it a new software development project, and never say an institute already uses it.
+- Positioning, word for word: "Institute OS is an integrated digital management system for schools
+  and coaching institutes." The Hindi text is in `services/products.py`.
+- It is an already-built multi-tenant SaaS product. It has been tested with demo data and is now
+  preparing for its first real-institute pilot. Never call it a new software development project,
+  and never say an institute already uses it.
 - A check on a real phone and the final quality gate have not been done.
 - Built and tested in development: students and admissions, academic structure, staff, fees and
   receipts, attendance, exams and marks, homework and timetable, a read-only parent view, owner
@@ -57,6 +59,7 @@ When a fact changes, update the capability file and `backend/app/services/produc
 - An organization in an Institute OS campaign that is not archived cannot be put through the
   custom software builder, from the Builder tab or a pipeline run. Archiving the campaign lifts this.
 - Institute OS messages always need a person's approval, even if `REQUIRE_APPROVAL` is turned off.
+  This includes replies to them.
 - The visit brief includes a demonstration plan (`demo_steps` in `services/products.py`).
 
 Unchanged: consent gate, send policy, approval, suppression, custom-software campaigns.

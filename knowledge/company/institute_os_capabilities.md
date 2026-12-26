@@ -7,7 +7,7 @@ doc_type: capabilities
 
 ## Overview
 
-Institute OS is an already-built multi-tenant SaaS platform for schools and coaching institutes. It has been tested with demo data and is now preparing for its first real-institute pilot. It manages admissions, students and guardians, fees, attendance, exams, parent views, staff and notifications in one system. Release status: tested end to end with demo data. It has not been deployed or released for live operations at a real institute, so never say an institute already uses it. It is a finished product looking for its first pilot institute, not a new software development project. Availability and fit are confirmed with the owner.
+Institute OS is an integrated digital management system for schools and coaching institutes. It has been tested with demo data and is now preparing for its first real-institute pilot. It is an already-built multi-tenant SaaS product. It manages admissions, students and guardians, fees, attendance, exams, parent views, staff and notifications in one system. Release status: tested end to end with demo data. It has not been deployed or released for live operations at a real institute, so never say an institute already uses it. It is a finished product looking for its first pilot institute, not a new software development project. Availability and fit are confirmed with the owner.
 
 ## Status levels used in this document
 

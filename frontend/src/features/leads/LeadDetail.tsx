@@ -23,6 +23,7 @@ import {
   type LeadStage,
   type StageInfo,
 } from "@/features/leads/lead-client";
+import { useProduct } from "@/features/organizations/useProduct";
 
 export const selectClass = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 
@@ -74,6 +75,7 @@ export function MoveForm({ lead, readOnly }: { lead: Lead; readOnly?: boolean })
   const [target, setTarget] = useState<LeadStage | "">("");
   const [reason, setReason] = useState("");
   const info = stages.data?.find((s) => s.stage === lead.stage);
+  const { product } = useProduct(lead.organization_id);
   const needsReason = target !== "" && (info?.reason_required_to.includes(target) ?? false);
   const move = useMutation({
     mutationFn: () => moveLead(lead.id, target as LeadStage, reason.trim() || undefined),
@@ -108,11 +110,14 @@ export function MoveForm({ lead, readOnly }: { lead: Lead; readOnly?: boolean })
             onChange={(event) => setTarget(event.target.value as LeadStage | "")}
           >
             <option value="">Choose a stage</option>
-            {(info?.to ?? []).map((stage) => (
-              <option key={stage} value={stage}>
-                {labelOf(stages.data, stage)}
-              </option>
-            ))}
+            {(info?.to ?? [])
+              // "Solution prepared" means a custom software proposal was approved.
+              .filter((stage) => !product || stage !== "solution_prepared")
+              .map((stage) => (
+                <option key={stage} value={stage}>
+                  {labelOf(stages.data, stage)}
+                </option>
+              ))}
           </select>
         </div>
         <Button type="submit" size="sm" disabled={!target || move.isPending}>

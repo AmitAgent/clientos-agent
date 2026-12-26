@@ -19,6 +19,7 @@ import {
   getOrganization,
   unarchiveOrganization,
 } from "@/features/organizations/client";
+import { useProduct } from "@/features/organizations/useProduct";
 import { ResearchTab } from "@/features/research/ResearchTab";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +49,10 @@ export function OrganizationProfile({ id }: { id: string }) {
     queryFn: () => getOrganization(id),
     retry: (count, error) => !(error instanceof ApiRequestError && error.status < 500) && count < 1,
   });
+
+  // Solutions is the custom software builder: a prospect for an existing product has no such tab.
+  const { product, loading: productLoading } = useProduct(id);
+  const tabs = TABS.filter((t) => t.id !== "solutions" || (!product && !productLoading));
 
   function selectTab(next: TabId) {
     setTab(next);
@@ -141,7 +146,7 @@ export function OrganizationProfile({ id }: { id: string }) {
         aria-label="Organization sections"
         className="flex gap-1 overflow-x-auto border-b"
       >
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             role="tab"
@@ -173,7 +178,7 @@ export function OrganizationProfile({ id }: { id: string }) {
             <OrganizationForm key={org.updated_at} organization={org} />
             <DuplicatesPanel org={org} />
             <MergeHistory org={org} />
-            {!archived && <PipelinePanel orgId={id} />}
+            {!archived && !productLoading && <PipelinePanel orgId={id} product={product} />}
             <div className="border-t pt-6">
               <h2 className="text-sm font-medium">{archived ? "Unarchive" : "Archive"}</h2>
               <p className="mt-1 text-sm text-muted-foreground">

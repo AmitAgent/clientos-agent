@@ -116,6 +116,8 @@ class StageState(BaseModel):
 
 class BuilderOverview(BaseModel):
     organization_id: uuid.UUID
+    # Set for a prospect of an existing product: the builder does not apply to it.
+    product: str | None = None
     stages: list[StageState]
 
 
