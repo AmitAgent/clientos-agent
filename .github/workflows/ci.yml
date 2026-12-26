@@ -98,7 +98,8 @@ jobs:
           uv run alembic downgrade base
           uv run alembic upgrade head
       - name: Tests
-        run: uv run pytest --ignore=tests/e2e --ignore=tests/security
+        timeout-minutes: 15
+        run: uv run pytest -vv -o faulthandler_timeout=120 --ignore=tests/e2e --ignore=tests/security
       - name: MVP flow end to end (14D)
         run: uv run pytest tests/e2e
       - name: Tenant isolation and security (14F)

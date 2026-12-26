@@ -30,7 +30,6 @@ from app.agents.builder.common import ContextClaim
 from app.agents.org_research.extract import OrgBrief
 from app.agents.outreach.first_touch import (
     AGENT,
-    PROMPT,
     TEXT,
     OutreachContext,
     Sender,
@@ -55,6 +54,7 @@ from app.services.builder import current_opportunities, current_workflows, load_
 from app.services.claims import ORGANIZATION
 from app.services.guardrails import LintContext, LintResult, Violation, judge, lint
 from app.services.knowledge import KnowledgeDeps
+from app.services.products import get_product
 from app.services.proposal_export import company_branding
 from app.services.retrieval import retrieve
 from app.services.tenancy import get_scoped, scoped_select
@@ -148,14 +148,7 @@ async def context_for(
     deps: OutreachDeps,
 ) -> OutreachContext:
     builder = await load_context(session, org)
-    hypotheses = [
-        w.name
-        for w in await current_workflows(session, org)
-        if w.status == WorkflowStatus.HYPOTHESIZED.value
-    ]
-    if not hypotheses:
-        hypotheses = [w.name for w in builder.pack.workflows][:8]
-    return OutreachContext(
+    base = OutreachContext(
         org=OrgBrief.from_organization(org),
         sender=await sender_for(session, campaign, deps.settings),
         channel=campaign.channel,  # type: ignore[arg-type]
@@ -164,9 +157,25 @@ async def context_for(
         recipient_role=contact.role if contact else None,
         industry=builder.industry,
         claims=[ContextClaim(c.text, c.category, c.status, c.id) for c in builder.claims],
-        hypotheses=hypotheses,
-        offer=await offer_for(session, org, builder.industry, deps),
     )
+    if campaign.product_key:
+        # An existing product: no custom-software workflows or opportunities.
+        product = get_product(campaign.product_key)
+        base.product = product.name
+        base.status_line = product.status_line[campaign.language]
+        base.offer = list(product.offer)
+        base.hypotheses = list(product.ask_about)
+        return base
+    hypotheses = [
+        w.name
+        for w in await current_workflows(session, org)
+        if w.status == WorkflowStatus.HYPOTHESIZED.value
+    ]
+    if not hypotheses:
+        hypotheses = [w.name for w in builder.pack.workflows][:8]
+    base.hypotheses = hypotheses
+    base.offer = await offer_for(session, org, builder.industry, deps)
+    return base
 
 
 # --- Lint ---------------------------------------------------------------------------------------
@@ -186,6 +195,7 @@ def lint_draft(
     language: str,
     organization: str | None = None,
     outreach: bool = True,
+    required_line: str | None = None,
 ) -> LintResult:
     """The 6J rules on the subject and body, plus two outreach rules: the opt-out line and the
     sender's company must be in the body (first touches only; ``outreach=False`` for replies). A
@@ -199,6 +209,17 @@ def lint_draft(
     if not outreach:  # a reply in a conversation (11E): no opt-out or sender line needed
         return result
     lowered = body.lower()
+    if required_line and required_line.lower() not in lowered:
+        result.violations.append(
+            Violation(
+                "missing_product_status",
+                f"Keep this line in the message: {required_line}",
+                "body",
+                "",
+                0,
+                0,
+            )
+        )
     says_how = any(line.lower() in lowered for line in opt_out_lines(language))
     if not (says_how or "unsubscribe" in lowered or OPT_OUT_WORD.search(body)):
         result.violations.append(
@@ -254,7 +275,7 @@ async def draft_target(
     async with track_execution(
         campaign.workspace_id,
         AGENT,
-        prompt=get_prompt(*PROMPT),
+        prompt=get_prompt(*ctx.prompt()),
         entity=(ORGANIZATION, org.id),
         settings=deps.settings,
         session_factory=deps.session_factory,
@@ -268,6 +289,7 @@ async def draft_target(
             company=ctx.sender.company,
             language=ctx.language,
             organization=ctx.org.name,
+            required_line=ctx.status_line,
         )
         if deps.settings.guardrail_llm_judge:
             found, _ = await judge(
@@ -304,6 +326,7 @@ async def draft_target(
             "company": ctx.sender.company,
             "organization": ctx.org.name,
             "trimmed": written.trimmed,
+            **({"required_line": ctx.status_line} if ctx.status_line else {}),
         },
         execution_id=execution.id,
         created_by_id=user_id,
@@ -391,6 +414,7 @@ async def edit_draft(
     unconfirmed = list((draft.lint or {}).get("unconfirmed", []))
     company = (draft.lint or {}).get("company")
     organization = (draft.lint or {}).get("organization")
+    required_line = (draft.lint or {}).get("required_line")
     result = lint_draft(
         subject,
         text,
@@ -399,6 +423,7 @@ async def edit_draft(
         language=draft.language,
         organization=organization,
         outreach=not (draft.lint or {}).get("reply"),
+        required_line=required_line,
     )
     draft.is_current = False
     new = MessageDraft(
@@ -422,6 +447,7 @@ async def edit_draft(
             "unconfirmed": unconfirmed,
             "company": company,
             "organization": organization,
+            **({"required_line": required_line} if required_line else {}),
             **({"reply": True} if (draft.lint or {}).get("reply") else {}),
         },
         edited=True,

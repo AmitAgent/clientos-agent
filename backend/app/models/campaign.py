@@ -41,6 +41,8 @@ class Campaign(TenantScopedMixin, Model):
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text, default=None)
     channel: Mapped[str] = mapped_column(String(20))
+    # The existing product this campaign introduces; NULL for a custom-software campaign.
+    product_key: Mapped[str | None] = mapped_column(String(50), default=None)
     status: Mapped[str] = mapped_column(String(20), default=CampaignStatus.DRAFT.value)
     language: Mapped[str] = mapped_column(String(5), default="en")
     # At most this many messages a day for this campaign (the workspace cap also applies, 8G).

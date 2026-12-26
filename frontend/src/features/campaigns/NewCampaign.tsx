@@ -118,6 +118,17 @@ export function NewCampaign() {
                 ))}
               </select>
             </Field>
+            <Field label="Selling" htmlFor="c-product">
+              <select
+                id="c-product"
+                className={selectClass}
+                value={values.product_key ?? ""}
+                onChange={(e) => set("product_key", e.target.value ? "institute_os" : null)}
+              >
+                <option value="">Custom software</option>
+                <option value="institute_os">Institute OS</option>
+              </select>
+            </Field>
             <Field label="Language" htmlFor="c-language">
               <select
                 id="c-language"
