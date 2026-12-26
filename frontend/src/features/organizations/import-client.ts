@@ -12,6 +12,9 @@ export const IMPORT_FIELDS = [
   { value: "city", label: "City" },
   { value: "address", label: "Address" },
   { value: "notes", label: "Notes" },
+  { value: "student_strength", label: "Student strength" },
+  { value: "student_strength_source", label: "Strength source" },
+  { value: "student_strength_verified_at", label: "Strength verified on" },
 ] as const;
 
 export type ImportMapping = Record<string, string | null>;

@@ -9,7 +9,16 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.schemas.organization import OrganizationRead
 
 MergeableField = Literal[
-    "name", "industry", "website", "phone_e164", "country", "state", "city", "address", "notes"
+    "name",
+    "industry",
+    "website",
+    "phone_e164",
+    "country",
+    "state",
+    "city",
+    "address",
+    "notes",
+    "student_strength",
 ]
 Side = Literal["winner", "loser"]
 

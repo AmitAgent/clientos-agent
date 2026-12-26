@@ -5,6 +5,8 @@ const ALLOWED_PARAMS = [
   "state",
   "industry",
   "source",
+  "strength_known",
+  "min_students",
   "include_archived",
   "sort",
   "order",
