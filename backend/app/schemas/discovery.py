@@ -10,9 +10,21 @@ from app.schemas.organization import Opt100, Opt255, Opt300, Opt500, Opt1000, _b
 
 MAX_QUANTITY = 100
 MAX_KEYWORDS = 10
+MAX_RADIUS_KM = 50
 
 Req100 = Annotated[str, BeforeValidator(_blank_to_none), Field(min_length=1, max_length=100)]
 Req200 = Annotated[str, BeforeValidator(_blank_to_none), Field(min_length=1, max_length=200)]
+
+
+class SearchArea(BaseModel):
+    """A circle to search in: only results inside it are kept."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    # Away from the poles, where a circle has no sensible bounding box.
+    latitude: float = Field(ge=-85, le=85, allow_inf_nan=False)
+    longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    radius_km: float = Field(ge=0.5, le=MAX_RADIUS_KM, allow_inf_nan=False)
 
 
 class DiscoveryCriteria(BaseModel):
@@ -21,6 +33,7 @@ class DiscoveryCriteria(BaseModel):
     ``industry`` is the broad sector ("Education"), ``target_type`` the kind of organization
     ("private school"), ``location`` free text ("Patna, Bihar, India"), ``keywords`` extra terms
     ("CBSE"), and ``quantity`` the most organizations wanted. Providers may return fewer.
+    With ``area`` the search covers that circle and ``location`` is only its name.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -29,6 +42,7 @@ class DiscoveryCriteria(BaseModel):
     location: Req200
     target_type: Opt100 = None
     keywords: tuple[str, ...] = Field(default=(), max_length=MAX_KEYWORDS)
+    area: SearchArea | None = None
     quantity: int = Field(default=20, ge=1, le=MAX_QUANTITY)
 
     @field_validator("keywords", mode="before")

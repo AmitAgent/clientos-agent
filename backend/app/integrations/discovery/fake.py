@@ -38,6 +38,8 @@ def criteria_key(criteria: DiscoveryCriteria) -> str:
         criteria.target_type or "",
         *sorted(k.casefold() for k in criteria.keywords),
     ]
+    if criteria.area:
+        parts.append(criteria.area.model_dump_json())
     text = "|".join(" ".join(p.casefold().split()) for p in parts)
     return hashlib.sha256(text.encode()).hexdigest()[:12]
 
