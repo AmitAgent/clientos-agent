@@ -321,3 +321,27 @@ async def test_csv_import_treats_alias_domains_as_existing(db_session, client, t
     rows = [(2, {"name": "New Name", "website": "abc.edu.in"})]
     analyzed = await analyze(db_session, workspace_id, rows, "IN")
     assert analyzed[0].status == "exists"
+
+
+async def test_student_strength_moves_with_its_source_and_is_restored(client, tenant):
+    old = {
+        "student_strength": 300,
+        "student_strength_source": "Website",
+        "student_strength_verified_at": "2026-11-01",
+    }
+    new = {
+        "student_strength": 450,
+        "student_strength_source": "Visit",
+        "student_strength_verified_at": "2026-12-20",
+    }
+    winner = await create(client, tenant.a, name="ABC School", **old)
+    loser = await create(client, tenant.a, name="A.B.C. School", **new)
+
+    result = await merge(
+        client, tenant.a, winner["id"], loser["id"], fields={"student_strength": "loser"}
+    )
+    assert {k: result["winner"][k] for k in new} == new
+
+    undone = await revert(client, tenant.a, result["merge"]["id"])
+    assert undone["conflicts"] == []
+    assert {k: undone["winner"][k] for k in old} == old

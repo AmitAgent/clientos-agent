@@ -302,3 +302,57 @@ async def test_created_and_updated_events_are_emitted(client, tenant):
     assert [kind for kind, _ in seen] == ["created", "updated"]
     assert seen[0][1]["organization_id"] == org["id"]
     assert seen[1][1]["changed"] == ["city"]
+
+
+STRENGTH = {
+    "student_strength": 450,
+    "student_strength_source": "School office, by phone",
+    "student_strength_verified_at": "2026-12-20",
+}
+
+
+async def test_student_strength_is_stored_with_its_source_and_can_be_cleared(client, tenant):
+    org = await create_org(client, tenant.a, **STRENGTH)
+    assert {k: org[k] for k in STRENGTH} == STRENGTH
+    path = f"/organizations/{org['id']}"
+
+    # Clearing only the number would leave a source for nothing.
+    refused = await client.patch(path, json={"student_strength": None}, headers=tenant.a)
+    assert refused.status_code == 422
+    # An unrelated edit, and a new number with the existing source, are fine.
+    for body in ({"city": "Benipur"}, {"student_strength": 460}):
+        assert (await client.patch(path, json=body, headers=tenant.a)).status_code == 200
+
+    cleared = await client.patch(path, json=dict.fromkeys(STRENGTH), headers=tenant.a)
+    assert cleared.status_code == 200
+    assert [cleared.json()[k] for k in STRENGTH] == [None, None, None]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"student_strength": 450},
+        {"student_strength": 0, "student_strength_source": "x"},
+        {"student_strength_source": "x"},
+        {**STRENGTH, "student_strength_verified_at": "2999-01-01"},
+    ],
+)
+async def test_unsourced_or_impossible_student_strength_is_a_422(client, tenant, body):
+    resp = await client.post("/organizations", json={"name": "Acme", **body}, headers=tenant.a)
+    assert resp.status_code == 422
+
+
+async def test_student_strength_filters_never_match_unknown(client, tenant):
+    await create_org(client, tenant.a, name="Unknown")
+    for name, strength in (("Small", 100), ("Large", 900)):
+        await create_org(
+            client, tenant.a, name=name, student_strength=strength, student_strength_source="Visit"
+        )
+
+    async def found(**params):
+        return names(await client.get("/organizations", params=params, headers=tenant.a))
+
+    assert await found(strength_known=False) == ["Unknown"]
+    assert await found(strength_known=True) == ["Large", "Small"]
+    assert await found(min_students=500) == ["Large"]
+    assert await found(max_students=500) == ["Small"]

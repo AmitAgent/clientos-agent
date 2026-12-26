@@ -29,7 +29,7 @@ export function BuilderPage() {
     queryKey: ["builder-org-picker", q],
     queryFn: ({ signal }) =>
       listOrganizations(
-        { q, state: "", industry: "", source: "", sort: "name_asc", page: 1 },
+        { q, state: "", industry: "", source: "", strength: "", sort: "name_asc", page: 1 },
         signal,
       ),
   });

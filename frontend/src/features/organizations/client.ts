@@ -15,6 +15,9 @@ export interface OrganizationDetail {
   source: string;
   source_ref: string | null;
   notes: string | null;
+  student_strength: number | null;
+  student_strength_source: string | null;
+  student_strength_verified_at: string | null;
   archived_at: string | null;
   merged_into_id: string | null;
   merged_at: string | null;
@@ -92,6 +95,9 @@ export class ApiRequestError extends Error {
 function fieldFromMessage(code: string, message: string): string | null {
   if (code === "duplicate_domain") return "website";
   const lower = message.toLowerCase();
+  if (lower.startsWith("student strength source")) return "student_strength_source";
+  if (lower.startsWith("student strength verified")) return "student_strength_verified_at";
+  if (lower.startsWith("student strength")) return "student_strength";
   for (const field of ["website", "phone", "email", "name"]) {
     if (lower.startsWith(field)) return field;
   }

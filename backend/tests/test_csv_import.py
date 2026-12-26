@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 
 from app.services.csv_import import MAX_ROWS, CsvError, errors_csv, parse_csv, validate_row
@@ -92,3 +94,53 @@ def test_error_report_neutralizes_formulas():
 
     assert "'=HYPERLINK(1)" in report
     assert report.splitlines()[0].startswith("row,status,reason,name")
+
+
+def test_student_strength_is_read_with_its_source():
+    result = validate_row(
+        2,
+        {
+            "name": "Acme",
+            "student_strength": "1,200",
+            "student_strength_source": "School website",
+            "student_strength_verified_at": "2026-12-20",
+        },
+        "IN",
+    )
+
+    assert result.columns is not None
+    assert result.columns["student_strength"] == 1200
+    assert result.columns["student_strength_source"] == "School website"
+    assert result.columns["student_strength_verified_at"] == date(2026, 12, 20)
+
+
+def test_unknown_student_strength_stays_empty():
+    result = validate_row(2, {"name": "Acme", "student_strength": ""}, "IN")
+
+    assert result.status == "valid"
+    assert result.columns is not None and "student_strength" not in result.columns
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        ({"student_strength": "500"}, "source is required"),
+        ({"student_strength": "~500", "student_strength_source": "x"}, "whole number"),
+        ({"student_strength": "500-600", "student_strength_source": "x"}, "whole number"),
+        ({"student_strength": "0", "student_strength_source": "x"}, "whole number"),
+        ({"student_strength_source": "School website"}, "strength is empty"),
+        (
+            {
+                "student_strength": "500",
+                "student_strength_source": "x",
+                "student_strength_verified_at": "20/12/2026",
+            },
+            "must look like",
+        ),
+    ],
+)
+def test_guessed_or_unsourced_student_strength_is_refused(data, message):
+    result = validate_row(2, {"name": "Acme", **data}, "IN")
+
+    assert result.status == "invalid"
+    assert message in (result.message or "")

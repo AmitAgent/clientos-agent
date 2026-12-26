@@ -28,6 +28,7 @@ const MERGE_FIELDS = [
   { key: "city", label: "City" },
   { key: "address", label: "Address" },
   { key: "notes", label: "Notes" },
+  { key: "student_strength", label: "Student strength" },
 ] as const;
 
 type FieldKey = (typeof MERGE_FIELDS)[number]["key"];
